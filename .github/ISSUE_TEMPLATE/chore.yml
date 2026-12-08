@@ -1,0 +1,20 @@
+name: Chore
+description: Maintenance, tooling, dependency, or cleanup work.
+title: "[Chore]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Choosing this form is a prompt, not the classification. In step 0 a human still applies `type:chore` and a `size:*` label.
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why now?
+    validations:
+      required: true

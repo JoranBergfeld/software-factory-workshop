@@ -1,0 +1,43 @@
+name: Intake 03 - graduation
+
+# Step 3. Same classifier as step 2, plus the human-owned graduation policy.
+# A category is autonomous only when the policy grants it and the live
+# ledger is inside the thresholds. This workflow never writes the policy file.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: intake-graduate-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  classify:
+    if: vars.INTAKE_STEP == '3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Classify under the graduation policy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
+          REQUESTED_BY: ${{ github.event.issue.user.login }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          INTAKE_STEP: ${{ vars.INTAKE_STEP }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_BASE: ${{ vars.LLM_API_BASE }}
+          LLM_AZURE_API_VERSION: ${{ vars.LLM_AZURE_API_VERSION }}
+          LLM_JSON_MODE: ${{ vars.LLM_JSON_MODE }}
+        run: python3 modules/01-intake/scripts/intake.py classify

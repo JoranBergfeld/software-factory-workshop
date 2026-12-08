@@ -1,0 +1,29 @@
+name: Intake 00 - stale reminder
+
+# Step 0 hygiene. Reminds humans when needs-triage has sat longer than
+# stale_days in config/intake.json. No model.
+
+on:
+  schedule:
+    - cron: "15 8 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: intake-stale
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remind on stale triage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 modules/01-intake/scripts/intake.py stale

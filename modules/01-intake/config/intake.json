@@ -1,0 +1,31 @@
+{
+  "agent_name": "intake-agent",
+  "prompt_version": "1.0.0",
+  "stale_days": 3,
+  "reminder_gap_days": 3,
+  "agent_logins": ["github-actions[bot]"],
+  "ledger_title": "Intake calibration ledger",
+  "skip_title_prefixes": [
+    "Decision map for #",
+    "Decision:",
+    "Intake calibration ledger"
+  ],
+  "cross_cutting_keywords": [
+    "migration",
+    "authentication",
+    "authorization",
+    "public api",
+    "breaking change",
+    "data model"
+  ],
+  "models": {
+    "openai": "gpt-4o-mini",
+    "anthropic": "claude-sonnet-4-5",
+    "azure": ""
+  },
+  "providers": {
+    "openai_base": "https://api.openai.com/v1",
+    "anthropic_base": "https://api.anthropic.com/v1/messages",
+    "azure_api_version": "2024-10-21"
+  }
+}

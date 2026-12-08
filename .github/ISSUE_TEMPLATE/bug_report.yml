@@ -1,0 +1,29 @@
+name: Bug report
+description: Something failed or behaved differently from what you expected.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Choosing this form is a prompt, not the classification. In step 0 a human still applies `type:bug` and a `size:*` label. The workflow only adds `needs-triage`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see?
+      placeholder: Saving a draft clears the title.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How can someone else see it?
+      description: Steps, an example, or a link.
+    validations:
+      required: true

@@ -1,0 +1,23 @@
+{
+  "notes": "Human-owned. The intake agent may read this file and must never write it. Set graduated to true only after a live calibration report shows that category inside the thresholds. Change it in a pull request a person reviews.",
+  "version": 1,
+  "window": 30,
+  "min_decisions": 20,
+  "max_override_rate": 0.15,
+  "bad_outcome_demotes": true,
+  "override_fields": ["type", "size", "bad_outcome"],
+  "categories": {
+    "bug": {
+      "graduated": false,
+      "auto_agent_ready_sizes": ["small"]
+    },
+    "feature": {
+      "graduated": false,
+      "auto_agent_ready_sizes": []
+    },
+    "chore": {
+      "graduated": false,
+      "auto_agent_ready_sizes": []
+    }
+  }
+}

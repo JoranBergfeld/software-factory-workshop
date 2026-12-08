@@ -1,0 +1,25 @@
+name: Feature request
+description: New behavior you want the product to have.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Choosing this form is a prompt, not the classification. In step 0 a human still applies `type:feature` and a `size:*` label.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you solving?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you want to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: What is out of scope?
+      description: Optional. Useful when the request could sprawl.

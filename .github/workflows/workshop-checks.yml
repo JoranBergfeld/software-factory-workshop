@@ -1,0 +1,19 @@
+name: Workshop checks
+
+# Unit tests for the intake rules, including the workflow safety checks.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  intake-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intake unit tests
+        run: python3 -m unittest discover -s modules/01-intake/scripts -p 'test_*.py'

@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.env
+.suggestion.json
+copilot-system.txt
+copilot-user.txt

@@ -1,0 +1,61 @@
+name: Intake 01 - decoration (Copilot)
+
+# Optional step 1 path. Runs only when INTAKE_STEP is exactly "1-copilot".
+# Python writes the prompt files from env vars. Issue text is not spliced
+# into a YAML template and is not placed in a run: script. The same
+# allow-list then accepts or rejects the reply.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: intake-decorate-copilot-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  suggest:
+    if: vars.INTAKE_STEP == '1-copilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Copilot CLI
+        run: npm install -g @github/copilot
+      - name: Write prompt files
+        id: prompt
+        env:
+          PROMPT_DIR: ${{ runner.temp }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python3 modules/01-intake/scripts/intake.py write-copilot-prompt
+      - name: Suggest with Copilot CLI
+        id: ai
+        uses: actions/ai-inference@v3
+        with:
+          system-prompt-file: ${{ steps.prompt.outputs.system_file }}
+          prompt-file: ${{ steps.prompt.outputs.user_file }}
+          model: ${{ vars.COPILOT_MODEL }}
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+      - name: Validate the reply and comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
+          REQUESTED_BY: ${{ github.event.issue.user.login }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          INTAKE_STEP: ${{ vars.INTAKE_STEP }}
+          MODEL_RESPONSE_FILE: ${{ steps.ai.outputs.response-file }}
+          COPILOT_MODEL: ${{ vars.COPILOT_MODEL }}
+        run: python3 modules/01-intake/scripts/intake.py classify

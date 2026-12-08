@@ -1,0 +1,13 @@
+# Replace YOUR-ORG with your organization or usernames before you rely on
+# this file. GitHub enforces CODEOWNERS only when a ruleset or branch
+# protection rule requires a code owner review. That ruleset belongs to the
+# review lane. Until then, this file is the triage rotation you follow by hand.
+
+# Whoever is on intake rotation reviews new issues and ordinary changes.
+* @YOUR-ORG/triage-rotation
+
+# The graduation grant and the intake config are human-owned policy.
+# Keep them with the people accountable for the factory, not with the agent identity.
+modules/01-intake/step-3-graduation/graduation-policy.json @YOUR-ORG/factory-admins
+modules/01-intake/config/intake.json @YOUR-ORG/factory-admins
+modules/01-intake/config/labels.json @YOUR-ORG/factory-admins

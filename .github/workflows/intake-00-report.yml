@@ -1,0 +1,23 @@
+name: Intake 00 - baseline report
+
+# Prints the human queue: how many issues are waiting, how old the oldest
+# is, and the median time from open to the first type label.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the baseline report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 modules/01-intake/scripts/intake.py baseline-report

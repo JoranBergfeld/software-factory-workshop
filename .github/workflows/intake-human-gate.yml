@@ -1,0 +1,35 @@
+name: Intake human gate
+
+# Records suggestion versus the human's labels, and routes a confirmed
+# issue. Steps 1, 2, and 3 all use this. Events from the agent identity
+# are ignored so the agent cannot confirm its own classification.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: intake-human-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: vars.INTAKE_STEP == '1' || vars.INTAKE_STEP == '1-copilot' || vars.INTAKE_STEP == '2' || vars.INTAKE_STEP == '3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log the human decision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
+          INTAKE_STEP: ${{ vars.INTAKE_STEP }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 modules/01-intake/scripts/intake.py on-human-label

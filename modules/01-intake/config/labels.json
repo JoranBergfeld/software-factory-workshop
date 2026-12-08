@@ -1,0 +1,127 @@
+[
+  {
+    "name": "needs-triage",
+    "color": "fbca04",
+    "description": "Waiting for a human to classify and size"
+  },
+  {
+    "name": "needs-human",
+    "color": "d93f0b",
+    "description": "Model output failed the allow-list; a human classifies"
+  },
+  {
+    "name": "type:bug",
+    "color": "d73a4a",
+    "description": "Defect in existing behavior"
+  },
+  {
+    "name": "type:feature",
+    "color": "a2eeef",
+    "description": "New behavior"
+  },
+  {
+    "name": "type:chore",
+    "color": "c5def5",
+    "description": "Maintenance, tooling, or cleanup"
+  },
+  {
+    "name": "size:small",
+    "color": "0e8a16",
+    "description": "Heuristic: a small, well-bounded change"
+  },
+  {
+    "name": "size:medium",
+    "color": "fbca04",
+    "description": "Heuristic: a normal change, still one spec"
+  },
+  {
+    "name": "size:large",
+    "color": "b60205",
+    "description": "Heuristic: needs a wayfinder before build"
+  },
+  {
+    "name": "suggested:bug",
+    "color": "f9d0c4",
+    "description": "Agent suggestion only. Not a decision."
+  },
+  {
+    "name": "suggested:feature",
+    "color": "f9d0c4",
+    "description": "Agent suggestion only. Not a decision."
+  },
+  {
+    "name": "suggested:chore",
+    "color": "f9d0c4",
+    "description": "Agent suggestion only. Not a decision."
+  },
+  {
+    "name": "suggested:small",
+    "color": "c2e0c6",
+    "description": "Agent size suggestion only. Not a decision."
+  },
+  {
+    "name": "suggested:medium",
+    "color": "c2e0c6",
+    "description": "Agent size suggestion only. Not a decision."
+  },
+  {
+    "name": "suggested:large",
+    "color": "c2e0c6",
+    "description": "Agent size suggestion only. Not a decision."
+  },
+  {
+    "name": "suggested:cross-cutting",
+    "color": "d4c5f9",
+    "description": "Agent suggestion that the change spans systems"
+  },
+  {
+    "name": "cross-cutting",
+    "color": "5319e7",
+    "description": "Spans several systems, auth, data, or a public API"
+  },
+  {
+    "name": "confirm",
+    "color": "1d76db",
+    "description": "Human accepts the agent's type and size"
+  },
+  {
+    "name": "triaged",
+    "color": "0e8a16",
+    "description": "Type and size accepted"
+  },
+  {
+    "name": "agent-ready",
+    "color": "6f42c1",
+    "description": "Eligible for the Copilot coding agent"
+  },
+  {
+    "name": "wayfinder",
+    "color": "0052cc",
+    "description": "Needs a decision map before build"
+  },
+  {
+    "name": "decision-map",
+    "color": "bfd4f2",
+    "description": "Tracks open decisions for one piece of work"
+  },
+  {
+    "name": "decision",
+    "color": "d4c5f9",
+    "description": "One decision inside a wayfinder map"
+  },
+  {
+    "name": "outcome:bad",
+    "color": "b60205",
+    "description": "A human marked this classification as a bad outcome"
+  },
+  {
+    "name": "override",
+    "color": "e99695",
+    "description": "A human disagreed with the agent's type or size"
+  },
+  {
+    "name": "calibration-ledger",
+    "color": "eeeeee",
+    "description": "Holds intake agreement records. Do not close."
+  }
+]

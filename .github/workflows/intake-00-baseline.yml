@@ -1,0 +1,32 @@
+name: Intake 00 - baseline
+
+# Step 0. No model. New human issues enter the queue as needs-triage.
+# Runs only while INTAKE_STEP is unset or 0, so it does not race the
+# classifier once an agent step is switched on.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: intake-baseline-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  queue:
+    if: vars.INTAKE_STEP == '' || vars.INTAKE_STEP == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add needs-triage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
+        run: python3 modules/01-intake/scripts/intake.py baseline-on-open

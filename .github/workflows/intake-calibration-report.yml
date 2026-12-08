@@ -1,0 +1,23 @@
+name: Intake calibration report
+
+# Reads the ledger and the graduation policy and prints the gate result.
+# It does not change labels and it does not write the policy file.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the calibration report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 modules/01-intake/scripts/intake.py report

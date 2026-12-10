@@ -9,7 +9,7 @@ The end-to-end, agent-assisted SDLC a team runs, from intake of work to operatin
 _Avoid_: Pipeline, platform, dark factory
 
 **Lane**:
-One stage of the SDLC within the software factory: intake, spec, build, test, review, deploy, or operate.
+A part of the software factory defined by the outcome it owns, not when its activities happen. The workshop has seven lanes: intake, specification, build, test, review, deploy, and operate.
 _Avoid_: Module, phase, stage
 
 **Maturity curve**:

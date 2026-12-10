@@ -12,12 +12,20 @@ _Avoid_: Pipeline, platform, dark factory
 A part of the software factory defined by the outcome it owns, not when its activities happen. The workshop has seven lanes: intake, specification, build, test, review, deploy, and operate.
 _Avoid_: Module, phase, stage
 
+**Activity**:
+One unit of work within a lane, such as triage or classification, done by a human or an agent and handed off through a state label.
+_Avoid_: Step, task, job
+
+**State label**:
+A label on a ticket that marks where it is in the software factory and signals that the next activity can start.
+_Avoid_: Status, stage label
+
 **Maturity curve**:
-The ordered progression of maturity steps a lane moves through, from fully human to earned agent autonomy.
+The ordered progression of maturity steps an activity moves through, from fully human to earned agent autonomy.
 _Avoid_: Roadmap, levels
 
 **Maturity step**:
-One numbered level of agent involvement within a lane's maturity curve (e.g. baseline, decoration, augmentation, graduation).
+One numbered level of agent involvement within an activity's maturity curve (e.g. baseline, decoration, augmentation, graduation).
 _Avoid_: Stage, phase, tier
 
 **Graduation**:
@@ -25,12 +33,16 @@ An agent earning autonomy in a lane for a category of work (a type and size, suc
 _Avoid_: Promotion, auto-approval
 
 **Progression criteria**:
-The evidence that justifies a lane's progression from one maturity step to the next.
+The evidence that justifies an activity's progression from one maturity step to the next.
 _Avoid_: Level-up, promotion criteria
 
 **Size**:
 The provisional estimate of a ticket's effort (small, medium, or large), set at intake and revisable in specification.
-_Avoid_: Tier, estimate class
+_Avoid_: Tier, estimate class, effort
+
+**Size override**:
+A human replacing a ticket's predicted size after the fact; it counts against the classification's calibration.
+_Avoid_: Correction, resize
 
 **Short spec**:
 The specification for medium work, written in its ticket: the outcome, boundaries, and acceptance criteria.

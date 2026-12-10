@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests the documents at the repository root and under docs/.
+# Tests the workshop's documents: those at the repository root, under docs/ and under workshop/.
+# The eShop snapshot's own documents are not tested.
 # Run from anywhere: bash docs/tests/docs-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 
@@ -33,7 +34,7 @@ done
 
 # Every relative Markdown link in these documents points at a file that exists.
 # Covers inline links, [text](target), and reference definitions, [label]: target.
-documents=$(ls GLOSSARY.md AGENTS.md 2>/dev/null; find docs -name '*.md' 2>/dev/null | sort)
+documents=$(ls GLOSSARY.md AGENTS.md README.md 2>/dev/null; find docs workshop -name '*.md' 2>/dev/null | sort)
 for document in $documents; do
   folder=$(dirname "$document")
   targets=$(
@@ -65,6 +66,21 @@ if [ -f docs/agents/writing.md ]; then
   grep -q -F 'https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing' docs/agents/writing.md ||
     fail "docs/agents/writing.md does not link to the Wikipedia list"
 fi
+
+# The workshop README records the dotnet/eShop commit the snapshot is a copy of,
+# and it holds the layouts that later documents link to.
+if [ -f workshop/README.md ]; then
+  grep -q -F 'f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd' workshop/README.md ||
+    fail "workshop/README.md does not record the pinned eShop commit"
+  for heading in '## Repository layout' '## Activity folder shape' '## Lab guide layout'; do
+    grep -q -x -F "$heading" workshop/README.md || fail "workshop/README.md has no section: $heading"
+  done
+else
+  fail "missing file: workshop/README.md"
+fi
+grep -q -F '](workshop/README.md)' README.md 2> /dev/null || fail "README.md does not link to workshop/README.md"
+[ -f workshop/preflight/README.md ] || fail "missing file: workshop/preflight/README.md"
+[ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

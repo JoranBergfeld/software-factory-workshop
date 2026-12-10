@@ -1,0 +1,169 @@
+# Workshop materials
+
+This folder holds the workshop: the lab guides, the sample agents and skills, the seeded work and the deterministic checks. The sample application, eShop, sits at the repository root. The words used here are defined in the [glossary](../GLOSSARY.md).
+
+## The arc
+
+A participant builds a software factory around eShop one lane at a time. The workshop does not repeat the whole SDLC at each maturity step, and no lab needs one ticket to pass through every lane. Hands-on automation work is concentrated in Intake, Specification, Build and Review. Deploy and Operate have their maturity curves and shorter labs. Every lab leaves extra work for participants who finish early.
+
+## Time envelope
+
+The core is 150 minutes, with an optional 30 minutes after it. The table is a planning envelope. It is not an agenda.
+
+| Area | Core minutes |
+| --- | ---: |
+| Setup and orientation | 10 |
+| Greenfield introduction | 15 |
+| Intake | 25 |
+| Specification | 25 |
+| Build and Review, including verification of the unit | 35 |
+| Deploy and Operate | 25 |
+| Wrap-up and next steps | 15 |
+
+## Before the first lab
+
+1. Open the repository in the dev container. The definition is in `.devcontainer/`. Creating the container pulls eShop's container images into the Docker daemon that runs inside the container.
+2. Run preflight: `bash workshop/preflight/preflight.sh`. It prints one line per check and exits 0 when the container is fit for the labs. [workshop/preflight/README.md](preflight/README.md) describes each check and how to read a failure.
+
+To start eShop yourself, run `aspire start` at the repository root. It prints the address of the Aspire dashboard, and the web app is at `http://localhost:5045`. `aspire stop` stops it. The Aspire CLI says that a newer version is available. Leave it as it is: eShop pins Aspire 17.0.0.
+
+## Index of labs
+
+A row gets a link to its lab guide when the guide is added.
+
+| Lane | Lab | Folder |
+| --- | --- | --- |
+| | Workshop setup | `workshop/setup/` |
+| | Preflight | [workshop/preflight/](preflight/README.md) |
+| | Greenfield introduction | `workshop/greenfield/` |
+| Intake | Triage | `workshop/intake/triage/` |
+| Intake | Classification | `workshop/intake/classification/` |
+| Specification | Spec writing | `workshop/specification/spec-writing/` |
+| Build | Implementation | `workshop/build/implementation/` |
+| Review | Review | `workshop/review/review/` |
+| Deploy | Deployment | `workshop/deploy/deployment/` |
+| Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
+| Deploy | Release control | `workshop/deploy/release-control/` |
+| Operate | Investigation | `workshop/operate/investigation/` |
+| Operate | Mitigation | `workshop/operate/mitigation/` |
+| Operate | Prevention handoff | `workshop/operate/prevention-handoff/` |
+| | Escalation | `workshop/escalation/` |
+
+## The eShop snapshot
+
+The sample application is a copy of [dotnet/eShop](https://github.com/dotnet/eShop) at one commit. It takes up the repository root: `src/`, `tests/`, `e2e/`, the solution files and the rest of what upstream has there. The commit is:
+
+```
+f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd
+```
+
+The commit is dated 2026-11-30. The copy does not follow upstream. Every file is at the path upstream has it, with these exceptions:
+
+- eShop's `README.md` is [README.eshop.md](../README.eshop.md), because this repository has a `README.md` of its own.
+- The six files in `.github/workflows/` and `.github/dependabot.yml` are left out. They would run on this repository's pull requests.
+- `.gitattributes` has a block of workshop lines at its end. The block starts with a comment that says so. `.gitignore` is eShop's, unchanged.
+
+[LICENSE](../LICENSE) is eShop's MIT licence and covers the snapshot.
+
+eShop pins the .NET SDK in `global.json` (11.0.100, rolling forward to the newest 11.0 feature band) and Aspire 17.0.0 in `aspire.config.json`. The dev container installs both. The host needs a container runtime and an editor that opens dev containers.
+
+Hands-on scope is the Catalog API (`src/Catalog.API`), the Ordering API (`src/Ordering.API`) and the web app (`src/WebApp`). The .NET MAUI client (`src/ClientApp`), the hybrid app (`src/HybridApp`) and the AI chat in the web app are outside it.
+
+## Repository layout
+
+This layout is fixed. A change adds files inside it and adds no top-level folder.
+
+```
+GLOSSARY.md
+AGENTS.md
+codeowners.md
+docs/
+  agents/
+  research/
+.devcontainer/
+.github/
+  agents/              active agents; empty in the checkpoint
+  skills/              active skills; workshop-setup is installed from the start
+  instructions/        shared review instructions
+  workflows/           CI for the workshop materials
+workshop/
+  README.md            the arc, the time envelope, the index of labs, this layout
+  config.yml           written by workshop setup
+  setup/               source of the workshop-setup skill
+  preflight/
+  tracker/             the local Markdown tracker and its tickets
+  escalation/
+  greenfield/
+  intake/
+    triage/
+    classification/
+  specification/
+    spec-writing/
+  build/
+    implementation/
+  review/
+    review/
+  deploy/
+    deployment/
+    rollout-verification/
+    release-control/
+  operate/
+    investigation/
+    mitigation/
+    prevention-handoff/
+  azure/               provisioning and teardown
+  demo/                the instructor demonstration
+  slides/
+```
+
+The eShop snapshot's files and folders sit at the root next to these.
+
+Every lane folder has a `README.md` that says what the lane owns, lists its activities, and names the state labels it consumes and sets. An asset that serves several activities of one lane lives in the lane folder.
+
+A folder that would be empty is left out, so a folder appears in the repository when the first file in it does.
+
+### File names that git ignores
+
+eShop's `.gitignore` applies to the whole repository. Among other names, it ignores files named `*.log` or `.env` and folders named `log`, `logs`, `release`, `releases`, `debug`, `bin`, `obj`, `artifacts` or `node_modules`. A workshop file with one of those names, or inside a folder with one, is not committed. `workshop/deploy/release-control/` is not affected. `git check-ignore -v <path>` shows the rule that ignores a path.
+
+### Line endings
+
+Text files under `workshop/` and `.devcontainer/` are checked out with LF line endings on every host. The rule is at the end of `.gitattributes`. Scripts in the Linux dev container read these files, and a carriage return at the end of a line breaks them.
+
+## Activity folder shape
+
+Every activity folder has the same shape:
+
+```
+workshop/<lane>/<activity>/
+  README.md    the lab guide
+  samples/     sample agents and skills
+  checks/      the deterministic checks the checkpoint supplies
+  seed/        seeded tickets or changes
+  tests/       label-contract tests and recorded agent output
+```
+
+A folder that would be empty is left out. A sample becomes active when the participant copies it to `.github/agents/` or `.github/skills/`.
+
+## Lab guide layout
+
+Every activity's `README.md` is its lab guide. It has these sections, in this order:
+
+1. What this activity owns
+2. State labels: the one it starts on and the ones it sets
+3. What the checkpoint provides
+4. Maturity steps: one subsection per maturity step, in order. Each says what the human does, what the agent does, and the progression criteria for the next maturity step. Maturity steps the participant does not build are documented too.
+5. Lab: numbered steps. Each step says what to do and what the participant should see afterwards.
+6. Extra work
+7. Optional
+
+## Checks and tests
+
+Deterministic checks and their tests are Bash scripts. The dev container has Bash, `jq`, `git` and `curl`, and it has no Python and no Node.js, so a check written in Bash runs with nothing added.
+
+A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output.
+
+| Test | Command |
+| --- | --- |
+| Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
+| Documents | `bash docs/tests/docs-test.sh` |

@@ -69,3 +69,12 @@
 ###############################################################################
 *.pfx binary
 
+
+###############################################################################
+# Workshop additions. Everything above this block is from dotnet/eShop.
+#
+# Files under .devcontainer/ and workshop/ are read by scripts inside the Linux
+# dev container, so text files there keep LF line endings on every host.
+###############################################################################
+/.devcontainer/** text=auto eol=lf
+/workshop/** text=auto eol=lf

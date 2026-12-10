@@ -1,0 +1,30 @@
+# .NET sample applications for the workshop
+
+Research for [Sample application](https://github.com/JoranBergfeld/software-factory-workshop/issues/6), not a decision. Evidence snapshot: 2026-12-09.
+
+**Finding:** Todo is the clearest .NET-native default: it appears in the official Minimal API tutorial and in established community architecture samples. Pet Clinic is a canonical Spring/Java example, not an established .NET sample. Its domain may still be the better fit for brownfield practice. eShop is a reference for production-style .NET, not a practical starting repo for this workshop.
+
+## What is common in .NET?
+
+| Sample | What the primary sources establish | Workshop fit |
+| --- | --- | --- |
+| **Todo** | Microsoft's [Minimal API tutorial](https://learn.microsoft.com/en-us/aspnet/core/tutorials/min-web-api?view=aspnetcore-10.0) starts with `dotnet new webapi` and builds a Todo API over an in-memory store. [Jason Taylor's Clean Architecture template](https://github.com/jasontaylordev/CleanArchitecture) and the [Ardalis Clean Architecture sample](https://github.com/ardalis/CleanArchitecture/tree/HEAD/sample) also use Todo. | Fast to explain and scaffold. For brownfield work, add lists and due dates so tickets aren't all single-entity CRUD. Use the domain and stock template, not the architecture scaffolds. |
+| **Movie** | Microsoft's [Razor Pages tutorial](https://learn.microsoft.com/en-us/aspnet/core/tutorials/razor-pages/razor-pages-start?view=aspnetcore-10.0) starts with `dotnet new webapp` and builds a movie catalog. | A familiar UI-first alternative if participants need to see their changes in a browser. Adds UI work that isn't required for an API-first lab. |
+| **Pet Clinic** | [Spring PetClinic](https://github.com/spring-projects/spring-petclinic) calls its Spring Boot version canonical. The [Spring fork catalogue](https://spring-petclinic.github.io/docs/forks.html) didn't list a .NET variant at the time of this research. Independent .NET ports include [ChrisNeff's Razor Pages port](https://github.com/ChrisNeff/petclinic-dotnet), [RKrogh's Minimal API port](https://github.com/RKrogh/petclinic), and [fernandezja's Blazor port](https://github.com/fernandezja/petclinic-dotnet-blazor). | Owners, pets, and visits give a small app enough relationships for meaningful bugs and features. No strong evidence for an off-the-shelf .NET baseline: the first port targets an [out-of-support .NET runtime](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core), the second uses PostgreSQL via Docker for its normal local run, and the third is explicitly unofficial. Use the domain, not a port. |
+| **eShop** | The [.NET eShop README](https://github.com/dotnet/eShop/blob/f75cb1d7f5/README.md) calls for Aspire and an OCI container runtime; the [source tree](https://github.com/dotnet/eShop/tree/f75cb1d7f5/src) includes multiple services. Its [service defaults](https://github.com/dotnet/eShop/blob/f75cb1d7f5/src/eShop.ServiceDefaults/Extensions.cs) show health checks and OpenTelemetry. | Useful reference for deployment and operations; too much setup and architecture to teach in the greenfield slot. |
+| **Contoso University / Northwind** | Microsoft's [Contoso University tutorial](https://learn.microsoft.com/en-us/aspnet/core/data/ef-rp/intro?view=aspnetcore-11.0) still points to a .NET 6 sample. Jason Taylor's [Northwind Traders sample](https://github.com/jasontaylordev/NorthwindTraders) is archived. | Recognizable relational domains, not current upstreams to adopt as-is. |
+
+**Strength of evidence:** Official tutorials and independently maintained examples show what learners are likely to encounter, not what most teams use. As a secondary signal, a snapshot of GitHub repository-name searches found about 29,000 `todo` matches and 71 `petclinic` matches in C#, versus about 6,500 `petclinic` matches in Java ([Todo/C#](https://github.com/search?q=todo+in%3Aname+language%3AC%23&type=repositories), [PetClinic/C#](https://github.com/search?q=petclinic+in%3Aname+language%3AC%23&type=repositories), [PetClinic/Java](https://github.com/search?q=petclinic+in%3Aname+language%3AJava&type=repositories)). These are noisy keyword counts that include forks and learner repositories, not adoption data. The samples were inspected, not run; workshop startup time has not been measured.
+
+## Two workshop-shaped choices
+
+Both use a workshop-owned **ASP.NET Core Minimal API on .NET 10 LTS**. Start the 15-minute greenfield exercise from the [stock `webapi` template](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new-sdk-templates) with one small ticket. Move everyone to a prepared checkpoint for the rest: one web project, [EF Core with SQLite](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/), synthetic seed data, and an [integration test project](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0). Participants need no Docker or hosted database for the core lab. The checkpoint should also be usable without a Git host; the exact packaging is still open.
+
+| | Todo with lists | Pet clinic with owners, pets, and visits |
+| --- | --- | --- |
+| **Greenfield ticket** | Add an endpoint to create a to-do item. | Add an endpoint to register a pet by name. |
+| **Brownfield feature** | Set due dates and list overdue items. | Show an owner's pets and their visit histories. |
+| **Brownfield bug** | Completing one item hides other overdue items. | Owner search returns duplicate owners when they have several pets. |
+| **Operations exercise** | Diagnose a failed database health check. | Use structured logs to diagnose a simulated failure when loading visit history. |
+
+**Recommendation:** Choose the **pet clinic domain** if the main goal is realistic work that can flow through the seven lanes; keep the API and data model small. Choose **Todo with lists** if the main goal is the shortest path from a familiar .NET tutorial to the first successful change. Neither option needs upstream code or seed data.

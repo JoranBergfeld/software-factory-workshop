@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Tests the documents at the repository root and under docs/.
+# Run from anywhere: bash docs/tests/docs-test.sh
+# Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
+
+set -u
+cd "$(dirname "$0")/../.." || exit 1
+
+failures=0
+fail() {
+  echo "FAIL: $1"
+  failures=$((failures + 1))
+}
+
+# The files ticket #23 lands, at the paths the ticket names.
+expected_files="
+GLOSSARY.md
+AGENTS.md
+docs/agents/domain.md
+docs/agents/issue-tracker.md
+docs/agents/triage-labels.md
+docs/agents/writing.md
+docs/research/dotnet-sample-apps.md
+docs/research/copilot-surfaces-off-github.md
+docs/research/participant-toolchain.md
+"
+for file in $expected_files; do
+  [ -f "$file" ] || fail "missing file: $file"
+done
+
+# Two reports sat in a top-level research/ folder on their branches. They moved.
+[ -e research ] && fail "research/ exists at the root; reports belong in docs/research/"
+
+# Every relative Markdown link in these documents points at a file that exists.
+# Covers inline links, [text](target), and reference definitions, [label]: target.
+documents=$(ls GLOSSARY.md AGENTS.md 2>/dev/null; find docs -name '*.md' 2>/dev/null | sort)
+for document in $documents; do
+  folder=$(dirname "$document")
+  targets=$(
+    tr -d '\r' < "$document" | grep -o -E '\]\([^)[:space:]]+' | sed -E 's/^\]\(//'
+    tr -d '\r' < "$document" | grep -E '^\[[^]]+\]:[[:space:]]+[^[:space:]]+' |
+      sed -E 's/^\[[^]]+\]:[[:space:]]+([^[:space:]]+).*/\1/'
+  )
+  for target in $targets; do
+    case "$target" in
+      http://* | https://* | mailto:* | '#'*) continue ;;
+    esac
+    path="${target%%#*}"
+    [ -e "$folder/$path" ] || fail "$document links to $target, which does not exist"
+  done
+done
+
+# AGENTS.md names the documents an agent must read as paths in code spans.
+if [ -f AGENTS.md ]; then
+  named=$(tr -d '\r' < AGENTS.md | grep -o -E '`[^`[:space:]]+\.md`' | tr -d '`')
+  for path in $named; do
+    [ -f "$path" ] || fail "AGENTS.md names $path, which does not exist"
+  done
+  grep -q -F 'docs/agents/writing.md' AGENTS.md ||
+    fail "AGENTS.md does not point to docs/agents/writing.md"
+fi
+
+# The writing rules link to the catalogue they are built on.
+if [ -f docs/agents/writing.md ]; then
+  grep -q -F 'https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing' docs/agents/writing.md ||
+    fail "docs/agents/writing.md does not link to the Wikipedia list"
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures failed"
+  exit 1
+fi
+echo "docs tests passed"

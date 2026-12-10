@@ -21,5 +21,21 @@ One numbered level of agent involvement within a lane's maturity curve (e.g. bas
 _Avoid_: Stage, phase, tier
 
 **Graduation**:
-An agent earning autonomy for a category of work in a lane, granted by a human and gated on its measured override rate.
+An agent earning autonomy in a lane for a category of work (a type and size, such as small bugs), granted by a human and gated on its measured override rate.
 _Avoid_: Promotion, auto-approval
+
+**Progression criteria**:
+The evidence that justifies a lane's progression from one maturity step to the next.
+_Avoid_: Level-up, promotion criteria
+
+**Size**:
+The provisional estimate of a ticket's effort (small, medium, or large), set at intake and revisable in specification.
+_Avoid_: Tier, estimate class
+
+**Short spec**:
+The specification for medium work, written in its ticket: the outcome, boundaries, and acceptance criteria.
+_Avoid_: Design doc, PRD
+
+**Wayfinder map**:
+The decision map for large or cross-cutting work, whose decision tickets a human answers before anyone builds it.
+_Avoid_: Epic, roadmap

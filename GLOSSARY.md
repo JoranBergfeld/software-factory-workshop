@@ -42,7 +42,7 @@ _Avoid_: Tier, estimate class, effort
 
 **Size override**:
 A human replacing a ticket's predicted size after the fact; it counts against the classification's calibration.
-_Avoid_: Correction, resize
+_Avoid_: Correction
 
 **Short spec**:
 The specification for medium work, written in its ticket: the outcome, boundaries, and acceptance criteria.

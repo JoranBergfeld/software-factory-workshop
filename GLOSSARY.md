@@ -25,6 +25,14 @@ Collecting and evaluating health evidence for a deployed revision while Deploy o
 **Release control**:
 Deciding and applying how much exposure a deployed revision gets, including whether to widen exposure, hold, or roll back.
 
+**Workshop setup**:
+The one-time step where a participant chooses their tracker, git remote and optional lanes. Later exercises reuse those choices without asking again.
+_Avoid_: Onboarding, Step 0 (informal alias only)
+
+**Preflight**:
+The deterministic checks that prove a participant's environment can run the exercises. It runs before the workshop and again at its start, and needs no model.
+_Avoid_: Smoke test, health check
+
 **Deterministic check**:
 A mechanical pass/fail check within an activity, such as tests, coverage or a security scan, whose result is the same whoever wrote the change.
 _Avoid_: Activity, gate

@@ -16,6 +16,15 @@ _Avoid_: Module, phase, stage
 One unit of work within a lane, such as triage or classification, done by a human or an agent and handed off through a state label.
 _Avoid_: Step, task, job
 
+**Deployment**:
+Putting an accepted revision into its target environment so it can be verified and released.
+
+**Rollout verification**:
+Collecting and evaluating health evidence for a deployed revision while Deploy owns the rollout.
+
+**Release control**:
+Deciding and applying how much exposure a deployed revision gets, including whether to widen exposure, hold, or roll back.
+
 **State label**:
 A label on a ticket that marks where it is in the software factory and signals that the next activity can start.
 _Avoid_: Status, stage label

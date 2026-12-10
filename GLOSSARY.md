@@ -13,7 +13,7 @@ A part of the software factory defined by the outcome it owns, not when its acti
 _Avoid_: Module, phase, stage
 
 **Activity**:
-One unit of work within a lane, such as triage or classification, done by a human or an agent and handed off through a state label.
+One unit of work within a lane, such as triage, classification or review, done by a human or an agent, with its own maturity curve. It combines deterministic and probabilistic checks as guardrails. It starts on a state label, and several activities can start on the same one.
 _Avoid_: Step, task, job
 
 **Deployment**:
@@ -24,6 +24,14 @@ Collecting and evaluating health evidence for a deployed revision while Deploy o
 
 **Release control**:
 Deciding and applying how much exposure a deployed revision gets, including whether to widen exposure, hold, or roll back.
+
+**Deterministic check**:
+A mechanical pass/fail check within an activity, such as tests, coverage or a security scan, whose result is the same whoever wrote the change.
+_Avoid_: Activity, gate
+
+**Probabilistic check**:
+An agent's judgment within an activity, such as a code review, guarded by the activity's deterministic checks.
+_Avoid_: Activity, AI check
 
 **State label**:
 A label on a ticket that marks where it is in the software factory and signals that the next activity can start.

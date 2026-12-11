@@ -8,6 +8,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 policy=workshop/deploy/release-control/samples/release-policy.sh
 recorded=workshop/deploy/release-control/tests/recorded
 
@@ -19,7 +20,7 @@ fail() {
 
 # Runs the policy. Leaves the output in $output and the exit code in $code.
 decide() {
-  output=$(bash "$policy" "$@" 2>&1)
+  output=$(ws_run "$policy" "$@" 2>&1)
   code=$?
 }
 expect() {

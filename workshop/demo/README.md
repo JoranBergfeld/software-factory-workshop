@@ -18,22 +18,22 @@ The workflows in this folder are not active in the workshop repository. They run
 | [workflows/intake-classification.yml](workflows/intake-classification.yml) | Runs classification when an issue gets `ready-for-classification` |
 | [workflows/specification-spec-writing.yml](workflows/specification-spec-writing.yml) | Runs `to-spec` and `spec-critic`, then graduation, when an issue gets `ready-for-spec` |
 | [workflows/build-implementation.yml](workflows/build-implementation.yml) | Runs the implementation agent when an issue gets `ready-for-build`, and opens the pull request |
-| [workflows/review.yml](workflows/review.yml) | Runs the checks, the review agent, the risk assessment and the merge gate on the events of a candidate's pull request |
+| [workflows/review.yml](workflows/review.yml) | Runs the checks, the review agent, the risk assessment and the merge check on the events of a candidate's pull request |
 | [workflows/deploy-rollout.yml](workflows/deploy-rollout.yml) | Deploys the accepted revision and rolls it out when an issue gets `ready-for-deploy` |
 | [workflows/operate-incident.yml](workflows/operate-incident.yml) | Runs Operate when the checkout alert fires: investigation, mitigation and the prevention handoff |
 | [policy/graduation-policy.yml](policy/graduation-policy.yml) | Pre-authorizes graduation in Specification for `feature/medium` |
 | [policy/build-policy.yml](policy/build-policy.yml) | The category whose tickets start the implementation agent by themselves |
-| [policy/merge-policy.yml](policy/merge-policy.yml) | The merge-gate policy: the required checks, and `feature/medium` merging without approval up to medium risk |
+| [policy/merge-policy.yml](policy/merge-policy.yml) | The merge check's policy: the required checks, and `feature/medium` merging without approval up to medium risk |
 | [policy/deploy-policy.yml](policy/deploy-policy.yml) | The category the demonstration rolls out by itself, the standing grants to widen and to roll back, and the traffic steps |
 | [policy/rollback-policy.yml](policy/rollback-policy.yml) | Pre-authorizes rollback for the incident class `checkout-5xx` on `ordering-api` |
 | [agents/implementation-config/SKILL.md](agents/implementation-config/SKILL.md) | The implementation agent's configuration for the demonstration's change |
-| [run-activity.sh](run-activity.sh) | What the issue and pull request workflows run: it mirrors the issue into the Markdown tracker, runs the agents, runs the labs' commands on what they left and brings the issue and the pull request in line |
-| [run-operate.sh](run-operate.sh) | What the Operate workflow runs: it reads the alert, opens the incident issue, runs the incident-response agent, runs the Operate lab's commands on what it left and files the prevention issue |
-| [catalog-probe.sh](catalog-probe.sh) | The rollout's probe: asks a revision of the Catalog API for items sorted by price |
-| [connect-azure.sh](connect-azure.sh) | Connects the demo environment in Azure to the demo repository |
-| [trigger-fault.sh](trigger-fault.sh) | Triggers the prepared checkout fault |
-| [labels.sh](labels.sh) | Creates the labels in the demo repository |
-| [workflow-lint.sh](workflow-lint.sh) | The lint that keeps issue and pull request text out of the workflows' commands |
+| [run-activity.sh](run-activity.sh), [run-activity.ps1](run-activity.ps1) | What the issue and pull request workflows run: it mirrors the issue into the Markdown tracker, runs the agents, runs the labs' commands on what they left and brings the issue and the pull request in line |
+| [run-operate.sh](run-operate.sh), [run-operate.ps1](run-operate.ps1) | What the Operate workflow runs: it reads the alert, opens the incident issue, runs the incident-response agent, runs the Operate lab's commands on what it left and files the prevention issue |
+| [catalog-probe.sh](catalog-probe.sh), [catalog-probe.ps1](catalog-probe.ps1) | The rollout's probe: asks a revision of the Catalog API for items sorted by price |
+| [connect-azure.sh](connect-azure.sh), [connect-azure.ps1](connect-azure.ps1) | Connects the demo environment in Azure to the demo repository |
+| [trigger-fault.sh](trigger-fault.sh), [trigger-fault.ps1](trigger-fault.ps1) | Triggers the prepared checkout fault |
+| [labels.sh](labels.sh), [labels.ps1](labels.ps1) | Creates the labels in the demo repository |
+| [workflow-lint.sh](workflow-lint.sh), [workflow-lint.ps1](workflow-lint.ps1) | The lint that keeps issue and pull request text out of the workflows' commands |
 | [tests/](tests/) | The tests of the runner, the policies and the lint, with recorded agent output |
 
 ## The prepared issue
@@ -53,10 +53,10 @@ Each workflow starts on `issues: labeled` and runs only when the label is its tr
 
 1. `run-activity.sh mirror` reads the issue with `gh issue view` and writes it to `workshop/tracker/tickets/` as a ticket with the issue's number and labels. It runs `workshop/escalation/eligible.sh`. When the ticket does not carry the trigger label, or carries `escalate to human`, the later steps do nothing.
 2. `run-activity.sh agent` runs `copilot -p "Triage ticket <number>." --agent triage` (or `Classify ticket <number>.` with the classification agent). The agent reads the title and body from the ticket file and writes its JSON to `workshop/tracker/runs/`. Copilot may read and write files. Shell, URL access, the temporary directory and the built-in GitHub MCP server are denied, so the agent cannot change a label itself.
-3. `git checkout -- .` undoes any change the agent made to files in the repository, so the gate that runs next is the one in the commit.
-4. `run-activity.sh apply` puts the mirrored ticket back as it was before the agent ran and runs the schema gate on the agent's output. It posts what the gate wrote as one issue comment, then adds and removes labels on the issue until they match the ticket. Labels move last, because a label starts the next workflow.
+3. `git checkout -- .` undoes any change the agent made to files in the repository, so the check that runs next is the one in the commit.
+4. `run-activity.sh apply` puts the mirrored ticket back as it was before the agent ran and runs the schema check on the agent's output. It posts what the check wrote as one issue comment, then adds and removes labels on the issue until they match the ticket. Labels move last, because a label starts the next workflow.
 
-A schema-gate failure follows the [escalation contract](../escalation/README.md). `escalate to human` replaces the trigger label, no state label advances, and the escalation record is posted. A failed Copilot run ends the same way: the gate finds no output file and escalates. The workflow run stays green and shows a warning. A person resumes the issue by replacing `escalate to human` with the trigger label, and that `labeled` event starts the workflow again.
+A schema check failure follows the [escalation contract](../escalation/README.md). `escalate to human` replaces the trigger label, no state label advances, and the escalation record is posted. A failed Copilot run ends the same way: the schema check finds no output file and escalates. The workflow run stays green and shows a warning. A person resumes the issue by replacing `escalate to human` with the trigger label, and that `labeled` event starts the workflow again.
 
 Labels that the workflow sets with `github.token` would start no other workflow: GitHub does not start workflows from events that `GITHUB_TOKEN` causes. The apply step therefore uses the `FACTORY_TOKEN` secret.
 
@@ -76,11 +76,11 @@ What each workflow does when a command says no:
 
 - Graduation refused, a draft missing or no critique of this draft: `escalate to human` replaces `ready-for-spec`, with the three-part record. The demonstration runs one round between `to-spec` and `spec-critic` and does not use Specification's round limit. A person approves the spec by replacing `escalate to human` with `ready-for-build`, or asks for a new draft with `ready-for-spec`.
 - The implementation agent escalates with its own record, or ends without a candidate the handoff command accepts: `escalate to human` replaces `ready-for-build`, and nothing is pushed. A ticket outside the build policy's category stays on `ready-for-build` for a developer, and the run log says so.
-- A failed required check or a blocking finding: the merge gate sends the issue back to `ready-for-build` with the findings, which starts Build again on the same branch and pull request. After Review's round limit the issue escalates. A malformed findings file escalates at once.
+- A failed required check or a blocking finding: the merge check sends the issue back to `ready-for-build` with the findings, which starts Build again on the same branch and pull request. After Review's round limit the issue escalates. A malformed findings file escalates at once.
 - A change on a risk path is high risk and waits: no label moves. An approving review of the pull request's head commit on GitHub counts as the approval, as `approve.sh` does locally, and the review event runs the workflow again.
-- When the merge gate merges, the runner merges the pull request on GitHub with `gh pr merge --match-head-commit <revision>`, so GitHub merges only the revision the checks ran on. If GitHub refuses, no label moves and the run fails.
+- When the merge check accepts the change, the runner merges the pull request on GitHub with `gh pr merge --match-head-commit <revision>`, so GitHub merges only the revision the checks ran on. If GitHub refuses, no label moves and the run fails.
 
-The issue shows what Deploy needs: the comment from the checks runner names the revision and each check's result, and the merge gate's provenance block names the accepted revision with `decision: ready-for-deploy`. The last line of that comment says which pull request merged it.
+The issue shows what Deploy needs: the comment from the checks runner names the revision and each check's result, and the merge check's provenance block names the accepted revision with `decision: ready-for-deploy`. The last line of that comment says which pull request merged it.
 
 Review resumes differently from the activities that start on a label, because it starts on pull request events. After an escalation in Review, replace `escalate to human` with `ready-for-review` on the issue, then open the pull request's last `Review` run and choose Re-run all jobs.
 
@@ -93,7 +93,7 @@ Anyone who can comment on a demo issue can write a comment that starts with a he
 `Deploy: rollout` starts on `ready-for-deploy` and runs no agent. Deployment, rollout verification and release control are the Deploy lab's commands, which are deterministic, run at their highest maturity steps under [policy/deploy-policy.yml](policy/deploy-policy.yml). The workflow signs in to Azure, then:
 
 1. `run-activity.sh mirror deployment <n>` mirrors the issue as the other workflows do. The issue must be a category the deploy policy names, `feature/medium`; any other stays on `ready-for-deploy` for a developer.
-2. `run-activity.sh apply deployment <n>` reads the accepted revision from the merge gate's last provenance block with `decision: ready-for-deploy`, and checks that it is a commit on `main`. It builds that commit's Catalog API with the Deploy lab's [deploy-revision.sh](../deploy/deployment/samples/deploy-revision.sh) and deploys it as the revision `catalog-api--t<n>-<first 7 characters of the commit>`, with no traffic. Then it runs the lab's [rollout.sh](../deploy/release-control/samples/rollout.sh) with `--auto widen,rollback` and the steps 10, 50 and 100%. At each step the evidence collector runs [catalog-probe.sh](catalog-probe.sh) ten times against the new revision's own address and reads its requests from Azure Monitor, and the lab's release policy decides.
+2. `run-activity.sh apply deployment <n>` reads the accepted revision from the merge check's last provenance block with `decision: ready-for-deploy`, and checks that it is a commit on `main`. It builds that commit's Catalog API with the Deploy lab's [deploy-revision.sh](../deploy/deployment/samples/deploy-revision.sh) and deploys it as the revision `catalog-api--t<n>-<first 7 characters of the commit>`, with no traffic. Then it runs the lab's [rollout.sh](../deploy/release-control/samples/rollout.sh) with `--auto widen,rollback` and the steps 10, 50 and 100%. At each step the evidence collector runs [catalog-probe.sh](catalog-probe.sh) ten times against the new revision's own address and reads its requests from Azure Monitor, and the lab's release policy decides.
 3. The runner posts the deployment, the grants and the rollout's comment to the issue as one comment, then moves the labels. A rollout that widened to 100% closed the ticket in the tracker, and the runner then closes the issue.
 
 The probe asks `GET /api/catalog/items?api-version=2.0&sort=price-asc&pageSize=10` and passes on a 200 with items in ascending price. That is the first acceptance criterion of the prepared issue, so the rollout evidence is about the change. A revision without the change ignores `sort` and lists items by name, and the probe fails on it.
@@ -142,6 +142,10 @@ The title and body reach the agent only through the ticket file. No workflow nam
 bash workshop/demo/workflow-lint.sh workshop/demo/workflows/*.yml
 ```
 
+```powershell
+pwsh workshop/demo/workflow-lint.ps1 (Get-ChildItem workshop/demo/workflows/*.yml)
+```
+
 ### Permissions
 
 Every workflow declares `contents: read` for `github.token`, the issue workflows `issues: read`, and the Review workflow also `pull-requests: read`. `Deploy: rollout` and `Operate: incident` also declare `id-token: write`, which lets `azure/login` sign in to Azure with OpenID Connect as the app registration `eshop-factory-demo`. Checkout, the mirror step and the download of CodeQL use it. Every checkout sets `persist-credentials: false`, so no token sits in `.git/config` while an agent runs. Copilot, the label changes, the push of `candidate/<n>`, the pull request, the commit statuses, the merge, the closing of an issue and the incident and prevention issues use the `FACTORY_TOKEN` secret, through `gh` and through `gh` as git's credential helper.
@@ -150,7 +154,7 @@ In `Operate: incident` the agent runs in the same job as the Azure sign-in, and 
 
 ## Setup
 
-The demo repository is a copy of this repository: the agents read eShop's code, and the gates and the runner live under `workshop/`. Run these steps once, before the session, on a machine with `git` and `gh` signed in to the account that will own the demo repository.
+The demo repository is a copy of this repository: the agents read eShop's code, and the checks and the runner live under `workshop/`. Run these steps once, before the session, on a machine with `git` and `gh` signed in to the account that will own the demo repository.
 
 1. Create an empty private repository for the demonstration. Replace `<owner>` with your account.
 
@@ -214,6 +218,10 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
    bash workshop/demo/labels.sh
    ```
 
+   ```powershell
+   pwsh workshop/demo/labels.ps1
+   ```
+
    You should see one line per label. `gh label list` shows `needs-triage`, `ready-for-classification`, the three size labels, the route labels, `escalate to human`, `cross-cutting`, the three type labels, `incident` and the six incident state labels from `ready-for-investigation` to `follow-up-filed`.
 
 7. Optional: pin the Copilot CLI version. The workflows install `@github/copilot@latest` unless the repository variable `COPILOT_CLI_VERSION` names a version.
@@ -222,7 +230,7 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
    gh variable set COPILOT_CLI_VERSION --body 1.0.20 --repo <owner>/eshop-factory-demo
    ```
 
-8. Optional: make GitHub enforce the required checks as well as the merge gate. In Settings, Rules, Rulesets, create a branch ruleset for `main` with Require status checks to pass and the checks `factory/tests`, `factory/coverage` and `factory/security`. Leave Require a pull request before merging off, or set its required approvals to 0: the merge gate's policy decides when an approval is needed.
+8. Optional: make GitHub enforce the required checks as well as the merge check. In Settings, Rules, Rulesets, create a branch ruleset for `main` with Require status checks to pass and the checks `factory/tests`, `factory/coverage` and `factory/security`. Leave Require a pull request before merging off, or set its required approvals to 0: the merge check's policy decides when an approval is needed.
 
    You should see the ruleset listed as Active. `gh pr merge` then fails on a pull request whose statuses are not all green, whatever the runner decided.
 
@@ -241,12 +249,20 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
     bash workshop/azure/provision.sh
     ```
 
+    ```powershell
+    pwsh workshop/azure/provision.ps1
+    ```
+
     You should see a last line that starts with `PROVISIONED:` and ends with `checkout-2 takes all traffic; checkout-3 is ready to deploy`. It takes most of an hour, so do it the day before.
 
 11. Create a second fine-grained token for the alert relay, owned by your account, with repository access to `<owner>/eshop-factory-demo` only and the repository permission Contents, Read and write. The relay sends the `repository_dispatch` event with it, which needs that permission. Then connect Azure to the repository:
 
     ```bash
     DEMO_DISPATCH_TOKEN=<the token> bash workshop/demo/connect-azure.sh --repo <owner>/eshop-factory-demo
+    ```
+
+    ```powershell
+    $env:DEMO_DISPATCH_TOKEN = '<the token>'; pwsh workshop/demo/connect-azure.ps1 --repo <owner>/eshop-factory-demo
     ```
 
     You should see the steps `1/5` to `5/5` and a last line that starts with `CONNECTED:`. `gh secret list` now also lists `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`, and `gh variable list` lists `AZURE_RESOURCE_GROUP`.
@@ -263,6 +279,10 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
    gh issue create --title "$(cat workshop/demo/issue/title.txt)" --body-file workshop/demo/issue/body.md --label needs-triage
    ```
 
+   ```powershell
+   gh issue create --title (Get-Content workshop/demo/issue/title.txt -Raw).Trim() --body-file workshop/demo/issue/body.md --label needs-triage
+   ```
+
    Say: nobody runs triage now. The label is the trigger.
 
 2. Open the Actions tab. `Intake: triage` is running for the issue.
@@ -271,7 +291,7 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
 
 3. Go back to the issue when the run finishes, after one to three minutes.
 
-   The issue has a comment from the gate with a provenance block (`schema-gate: passed`, `decision: ready-for-classification`) and the labels `ready-for-classification` and `type:feature`. `needs-triage` is gone.
+   The issue has a comment from the schema check with a provenance block (`schema-gate: passed`, `decision: ready-for-classification`) and the labels `ready-for-classification` and `type:feature`. `needs-triage` is gone.
 
 4. Open the Actions tab again. `Intake: classification` started when `ready-for-classification` appeared.
 
@@ -309,7 +329,7 @@ The second part follows on from step 6 with no one touching the issue. Before it
 
 12. Open the pull request's Conversation tab.
 
-    Point at the comment from the factory. It holds four parts: the checks runner's `checks` block with the revision and each check's result, the review agent's `findings` block with its findings and whether each blocks, the risk assessment's `risk` block, and the merge gate's `provenance` block with `decision: ready-for-deploy` and `auto-merge: feature/medium, risk <level>`. Its last line says which revision was accepted. The pull request is merged, and no person approved it.
+    Point at the comment from the factory. It holds four parts: the checks runner's `checks` block with the revision and each check's result, the review agent's `findings` block with its findings and whether each blocks, the risk assessment's `risk` block, and the merge check's `provenance` block with `decision: ready-for-deploy` and `auto-merge: feature/medium, risk <level>`. Its last line says which revision was accepted. The pull request is merged, and no person approved it.
 
 13. Go back to the issue.
 
@@ -335,6 +355,10 @@ The third part follows on from step 14, again with no one touching the issue.
 
     ```bash
     bash workshop/demo/trigger-fault.sh
+    ```
+
+    ```powershell
+    pwsh workshop/demo/trigger-fault.ps1
     ```
 
     You see `DEPLOYED: ordering-api--checkout-3 takes 100% of traffic`, three lines `FAIL: POST /api/orders/draft answered 500`, and a last line that starts with `FAULT:`.
@@ -385,9 +409,9 @@ Before each delivery, run these from the demo repository's checkout in the works
 1. `gh secret list` lists `FACTORY_TOKEN`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`. In your GitHub settings, neither `FACTORY_TOKEN`'s token nor the dispatch token expires before the session ends, and your account has Copilot requests left for the month.
 2. `git ls-remote origin main` prints the same commit as `git rev-list -n 1 demo-start`, and `gh issue list --state all` lists no issue from an earlier run.
 3. `gh run list --limit 5` shows no run in progress.
-4. `bash workshop/azure/checkout-probe.sh` prints a line that starts with `PASS:` and contains `"revision":"checkout-2"`.
+4. `bash workshop/azure/checkout-probe.sh`, or `pwsh workshop/azure/checkout-probe.ps1`, prints a line that starts with `PASS:` and contains `"revision":"checkout-2"`.
 5. `ORDERING_API_URL=$(bash workshop/azure/checkout-probe.sh --print-url) bash workshop/operate/mitigation/checks/checkout-probe.sh` prints `PASS: POST /api/orders/draft answered 200`: the known-good revision serves a basket of two products.
-6. `bash workshop/demo/catalog-probe.sh` prints a line that starts with `FAIL:`. The Catalog API that serves does not have the change yet, and the probe tells the difference.
+6. `bash workshop/demo/catalog-probe.sh`, or `pwsh workshop/demo/catalog-probe.ps1`, prints a line that starts with `FAIL:`. The Catalog API that serves does not have the change yet, and the probe tells the difference.
 7. `az containerapp ingress traffic show --name catalog-api --resource-group rg-software-factory-workshop --output table` shows one revision at 100.
 8. In the portal, Monitor > Alerts shows no `checkout-5xx` alert in the state Fired. A fired alert does not fire again until it resolves.
 9. The relay reaches GitHub. Send it one request by hand:
@@ -422,11 +446,19 @@ Run these after a delivery or a rehearsal, from the demo repository's checkout, 
    bash workshop/azure/checkout-revision.sh deploy checkout-2
    ```
 
+   ```powershell
+   pwsh workshop/azure/checkout-revision.ps1 deploy checkout-2
+   ```
+
    You should see `DEPLOYED: ordering-api--checkout-2 takes 100% of traffic`.
 3. Give the Catalog API's provisioned revision all traffic again and deactivate the demonstration's revision. Its name is in the issue's deploy comment, `catalog-api--t<n>-<commit>`:
 
    ```bash
    DEPLOY_APP=catalog-api bash workshop/deploy/deployment/samples/deploy-revision.sh rollback --revision catalog-api--t<n>-<commit>
+   ```
+
+   ```powershell
+   $env:DEPLOY_APP = 'catalog-api'; pwsh workshop/deploy/deployment/samples/deploy-revision.ps1 rollback --revision catalog-api--t<n>-<commit>
    ```
 
    You should see `ROLLED BACK:` with the provisioned revision at 100%. If the rollout rolled back by itself, skip this step: the provisioned revision has all traffic already.
@@ -448,7 +480,7 @@ Run these after a delivery or a rehearsal, from the demo repository's checkout, 
 6. Wait until Monitor > Alerts shows `checkout-5xx` as Resolved. It resolves by itself once the checkout requests in its window stop failing, within about ten minutes of step 2.
 7. Run the [rehearsal checklist](#rehearsal-checklist) before the next delivery.
 
-To start from nothing instead, delete the demo repository with `gh repo delete <owner>/eshop-factory-demo --yes`, tear the environment down with `bash workshop/azure/teardown.sh`, and follow [Setup](#setup) again. Teardown also deletes the Logic App. The app registration `eshop-factory-demo` is outside the resource group and stays; delete it with `az ad app delete --id <its application id>` when you no longer give the demonstration.
+To start from nothing instead, delete the demo repository with `gh repo delete <owner>/eshop-factory-demo --yes`, tear the environment down with `bash workshop/azure/teardown.sh` (or `pwsh workshop/azure/teardown.ps1`), and follow [Setup](#setup) again. Teardown also deletes the Logic App. The app registration `eshop-factory-demo` is outside the resource group and stays; delete it with `az ad app delete --id <its application id>` when you no longer give the demonstration.
 
 ## Skills and MCP in headless mode
 
@@ -464,7 +496,7 @@ It was measured on 2026-12-11 with Copilot CLI 1.0.20 on Windows 11, in a new gi
 
 So in 1.0.20, repository agents and skills load in prompt mode without trust. The repository's MCP configuration loads only with `--allow-all-tools` (or `COPILOT_ALLOW_ALL=true`), and only from `.mcp.json`. 1.0.20 has no `--trust-folder` flag. The [toolchain research](../../docs/research/participant-toolchain.md) quotes later documentation that names `--trust-folder` and `.github/mcp.json`. Neither was tried. The runs were not repeated on a Linux runner. The workflows print `copilot --version`, so the first real run records the version it used.
 
-What was done about it: the Intake agents need no skill and no MCP server. They read the ticket file and the planning-poker examples and write one JSON file. The workflows do not pass `--allow-all-tools`. They allow reading and writing files, deny shell and URL access, and turn off the built-in GitHub MCP server. No MCP server is loaded, and the only way a label moves is through the gate. A later part of the demonstration that needs an MCP server has to pass `--allow-all-tools` or a trust flag, and put the server in `.mcp.json`.
+What was done about it: the Intake agents need no skill and no MCP server. They read the ticket file and the planning-poker examples and write one JSON file. The workflows do not pass `--allow-all-tools`. They allow reading and writing files, deny shell and URL access, and turn off the built-in GitHub MCP server. No MCP server is loaded, and the only way a label moves is through the schema check. A later part of the demonstration that needs an MCP server has to pass `--allow-all-tools` or a trust flag, and put the server in `.mcp.json`.
 
 The second and third parts need no MCP server either. `to-spec` is a skill, which the measurement above found loaded in prompt mode. The workflows allow each agent only the shell commands it needs, with `--allow-tool=shell(<command>:*)` patterns: `write-spec.sh` and `tracker.sh show` for `to-spec`, `tracker.sh comment` for `spec-critic`, `git diff`, `git show` and `candidate.sh show` for `candidate-review`, and the Build lab's own allow and deny lists for the implementation agent. In the third part, Deploy runs no agent. The incident-response agent in `Operate: incident` gets `read` and the patterns for `incident.sh show`, `labels` and `field` in every phase, the two telemetry readers and `write` to investigate, the Azure rollback tool and the recovery check to mitigate, and `write` to hand off. The mitigation runs with `ORDERING_API_URL` already set, because a pattern matches the start of a command, and a command that starts by setting a variable would not match. Those patterns were not run in prompt mode. If an agent cannot run a command it needs, it leaves nothing, and the run escalates.
 
@@ -481,6 +513,8 @@ The first real run should be recorded here: the repository, the date, the Copilo
 ```bash
 bash workshop/demo/tests/demo-test.sh
 ```
+
+With `WORKSHOP_SHELL=pwsh` in front, each test runs the PowerShell versions of the scripts instead.
 
 The test calls no model and no GitHub. A stand-in `gh` answers `gh issue view` with a recorded issue and logs every other call, and a stand-in `copilot` writes a recorded output. It covers:
 

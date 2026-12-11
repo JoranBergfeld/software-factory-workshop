@@ -142,7 +142,7 @@ exit 2
 STUB
 chmod +x "$stubs"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
-for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
+ws_shim "$stubs"
 
 # A fresh environment as provision.sh leaves it, an empty tracker, and one seeded
 # work ticket, imported and set to ready-for-deploy as Review leaves it on merge.

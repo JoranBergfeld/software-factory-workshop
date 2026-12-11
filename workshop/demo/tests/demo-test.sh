@@ -2,6 +2,7 @@
 # Tests the instructor demonstration's Intake runner, workshop/demo/run-activity.sh,
 # and the lint on the demonstration's workflows.
 # Run from anywhere: bash workshop/demo/tests/demo-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test calls a model or GitHub. A stand-in `gh` answers `gh issue view` from a
@@ -11,6 +12,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 root=$(pwd)
 
 failures=0
@@ -61,6 +63,7 @@ mkdir -p "$DEMO_RUNS_DIR"
 cp "$FAKE_OUTPUT" "$DEMO_RUNS_DIR/$FAKE_OUTPUT_NAME"
 EOF
 chmod +x "$work/bin/gh" "$work/bin/copilot"
+ws_shim "$work/bin"
 
 # Writes a recorded issue as `gh issue view --json number,title,body,labels` prints it.
 # Usage: issue_json <number> <title> <body file> <label>...
@@ -89,7 +92,7 @@ run() {
   output=
   code=0
   for step in mirror agent apply; do
-    output+=$(PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" "$step" "$activity" "$ISSUE" 2>&1)$'\n'
+    output+=$(PATH="$work/bin:$PATH" ws_run "$demo/run-activity.sh" "$step" "$activity" "$ISSUE" 2>&1)$'\n'
     local status=$?
     [ "$status" = 0 ] || code=$status
   done
@@ -195,15 +198,15 @@ has "hostile" "$calls" "[--add-label] [ready-for-classification]"
 lacks "hostile" "$calls" "ready-for-build"
 
 # A bad activity or issue number is a usage error and changes nothing.
-PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" mirror triage '7; touch x' > /dev/null 2>&1
+PATH="$work/bin:$PATH" ws_run "$demo/run-activity.sh" mirror triage '7; touch x' > /dev/null 2>&1
 [ $? = 2 ] || fail "usage: an issue number with other characters was accepted"
-PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" mirror test 7 > /dev/null 2>&1
+PATH="$work/bin:$PATH" ws_run "$demo/run-activity.sh" mirror test 7 > /dev/null 2>&1
 [ $? = 2 ] || fail "usage: an activity the demonstration does not run was accepted"
 
 # labels.sh creates every label the Intake workflows read or set in the demo repository.
 export FAKE_GH_LOG="$work/labels.log"
 : > "$FAKE_GH_LOG"
-PATH="$work/bin:$PATH" bash "$demo/labels.sh" > /dev/null 2>&1 || fail "labels: labels.sh failed"
+PATH="$work/bin:$PATH" ws_run "$demo/labels.sh" > /dev/null 2>&1 || fail "labels: labels.sh failed"
 for label in needs-triage needs-info ready-for-classification size:small size:medium size:large \
   ready-for-spec ready-for-build ready-for-review ready-for-deploy 'escalate to human' \
   cross-cutting type:bug type:feature type:chore; do
@@ -212,17 +215,17 @@ done
 grep -F '[label] [create]' "$FAKE_GH_LOG" | grep -v -q -F '[--force]' && fail "labels: a label is created without --force, so a second run fails"
 
 # The workflow lint passes the demonstration's workflows.
-lint=$(bash "$demo/workflow-lint.sh" "$demo"/workflows/*.yml 2>&1) || fail "lint: the demo workflows fail the lint: $lint"
+lint=$(ws_run "$demo/workflow-lint.sh" "$demo"/workflows/*.yml 2>&1) || fail "lint: the demo workflows fail the lint: $lint"
 count=$(ls "$demo"/workflows/*.yml 2> /dev/null | wc -l)
 [ "$count" -ge 2 ] || fail "lint: expected the triage and classification workflows, found $count"
 
 # The lint catches issue text in a workflow, any expression in a run block, and a
 # workflow that does not declare its permissions.
-lint=$(bash "$demo/workflow-lint.sh" "$demo/tests/fixtures/interpolates-title.yml" 2>&1) && fail "lint: passed a workflow that echoes the issue title"
+lint=$(ws_run "$demo/workflow-lint.sh" "$demo/tests/fixtures/interpolates-title.yml" 2>&1) && fail "lint: passed a workflow that echoes the issue title"
 has "lint title" "$lint" "github.event.issue.title"
-lint=$(bash "$demo/workflow-lint.sh" "$demo/tests/fixtures/expression-in-run.yml" 2>&1) && fail "lint: passed an expression in a run block"
+lint=$(ws_run "$demo/workflow-lint.sh" "$demo/tests/fixtures/expression-in-run.yml" 2>&1) && fail "lint: passed an expression in a run block"
 has "lint run" "$lint" "run block"
-lint=$(bash "$demo/workflow-lint.sh" "$demo/tests/fixtures/no-permissions.yml" 2>&1) && fail "lint: passed a workflow without permissions"
+lint=$(ws_run "$demo/workflow-lint.sh" "$demo/tests/fixtures/no-permissions.yml" 2>&1) && fail "lint: passed a workflow without permissions"
 has "lint permissions" "$lint" "permissions"
 
 if [ "$failures" -gt 0 ]; then

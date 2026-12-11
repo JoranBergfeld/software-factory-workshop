@@ -23,7 +23,8 @@ fail() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
-cp workshop/azure/tests/stubs/az workshop/azure/tests/stubs/az.ps1 "$work/bin/" && chmod +x "$work/bin/az"
+cp workshop/azure/tests/stubs/az "$work/bin/" && chmod +x "$work/bin/az"
+ws_shim "$work/bin"
 export PATH="$work/bin:$PATH"
 export STUB_STATE="$work/state"
 export STUB_FIXTURES=workshop/operate/investigation/tests/azure-stand-in

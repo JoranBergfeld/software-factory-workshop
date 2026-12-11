@@ -153,13 +153,13 @@ parts=$(printf '%s\n' "$ticket" | grep -E '^(What happened|What was tried|Decisi
 [ "$parts" = "What happened|What was tried|Decision needed" ] || fail "escalate, recorded run: the record's parts are '$parts'"
 case "$ticket" in *"replace \`escalate to human\` with \`ready-for-build\`"*) ;; *) fail "escalate, recorded run: the record does not say how to resume" ;; esac
 case "$output" in *"ready-for-build -> escalate to human"*) ;; *) fail "escalate, recorded run: printed '$output'" ;; esac
-bash workshop/escalation/eligible.sh 1 implementation > /dev/null && fail "escalate: the escalated ticket is still eligible for implementation"
+ws_run workshop/escalation/eligible.sh 1 implementation > /dev/null && fail "escalate: the escalated ticket is still eligible for implementation"
 ws_run "$build/checks/handoff.sh" 1 > /dev/null 2>&1
 [ "$?" = 2 ] || fail "escalate: the handoff command did not refuse the escalated ticket"
 
 # A person resumes by replacing escalate to human with ready-for-build.
 tracker set-labels 1 ready-for-build size:small type:bug
-bash workshop/escalation/eligible.sh 1 implementation > /dev/null || fail "escalate: the relabelled ticket is not eligible for implementation"
+ws_run workshop/escalation/eligible.sh 1 implementation > /dev/null || fail "escalate: the relabelled ticket is not eligible for implementation"
 
 # A record without its three parts changes nothing.
 for broken in missing-decision.md empty-what-was-tried.md; do

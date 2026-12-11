@@ -79,16 +79,16 @@ code=$?
 triage=workshop/intake/triage
 export TRACKER_DIR="$work/resume"
 tracker import "$triage/seed/1-clear-bug.md" > /dev/null
-bash "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/malformed-bad-values.json" > /dev/null 2>&1
+ws_run "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/malformed-bad-values.json" > /dev/null 2>&1
 [ "$(tracker labels 1)" = "escalate to human" ] || fail "resume: the malformed output did not escalate"
-output=$(bash "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/clear-bug.json" 2>&1)
+output=$(ws_run "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/clear-bug.json" 2>&1)
 code=$?
 [ "$code" = 2 ] || fail "resume: the gate ran on an escalated ticket (exit $code): $output"
 [ "$(tracker labels 1)" = "escalate to human" ] || fail "resume: the refused run changed the labels"
 case "$output" in *"not eligible"*) ;; *) fail "resume: the refusal does not say why: $output" ;; esac
 path=$(tracker path 1)
 sed 's/^labels: escalate to human$/labels: needs-triage/' "$path" > "$path.new" && mv "$path.new" "$path"
-output=$(bash "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/clear-bug.json" 2>&1)
+output=$(ws_run "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/clear-bug.json" 2>&1)
 code=$?
 [ "$code" = 0 ] || fail "resume: after the relabel the gate exited $code: $output"
 [ "$(tracker labels 1 | paste -s -d '|' -)" = "ready-for-classification|type:bug" ] ||

@@ -120,7 +120,7 @@ ws_run "$activity/checks/approve.sh" 1 --by ana > /dev/null 2>&1
 
 # Large and cross-cutting work gets a Wayfinder map. Its short spec is not approved.
 for extra in size:large cross-cutting; do
-  fresh "wayfinder-$extra"
+  fresh "wayfinder-${extra/:/-}"
   draft "$recorded/out-of-stock-draft.md" > /dev/null
   if [ "$extra" = size:large ]; then set_to="ready-for-spec size:large type:feature"; else set_to="ready-for-spec size:medium type:feature cross-cutting"; fi
   tracker set-labels 1 $set_to

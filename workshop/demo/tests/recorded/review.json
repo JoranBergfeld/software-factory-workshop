@@ -1,0 +1,11 @@
+{
+  "summary": "The change adds a sort parameter to GetAllItems with functional tests for both directions, the unknown value and paging. Nothing in it blocks the merge.",
+  "findings": [
+    {
+      "dimension": "quality",
+      "blocking": false,
+      "file": "src/Catalog.API/Apis/CatalogApi.cs",
+      "message": "The two sort values are string literals in two places. A small enum would keep them together."
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+# The review activity of Review, for the instructor demonstration.
+# Starts on the events of a pull request from candidate/<n> into main: when Build opens
+# it, when Build pushes to it after findings, and when a person submits a review.
+# Install it into the demo repository as .github/workflows/review.yml.
+# It is not active in the workshop repository. See workshop/demo/README.md.
+#
+# The checks runner runs the tests, the diff-coverage check and the security scan, and
+# sets one commit status per check on the pull request. The review agent writes its
+# findings, the findings check records them, the risk assessment reads the diff, and the
+# merge gate decides with the demonstration's policy in
+# workshop/demo/policy/merge-policy.yml. A merge sets ready-for-deploy on the issue.
+#
+# Every script comes from main: the job checks out main, never the pull request, so a
+# candidate cannot change the commands that judge it. Pull request text never reaches a
+# command line. Values reach the steps through env.
+
+name: "Review"
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: factory-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install .NET from global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Install diff-cover and the CodeQL CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pipx install diff-cover==12.0.0
+          gh release download --repo github/codeql-action --pattern codeql-bundle-linux64.tar.gz --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/codeql-bundle-linux64.tar.gz" -C "$RUNNER_TEMP"
+          echo "CODEQL=$RUNNER_TEMP/codeql/codeql" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/codeql/codeql" version
+
+      - name: Install Copilot CLI
+        env:
+          COPILOT_CLI_VERSION: ${{ vars.COPILOT_CLI_VERSION || 'latest' }}
+        run: |
+          npm install --global "@github/copilot@$COPILOT_CLI_VERSION"
+          copilot --version
+
+      - name: Set the identity of the merge gate's local merge
+        run: |
+          git config --global user.name "eShop factory"
+          git config --global user.email "factory@users.noreply.github.com"
+
+      - name: Mirror the issue and fetch the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash workshop/demo/run-activity.sh mirror review "$PR"
+
+      - name: Run the review agent with headless Copilot CLI
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-activity.sh agent review "$PR"
+
+      - name: Undo any change the agent made to files in the repository
+        run: |
+          git checkout --force -B main origin/main
+          git clean -f -d -e workshop/tracker/
+
+      - name: Run the checks on the candidate
+        # The checks build and test the candidate's code. No secret is in this step.
+        run: bash workshop/demo/run-activity.sh checks review "$PR"
+
+      - name: Undo any change the checks made to files in the repository
+        run: |
+          git checkout --force -B main origin/main
+          git clean -f -d -e workshop/tracker/
+          git status --short
+
+      - name: Record the findings, run the merge gate and move the labels
+        env:
+          # The merge, the statuses and the labels set with this token start the next workflows.
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-activity.sh apply review "$PR"

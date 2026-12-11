@@ -197,7 +197,7 @@ lacks "hostile" "$calls" "ready-for-build"
 # A bad activity or issue number is a usage error and changes nothing.
 PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" mirror triage '7; touch x' > /dev/null 2>&1
 [ $? = 2 ] || fail "usage: an issue number with other characters was accepted"
-PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" mirror review 7 > /dev/null 2>&1
+PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" mirror deployment 7 > /dev/null 2>&1
 [ $? = 2 ] || fail "usage: an activity the demonstration does not run was accepted"
 
 # labels.sh creates every label the Intake workflows read or set in the demo repository.

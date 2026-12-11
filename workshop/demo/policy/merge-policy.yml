@@ -1,0 +1,24 @@
+# The merge-gate policy of the instructor demonstration. The format is the Review lab's:
+# workshop/review/review/samples/merge-policy.yml. The runner,
+# workshop/demo/run-activity.sh, gives this file to merge-gate.sh in place of the lab's
+# policy. A person owns it: an agent reads it and never edits it.
+#
+# Whatever this file says, a candidate with a failed check or a blocking review finding
+# does not merge.
+
+# The checks that must have run on the candidate's revision and passed.
+required-checks: tests, coverage, security
+
+# The review agent's findings must be recorded for the candidate's revision.
+review-findings: required
+
+# Every merge outside the auto-merge category needs one person's approval: an approving
+# review of the pull request's head commit on GitHub.
+approvals: 1
+
+# The demonstration's category is pre-authorized: it merges without approval when the
+# risk assessment finds its risk low or medium. The prepared change touches the Catalog
+# API, the web app and their tests, and can pass the 100 changed lines that keep a
+# change low, so medium is allowed. A change on a risk path is high and waits for a person.
+auto-merge: feature/medium
+auto-merge-risk: medium

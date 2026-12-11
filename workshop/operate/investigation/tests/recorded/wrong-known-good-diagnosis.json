@@ -1,0 +1,10 @@
+{
+  "conclusive": true,
+  "service": "ordering-api",
+  "endpoint": "POST /api/orders/draft",
+  "activeRevision": "checkout-3",
+  "knownGoodRevision": "checkout-1",
+  "failingRequests": ["req-7c07", "req-7c09"],
+  "exceptions": ["exc-3e01", "exc-3e02"],
+  "rationale": "checkout-1 is the oldest revision and was never part of an incident."
+}

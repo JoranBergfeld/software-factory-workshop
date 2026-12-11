@@ -31,7 +31,7 @@ Release control works on a ticket on `ready-for-deploy`. The rollout ends in one
 | Every step widened | `ready-for-deploy` is removed and the ticket is closed, with a comment that gives the final exposure, the decision at each step and the evidence at the last step. |
 | Rolled back | Stays open on `ready-for-deploy`, with a comment that records the decision, who authorized the rollback, the outcome and the evidence. |
 | Held | Stays open on `ready-for-deploy`, with a comment that says why. Running the rollout again goes on from the current exposure. |
-| A traffic change or rollback failed | `escalate to human` replaces `ready-for-deploy`, with a record of what happened, what was tried and the decision needed. A person resumes the rollout by replacing `escalate to human` with `ready-for-deploy`. |
+| A traffic change or rollback still failed after Deploy's retry limit, 1 in `workshop/escalation/limits.yml` | `escalate to human` replaces `ready-for-deploy`, with the record the [escalation contract](../../escalation/README.md) describes: what happened, what was tried and the decision needed. A person resumes the rollout by replacing `escalate to human` with `ready-for-deploy`. |
 
 The Markdown tracker records a closed ticket as `state: closed` in its front matter. `bash workshop/tracker/tracker.sh state <number>` prints it.
 

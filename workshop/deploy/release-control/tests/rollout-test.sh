@@ -312,7 +312,9 @@ expect_code 3 "traffic change fails"
 expect_last '^ESCALATED: ' "traffic change fails"
 expect_ticket open "escalate to human" "traffic change fails"
 expect_comment '^What happened: ' "traffic change fails"
-expect_comment '^What was tried: ' "traffic change fails"
+expect_comment '^What was tried: .*2 times' "traffic change fails: one try and the retry Deploy's limit allows"
+# The deployment pinned the traffic once; the rollout tried the change twice.
+[ "$(grep -c 'ingress traffic set' "$state/calls")" = 3 ] || fail "traffic change fails: $(grep -c 'ingress traffic set' "$state/calls") traffic commands, expected 1 pin and 2 tries"
 expect_comment '^Decision needed: .*replace `escalate to human` with `ready-for-deploy`' "traffic change fails"
 
 # --- The rollout command starts only on ready-for-deploy. ---

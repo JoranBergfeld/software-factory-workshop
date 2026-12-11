@@ -14,14 +14,57 @@
 #   bash workshop/tracker/tracker.sh close <number>                       closes the ticket
 #
 # TRACKER_DIR overrides the tickets folder. TRACKER_NOW overrides the time stamped on comments.
+#
+# Labels are read and written through the label mapping in the workshop configuration,
+# workshop/config.yml, which workshop setup writes: the front matter field that holds the
+# labels, and the value each state label is stored as. A label the mapping does not name
+# is stored as it is. Without a configuration, or without a mapping in it, the field is
+# labels and every label is stored as it is. WORKSHOP_CONFIG overrides the configuration file.
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 tickets="${TRACKER_DIR:-$here/tickets}"
+config="${WORKSHOP_CONFIG:-$here/../config.yml}"
 
 die() {
   echo "tracker: $1" >&2
   exit 2
+}
+
+# The label mapping. label_field is the front matter field; stored_as maps a state label
+# to the value in that field, and state_label maps it back.
+label_field=labels
+declare -A stored_as=() state_label=()
+if [ -f "$config" ]; then
+  while IFS=$'\t' read -r kind key value; do
+    case "$kind" in
+      field) label_field=$key ;;
+      map)
+        case "$value" in *,*) die "$config maps $key to a value with a comma: $value" ;; esac
+        stored_as[$key]=$value
+        state_label[$value]=$key
+        ;;
+    esac
+  done < <(tr -d '\r' < "$config" | awk '
+    /^[^[:space:]#]/ { in_labels = ($0 == "labels:"); in_map = 0; next }
+    !in_labels { next }
+    /^  field: / { field = substr($0, 10); if (field != "none") print "field\t" field "\t"; next }
+    /^  map:$/ { in_map = 1; next }
+    /^  [^[:space:]]/ { in_map = 0; next }
+    in_map && /^    "[^"]*": "[^"]*"$/ {
+      line = substr($0, 6); split(line, parts, "\": \"")
+      sub(/"$/, "", parts[2]); print "map\t" parts[1] "\t" parts[2]
+    }')
+fi
+case "$label_field" in id | title | '' | *[!A-Za-z0-9_-]*) die "$config names a label field that cannot be used: $label_field" ;; esac
+
+# Prints the labels in the given stored field value, one per line, as state labels.
+read_labels() {
+  local label
+  printf '%s' "$1" | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -v '^$' |
+    while IFS= read -r label; do
+      printf '%s\n' "${state_label[$label]:-$label}"
+    done
 }
 
 ticket_path() {
@@ -58,7 +101,7 @@ write_ticket() {
     echo "---"
     echo "id: $number"
     echo "title: $title"
-    echo "labels: needs-triage"
+    echo "$label_field: ${stored_as[needs-triage]:-needs-triage}"
     echo "---"
     echo
     cat
@@ -99,7 +142,7 @@ case "$command" in
   list)
     for file in "$tickets"/*.md; do
       [ -f "$file" ] || continue
-      printf '%s  %s  %s\n' "$(field "$file" id)" "$(field "$file" labels)" "$(field "$file" title)"
+      printf '%s  %s  %s\n' "$(field "$file" id)" "$(read_labels "$(field "$file" "$label_field")" | paste -s -d ',' - | sed 's/,/, /g')" "$(field "$file" title)"
     done | sort -n
     ;;
   show)
@@ -111,7 +154,7 @@ case "$command" in
     ;;
   labels)
     path=$(ticket_path "${1:-}") || exit 2
-    field "$path" labels | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -v '^$'
+    read_labels "$(field "$path" "$label_field")"
     exit 0
     ;;
   set-labels)
@@ -120,12 +163,12 @@ case "$command" in
     joined=""
     for label in "$@"; do
       case "$label" in *,*) die "a label cannot contain a comma: $label" ;; esac
-      joined="${joined:+$joined, }$label"
+      joined="${joined:+$joined, }${stored_as[$label]:-$label}"
     done
-    awk -v labels="$joined" '
+    awk -v labels="$joined" -v name="$label_field" '
       NR == 1 && $0 == "---" { inside = 1; print; next }
       inside && $0 == "---" { inside = 0 }
-      inside && ($0 == "labels:" || index($0, "labels: ") == 1) { print (labels == "" ? "labels:" : "labels: " labels); next }
+      inside && ($0 == name ":" || index($0, name ": ") == 1) { print (labels == "" ? name ":" : name ": " labels); next }
       { print }
     ' "$path" > "$path.new" && mv "$path.new" "$path"
     ;;

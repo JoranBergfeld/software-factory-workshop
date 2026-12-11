@@ -12,10 +12,3 @@ RUN curl -fsSL https://aspire.dev/install.sh \
     && /home/vscode/.aspire/bin/aspire --version
 USER root
 ENV PATH="/home/vscode/.aspire/bin:${PATH}"
-
-# Pandoc renders the instructor's slide deck in workshop/slides/ to reveal.js HTML.
-# Ubuntu 24.04 ships pandoc 3.1.3.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends pandoc \
-    && rm -rf /var/lib/apt/lists/* \
-    && pandoc --version

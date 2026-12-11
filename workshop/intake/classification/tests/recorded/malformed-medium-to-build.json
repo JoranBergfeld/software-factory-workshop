@@ -1,0 +1,5 @@
+{
+  "size": "medium",
+  "route": "build",
+  "rationale": "Medium work routed straight to build, which the routing rule does not allow."
+}

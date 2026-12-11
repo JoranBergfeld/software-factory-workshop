@@ -1,0 +1,5 @@
+{
+  "conclusive": false,
+  "rationale": "The 503 responses on POST /api/orders/draft take about 30 seconds and have no exception. They occur on checkout-2 before the deploy at 09:30:12 and on checkout-3 after it, for baskets of one and two products. The telemetry does not tie the failure to a revision.",
+  "question": "Is a dependency of the Ordering API, such as its database or the event bus, timing out? A rollback to checkout-2 would not help if checkout-2 failed the same way."
+}

@@ -11,7 +11,8 @@
 #   HOLD       keep the current exposure and record why. Run the command again later.
 #   ROLL BACK  propose the rollback, apply it once approved, and record the
 #              outcome. The ticket stays with Deploy on ready-for-deploy.
-# A traffic change or rollback that fails escalates: escalate to human replaces
+# A traffic change or rollback that still fails after Deploy's retry limit in
+# workshop/escalation/limits.yml escalates (workshop/escalation/README.md): escalate to human replaces
 # ready-for-deploy, with a record of what happened, what was tried and the
 # decision needed.
 #
@@ -46,6 +47,7 @@ deploy=workshop/deploy/deployment/samples/deploy-revision.sh
 collect=workshop/deploy/rollout-verification/samples/collect-evidence.sh
 policy=workshop/deploy/release-control/samples/release-policy.sh
 tracker=workshop/tracker/tracker.sh
+limit=workshop/escalation/limit.sh
 author=rollout
 app=ordering-api
 
@@ -178,6 +180,20 @@ escalate() {
   exit 3
 }
 
+# Runs the deployment script, and again up to Deploy's retry limit in
+# workshop/escalation/limits.yml while it fails. Leaves its output in $output and
+# the number of tries in $tries.
+deploy_with_retries() {
+  local retries
+  retries=$(bash "$limit" deploy 2> /dev/null) || retries=0
+  tries=0
+  while :; do
+    tries=$((tries + 1))
+    output=$(bash "$deploy" "$@" "${azure_options[@]}" 2>&1) && return 0
+    [ "$tries" -le "$retries" ] || return 1
+  done
+}
+
 # A second run picks up where the last one stopped and never lowers the exposure.
 current=$(az containerapp revision show --name "$app" --revision "$revision" "${azure_options[@]}" \
   --query properties.trafficWeight --output tsv 2> /dev/null | tr -d '\r')
@@ -191,10 +207,10 @@ for weight in "${weights[@]}"; do
     if ! approve "$auto_widen" widen "give $revision $weight% of the traffic."; then
       hold "$current" "The change to $weight% was proposed and declined."
     fi
-    if ! output=$(bash "$deploy" traffic --revision "$revision" --weight "$weight" "${azure_options[@]}" 2>&1); then
+    if ! deploy_with_retries traffic --revision "$revision" --weight "$weight"; then
       printf '%s\n' "$output"
       escalate "the traffic change to $weight% for $revision failed: $(printf '%s\n' "$output" | tail -n 1)" \
-        "\`$deploy traffic --revision $revision --weight $weight\`, once. $revision kept the exposure it had."
+        "\`$deploy traffic --revision $revision --weight $weight\`, $tries times, as Deploy's limit in \`workshop/escalation/limits.yml\` allows. $revision kept the exposure it had."
     fi
     printf '%s\n' "$output"
     current=$weight
@@ -214,10 +230,10 @@ for weight in "${weights[@]}"; do
       if ! approve "$auto_rollback" rollback "roll back $revision: give the revision that served before it all the traffic and deactivate $revision."; then
         hold "$weight" "The release policy said: $decision. The rollback was proposed and declined."
       fi
-      if ! output=$(bash "$deploy" rollback --revision "$revision" "${azure_options[@]}" 2>&1); then
+      if ! deploy_with_retries rollback --revision "$revision"; then
         printf '%s\n' "$output"
         escalate "the rollback of $revision at $weight% failed: $(printf '%s\n' "$output" | tail -n 1)" \
-          "\`$deploy rollback --revision $revision\`, once, after the release policy said: $decision"
+          "\`$deploy rollback --revision $revision\`, $tries times, as Deploy's limit allows, after the release policy said: $decision"
       fi
       printf '%s\n' "$output"
       {

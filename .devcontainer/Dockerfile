@@ -88,3 +88,17 @@ RUN curl -fsSL https://aspire.dev/install.sh \
     && /home/vscode/.aspire/bin/aspire --version
 USER root
 ENV PATH="/home/vscode/.aspire/bin:${PATH}"
+
+# PowerShell 7, which runs the PowerShell version of each workshop script. 7.6 is the
+# long-term support release. libicu is the Unicode library it needs.
+ARG POWERSHELL_VERSION=7.6.11
+RUN case "$(dpkg --print-architecture)" in amd64) arch=x64 ;; arm64) arch=arm64 ;; esac \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends libicu74 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /opt/microsoft/powershell/7 \
+    && curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v${POWERSHELL_VERSION}/powershell-${POWERSHELL_VERSION}-linux-${arch}.tar.gz" \
+       | tar -xz -C /opt/microsoft/powershell/7 \
+    && chmod +x /opt/microsoft/powershell/7/pwsh \
+    && ln -s /opt/microsoft/powershell/7/pwsh /usr/local/bin/pwsh \
+    && pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'

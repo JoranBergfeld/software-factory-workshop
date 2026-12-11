@@ -6,6 +6,10 @@ With the `github` tracker, tickets are issues in one GitHub repository, and stat
 bash workshop/setup/setup.sh --tracker github --repository <owner>/<name>
 ```
 
+```powershell
+pwsh workshop/setup/setup.ps1 --tracker github --repository <owner>/<name>
+```
+
 ## Before the day
 
 - A GitHub repository with issues turned on. It can be the participant's fork of the workshop or an empty repository.

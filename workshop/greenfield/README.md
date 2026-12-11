@@ -14,17 +14,23 @@ The ticket is in [seed/reviews-api.md](seed/reviews-api.md). It asks for a minim
 | --- | --- |
 | [seed/reviews-api.md](seed/reviews-api.md) | The greenfield ticket, in the format of the [Markdown tracker](../tracker/README.md) |
 | [checks/reviews-api-check.sh](checks/reviews-api-check.sh) | Calls the running Reviews API and prints one `PASS` or `FAIL` line per acceptance criterion it can check. It exits 0 when every line passes. |
+| [checks/reviews-api-check.ps1](checks/reviews-api-check.ps1) | The PowerShell 7 version of the check, with the same lines and exit codes |
 | [tests/greenfield-test.sh](tests/greenfield-test.sh) | Tests that the ticket loads into the tracker and that the check passes and fails when it should. It runs the check against a stand-in for `curl`. |
 
 ## Steps
 
-Run every command from the repository root in the dev container.
+Run every command from the repository root in the dev container. A step that runs a workshop script shows the Bash command first and the PowerShell command second: run the one for the shell you work in.
 
 1. Start eShop as the checkpoint has it, and run the check before there is anything to check.
 
    ```bash
    aspire start
    bash workshop/greenfield/checks/reviews-api-check.sh
+   ```
+
+   ```powershell
+   aspire start
+   pwsh workshop/greenfield/checks/reviews-api-check.ps1
    ```
 
    You should see `aspire start` print the address of the Aspire dashboard. Open it: the resources list has `catalog-api`, `ordering-api`, `webapp` and the rest of eShop, and no `reviews-api`. The check prints one line that starts `FAIL GET http://localhost:5250/health answers 200` and exits 1.
@@ -42,6 +48,11 @@ Run every command from the repository root in the dev container.
    ```bash
    bash workshop/tracker/tracker.sh import workshop/greenfield/seed/reviews-api.md
    bash workshop/tracker/tracker.sh list
+   ```
+
+   ```powershell
+   pwsh workshop/tracker/tracker.ps1 import workshop/greenfield/seed/reviews-api.md
+   pwsh workshop/tracker/tracker.ps1 list
    ```
 
    You should see the ticket's number, `1` in an empty tracker, and a line with `needs-triage` and `Add a Reviews API to eShop`. The file is in `workshop/tracker/tickets/`. This ticket does not go through Intake, so its labels stay as they are.
@@ -83,6 +94,10 @@ Run every command from the repository root in the dev container.
 
    ```bash
    bash workshop/greenfield/checks/reviews-api-check.sh
+   ```
+
+   ```powershell
+   pwsh workshop/greenfield/checks/reviews-api-check.ps1
    ```
 
    You should see four lines that start with `PASS`, one per remaining acceptance criterion, and the command exits 0. A `FAIL` line names the call, the status code the service gave and the start of its answer. Give that line to Copilot, rebuild with `aspire resource reviews-api rebuild`, and run the check again.

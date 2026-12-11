@@ -42,8 +42,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test preflight
-        run: bash workshop/preflight/tests/preflight-test.sh
+      - name: Test preflight with bash and with PowerShell
+        run: |
+          bash workshop/preflight/tests/preflight-test.sh
+          WORKSHOP_SHELL=pwsh bash workshop/preflight/tests/preflight-test.sh
 
       - name: Test the dev container definition and the tools check
         run: bash workshop/preflight/tests/devcontainer-test.sh
@@ -87,6 +89,7 @@ jobs:
 
       # Builds the image, runs the commands inside it with the default workshop
       # configuration, and pushes it only on a push to main and only when they pass.
+      # Preflight runs twice, once with each shell.
       - name: Build the image and run the tools check and preflight in it
         uses: devcontainers/ci@v0.3
         with:
@@ -100,7 +103,8 @@ jobs:
           runCmd: |
             bash .devcontainer/load-eshop-images.sh &&
             bash .devcontainer/check-tools.sh &&
-            bash workshop/preflight/preflight.sh || {
+            bash workshop/preflight/preflight.sh &&
+            pwsh workshop/preflight/preflight.ps1 || {
               tail -n 200 /tmp/workshop-preflight/*.txt
               exit 1
             }

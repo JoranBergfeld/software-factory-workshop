@@ -46,7 +46,8 @@ docs/
 workshop/
   README.md            for participants: the aim, how to work through it, the index of labs, the time envelope
   MAINTAINERS.md       for maintainers: the eShop snapshot, this layout, the checks and tests
-  run-tests.sh         runs every test under workshop/
+  run-tests.sh         runs every test under workshop/, once with each shell
+  test-helpers.sh      ws_run, which runs a script's bash or PowerShell version
   config.yml           written by workshop setup; see setup/README.md
   setup/               source of the workshop-setup skill
   preflight/
@@ -86,7 +87,7 @@ eShop's `.gitignore` applies to the whole repository. Among other names, it igno
 
 ### Line endings
 
-Text files under `workshop/` and `.devcontainer/` are checked out with LF line endings on every host. The rule is at the end of `.gitattributes`. Scripts in the Linux dev container read these files, and a carriage return at the end of a line breaks them.
+Text files under `workshop/` and `.devcontainer/` are checked out with LF line endings on every host, `.ps1` files included. The rule is at the end of `.gitattributes`. Scripts in the Linux dev container read these files, and a carriage return at the end of a line breaks them.
 
 ## Activity folder shape
 
@@ -117,11 +118,47 @@ Every activity's `README.md` is its lab guide. It has these sections, in this or
 
 ## Checks and tests
 
-Deterministic checks and their tests are Bash scripts, and every later lab uses Bash for them too. The dev container has Bash, `jq`, `git` and `curl`, so a check written in Bash runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. Checks that read JSON, such as agent output, use `jq`.
+### Bash and PowerShell versions
+
+Every script under `workshop/` and `.devcontainer/` has two versions in the same folder: `<name>.sh` for Bash and `<name>.ps1` for PowerShell 7. A participant on Windows who works from PowerShell runs every lab with the `.ps1` versions. A new script needs both. The two versions:
+
+- take the same arguments, print the same lines to standard output and standard error, exit with the same codes, and make the same changes to files and to the tracker;
+- need no tool that the other does not also need. The PowerShell version reads JSON with `ConvertFrom-Json` and writes it with `ConvertTo-Json`, so it does not need `jq`;
+- write UTF-8 without a byte order mark and end lines with LF. PowerShell on Windows ends the lines it writes to the console with CRLF, so a `.ps1` writes each line with an explicit LF, such as ``[Console]::Out.Write("$line`n")``;
+- call other workshop scripts through the version in their own shell: a `.ps1` runs `tracker.ps1`, never `bash tracker.sh`.
+
+A `.ps1` starts with `#Requires -Version 7`. When a tool it needs is missing, such as Docker, the Aspire CLI or the CodeQL CLI, it fails with a line that names the tool. Preflight's checks do the same on a Windows host.
+
+These scripts have no PowerShell version:
+
+| Script | Why |
+| --- | --- |
+| `workshop/**/tests/*.sh` | The tests. Each test file is Bash and runs against both versions, as the next section describes. |
+| `.devcontainer/check-tools.sh` | A build script of the dev container. CI runs it inside the Linux image before it publishes the image. |
+| `.devcontainer/load-eshop-images.sh` | A build script of the dev container. It runs as the container's `onCreateCommand`, inside the Linux container. |
+
+The dev container has Bash, PowerShell 7, `jq`, `git` and `curl`, so a check in either shell runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. Bash checks that read JSON, such as agent output, use `jq`.
 
 Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The dev container image has both. The test of those checks runs diff-cover and not CodeQL. CI runs the tests on a runner, outside the image, so it installs diff-cover with `pipx` first.
 
-A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output, kept next to the test in `tests/recorded/`.
+### Tests
+
+A test is a Bash script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output, kept next to the test in `tests/recorded/`.
+
+The same test file runs against both versions of the scripts. It sources `workshop/test-helpers.sh` and calls every workshop script through `ws_run` with the path of the Bash version:
+
+```bash
+. workshop/test-helpers.sh
+ws_run workshop/tracker/tracker.sh list
+```
+
+`ws_run` runs `bash workshop/tracker/tracker.sh list`, or, with `WORKSHOP_SHELL=pwsh`, `pwsh -NoLogo -NoProfile -File workshop/tracker/tracker.ps1 list`. To run one test file against the PowerShell versions:
+
+```bash
+WORKSHOP_SHELL=pwsh bash workshop/preflight/tests/preflight-test.sh
+```
+
+A test that puts a stand-in for a tool first on the `PATH`, such as `gh`, `curl` or `docker`, writes it as a Bash script. PowerShell on Windows does not run an extensionless script, so the test then calls `ws_shim <folder>`, from `workshop/test-helpers.sh`, which writes a `<tool>.ps1` beside each stand-in that runs it with Bash. The Bash run ignores the `.ps1` files.
 
 One command runs every test under `workshop/`:
 
@@ -129,15 +166,20 @@ One command runs every test under `workshop/`:
 bash workshop/run-tests.sh
 ```
 
-It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FAIL` and the file name for each, and exits 1 when any of them fails. A new `tests/` folder is picked up with nothing to register. CI runs it, and the document tests, on every pull request and on every push to `main` and the integration branches: see `.github/workflows/workshop-tests.yml`.
+It runs each `*.sh` file directly inside a `tests/` folder twice, once with `WORKSHOP_SHELL=bash` and once with `WORKSHOP_SHELL=pwsh`, several at a time. It prints `PASS` or `FAIL`, the shell and the file name for each run, and exits 1 when any run fails. `bash workshop/run-tests.sh bash` or `bash workshop/run-tests.sh pwsh` runs one shell only. A new `tests/` folder is picked up with nothing to register.
+
+CI runs it on every pull request and on every push to `main` and the integration branches: see `.github/workflows/workshop-tests.yml`. On Ubuntu it runs both shells and the document tests. On Windows it runs `bash workshop/run-tests.sh pwsh` from Git Bash, so the PowerShell versions are tested on both systems.
+
+Every row of the table below also runs against the PowerShell versions with `WORKSHOP_SHELL=pwsh` in front of the command.
 
 | Test | Command |
 | --- | --- |
-| Every test under `workshop/` | `bash workshop/run-tests.sh` |
+| Every test under `workshop/`, with both shells | `bash workshop/run-tests.sh` |
+| Every test under `workshop/`, against the PowerShell versions only | `bash workshop/run-tests.sh pwsh` |
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Tracker commands on GitHub Issues, Azure DevOps and Jira | `bash workshop/tracker/tests/hosted-test.sh` |
-| Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
-| Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
+| Triage schema check | `bash workshop/intake/triage/tests/triage-test.sh` |
+| Classification schema check and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
 | Triage extra work: keyword override and duplicate detection | `bash workshop/intake/triage/tests/extra-work-test.sh` |
 | Optional Foundry classifier tool | `bash workshop/intake/classification/tests/foundry-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
@@ -147,10 +189,10 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Samples `wayfinder` and `grilling`, the map and the instructor script | `bash workshop/specification/spec-writing/tests/wayfinder-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
 | Handoff, escalation and invocation of the implementation agent | `bash workshop/build/implementation/tests/implementation-test.sh` |
-| Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
+| Candidate, checks runner and merge check | `bash workshop/review/review/tests/review-test.sh` |
 | Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
-| Review findings and the merge gate reading them | `bash workshop/review/review/tests/findings-test.sh` |
-| Risk assessment and the merge gate's auto-merge rules | `bash workshop/review/review/tests/risk-test.sh` |
+| Review findings and the merge check reading them | `bash workshop/review/review/tests/findings-test.sh` |
+| Risk assessment and the merge check's auto-merge rules | `bash workshop/review/review/tests/risk-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Dev container definition and tools check | `bash workshop/preflight/tests/devcontainer-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |

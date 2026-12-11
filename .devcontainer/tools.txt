@@ -16,3 +16,4 @@ playwright-mcp --version
 azmcp --version
 mcp-server-azuredevops --version
 copilot --version
+pwsh --version

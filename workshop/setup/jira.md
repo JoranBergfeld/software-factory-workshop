@@ -6,6 +6,10 @@ With the `jira` tracker, tickets are issues in one Jira Cloud project, and state
 bash workshop/setup/setup.sh --tracker jira --site <site>.atlassian.net --project <KEY>
 ```
 
+```powershell
+pwsh workshop/setup/setup.ps1 --tracker jira --site <site>.atlassian.net --project <KEY>
+```
+
 A ticket number is the number in the issue key. Ticket 12 in project `ESHOP` is `ESHOP-12`, and the tracker commands take `12`.
 
 ## Before the day

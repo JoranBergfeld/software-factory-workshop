@@ -6,6 +6,10 @@ With the `azure-devops` tracker, tickets are work items in one Azure DevOps proj
 bash workshop/setup/setup.sh --tracker azure-devops --organization <organization> --project <project>
 ```
 
+```powershell
+pwsh workshop/setup/setup.ps1 --tracker azure-devops --organization <organization> --project <project>
+```
+
 ## Before the day
 
 - An Azure DevOps organization and a project in it, with at least one work item. Preflight's `tracker` check lists one work item, and it fails on a project with none.

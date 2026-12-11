@@ -9,6 +9,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -21,7 +22,7 @@ trap 'rm -rf "$work"' EXIT
 export TRACKER_NOW=2026-12-11T09:00:00Z
 triage=workshop/intake/triage
 recorded=$triage/tests/recorded
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
 # Imports a seed into a fresh tracker and runs the gate on it with a recorded output.
 # Leaves the gate's output in $output, its exit code in $code and the ticket in $ticket.
@@ -30,7 +31,7 @@ run_gate() {
   export TRACKER_DIR="$work/$(basename "$recording")"
   rm -rf "$TRACKER_DIR"
   tracker import "$triage/seed/$seed" > /dev/null
-  output=$(bash "$triage/checks/triage-gate.sh" 1 "$recorded/$recording" 2>&1)
+  output=$(ws_run "$triage/checks/triage-gate.sh" 1 "$recorded/$recording" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -101,20 +102,20 @@ done
 # A missing output file is malformed output too.
 export TRACKER_DIR="$work/missing"
 tracker import "$triage/seed/1-clear-bug.md" > /dev/null
-bash "$triage/checks/triage-gate.sh" 1 "$work/no-such-file.json" > /dev/null 2>&1
+ws_run "$triage/checks/triage-gate.sh" 1 "$work/no-such-file.json" > /dev/null 2>&1
 code=$?
 [ "$code" = 1 ] || fail "missing output: the gate exited $code, expected 1"
 [ "$(tracker labels 1 | paste -s -d "|" -)" = "escalate to human" ] || fail "missing output: the ticket did not escalate"
 
 # A person resumes by replacing escalate to human with needs-triage, and triage runs again.
 tracker set-labels 1 needs-triage
-bash "$triage/checks/triage-gate.sh" 1 "$recorded/clear-bug.json" > /dev/null 2>&1 || fail "resume: the gate failed on valid output"
+ws_run "$triage/checks/triage-gate.sh" 1 "$recorded/clear-bug.json" > /dev/null 2>&1 || fail "resume: the gate failed on valid output"
 [ "$(tracker labels 1 | paste -s -d "|" -)" = "ready-for-classification|type:bug" ] || fail "resume: the ticket did not reach ready-for-classification"
 
 # The agent's name in the provenance comes from --agent.
 export TRACKER_DIR="$work/agent"
 tracker import "$triage/seed/1-clear-bug.md" > /dev/null
-bash "$triage/checks/triage-gate.sh" 1 "$recorded/clear-bug.json" --agent my-triage > /dev/null
+ws_run "$triage/checks/triage-gate.sh" 1 "$recorded/clear-bug.json" --agent my-triage > /dev/null
 tracker show 1 | grep -q -x -F 'agent: my-triage' || fail "--agent does not name the agent in the provenance"
 
 # The schema file the agent is given parses and lists the fields the gate accepts.

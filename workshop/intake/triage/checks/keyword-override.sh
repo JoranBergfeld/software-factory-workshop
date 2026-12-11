@@ -35,7 +35,7 @@ command -v jq > /dev/null || { echo "keyword-override: jq is not installed" >&2;
 [ -f "$words_file" ] || { echo "keyword-override: no risk-word list at $words_file" >&2; exit 2; }
 
 words=()
-while IFS= read -r line; do
+while IFS= read -r line || [ -n "$line" ]; do
   line=$(printf '%s' "$line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
   case "$line" in '' | '#'*) continue ;; esac
   if ! printf '%s' "$line" | grep -q -E '^[a-z0-9]+([ -][a-z0-9]+)*$'; then

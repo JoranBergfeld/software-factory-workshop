@@ -10,6 +10,7 @@
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 root=$(pwd)
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -22,7 +23,7 @@ trap 'rm -rf "$work"' EXIT
 export TRACKER_NOW=2026-12-11T09:00:00Z
 export REVIEW_TESTS_COMMAND="bash run-tests.sh"
 review=workshop/review/review
-candidate() { bash workshop/review/candidate.sh "$@"; }
+candidate() { ws_run workshop/review/candidate.sh "$@"; }
 tracker() { bash workshop/tracker/tracker.sh "$@"; }
 
 # A fresh repository and tracker: main has a passing test script, and the ticket is
@@ -82,7 +83,7 @@ candidate create 1 "$(status_patch ok3)" > /dev/null 2>&1 && fail "candidate cre
 # The checks runner starts on ready-for-review, runs every check in checks/required/ on
 # the candidate's revision and records each result on the ticket. It changes no label.
 run_checks() {
-  output=$(bash "$review/checks/run-checks.sh" 1 2>&1)
+  output=$(ws_run "$review/checks/run-checks.sh" 1 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -118,11 +119,11 @@ case "$ticket" in *'Output of `tests`'*"status says broken, expected ok"*) ;; *)
 
 # The runner runs only on an eligible ticket, and only when the ticket has a candidate.
 tracker set-labels 1 ready-for-build
-bash "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
 code=$?
 [ "$code" = 2 ] || fail "runner, ticket on ready-for-build: exited $code, expected 2"
 fresh no-candidate
-bash "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
 code=$?
 [ "$code" = 2 ] || fail "runner, no candidate: exited $code, expected 2"
 [ -z "$(tracker show 1 | grep -F checks-runner)" ] || fail "runner, no candidate: wrote to the ticket"
@@ -134,7 +135,7 @@ code=$?
 baseline_policy="$work/baseline-policy.yml"
 printf 'required-checks: tests\napprovals: 1\n' > "$baseline_policy"
 run_gate() {
-  output=$(bash "$review/checks/merge-gate.sh" 1 "$@" 2>&1)
+  output=$(ws_run "$review/checks/merge-gate.sh" 1 "$@" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -144,14 +145,14 @@ last_provenance() {
   tracker show 1 | awk '/^```provenance$/ { block = ""; inside = 1; next } inside && /^```$/ { inside = 0; last = block; next } inside { block = block $0 "\n" } END { printf "%s", last }'
 }
 approve() {
-  bash "$review/checks/approve.sh" 1 "$1" > /dev/null || fail "approve.sh: failed for $1"
+  ws_run "$review/checks/approve.sh" 1 "$1" > /dev/null || fail "approve.sh: failed for $1"
 }
 
 # The policy file in checks/ starts empty, and the gate refuses to decide on it.
 fresh empty-policy
 candidate create 1 "$(status_patch good)" > /dev/null
 commit_on_candidate ok
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 approve reviewer
 before=$(tracker show 1)
 run_gate
@@ -164,7 +165,7 @@ case "$output" in *"has no rules"*) ;; *) fail "empty policy: the gate printed '
 fresh hold
 candidate create 1 "$(status_patch good)" > /dev/null
 commit_on_candidate ok
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 before=$(tracker show 1)
 run_gate --policy "$baseline_policy"
 [ "$code" = 3 ] || fail "no approval: the gate exited $code, expected 3: $output"
@@ -193,7 +194,7 @@ case "$output" in *"ticket 1: ready-for-review -> ready-for-deploy"*) ;; *) fail
 # A failed test returns the ticket to Build with the findings, even when approved.
 fresh failed
 candidate create 1 "$(status_patch broken)" > /dev/null
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 approve reviewer
 main_before=$(git -C "$REVIEW_REPO" rev-parse main)
 run_gate --policy "$baseline_policy"
@@ -212,7 +213,7 @@ waive() {
   local name=$1 rules=$2
   fresh "waive-$name"
   candidate create 1 "$(status_patch broken)" > /dev/null
-  bash "$review/checks/run-checks.sh" 1 > /dev/null
+  ws_run "$review/checks/run-checks.sh" 1 > /dev/null
   approve reviewer
   printf '%b' "$rules" > "$work/waive-$name.yml"
   main_before=$(git -C "$REVIEW_REPO" rev-parse main)
@@ -233,7 +234,7 @@ waive no-approvals 'approvals: 0\n'
 fresh stale
 candidate create 1 "$(status_patch good)" > /dev/null
 commit_on_candidate ok
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 approve reviewer
 commit_on_candidate broken
 before=$(tracker show 1)
@@ -242,7 +243,7 @@ run_gate --policy "$baseline_policy"
 [ "$(tracker show 1)" = "$before" ] || fail "stale results: the gate changed the ticket"
 # An approval names a revision, so the approval of the older revision does not count.
 commit_on_candidate ok
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 run_gate --policy "$baseline_policy"
 [ "$code" = 3 ] || fail "approval of an older revision: the gate exited $code, expected 3: $output"
 
@@ -259,7 +260,7 @@ fresh rounds
 candidate create 1 "$(status_patch broken)" > /dev/null
 for round in 1 2 3 4; do
   tracker set-labels 1 ready-for-review
-  bash "$review/checks/run-checks.sh" 1 > /dev/null
+  ws_run "$review/checks/run-checks.sh" 1 > /dev/null
   run_gate --policy "$baseline_policy"
 done
 [ "$code" = 1 ] || fail "round limit: the gate exited $code, expected 1"
@@ -271,10 +272,10 @@ esac
 case "$ticket" in *'`ready-for-review` was replaced by `escalate to human`'*) ;; *) fail "round limit: the record does not say what happened to the labels" ;; esac
 case "$ticket" in *'replace `escalate to human` with `ready-for-review`'*) ;; *) fail "round limit: the record does not say how to resume" ;; esac
 last_provenance | grep -q -x -F "decision: escalated" || fail "round limit: the provenance does not record the escalation"
-bash "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
 [ $? = 2 ] || fail "round limit: the runner ran on an escalated ticket"
 tracker set-labels 1 ready-for-review
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 run_gate --policy "$baseline_policy"
 [ "$labels" = ready-for-build ] || fail "resume: after the relabel the gate set '$labels', expected ready-for-build in a new round"
 case "$output" in *"round 1 of 3"*) ;; *) fail "resume: the round count did not start again: '$output'" ;; esac
@@ -284,7 +285,7 @@ fresh limit
 export LIMITS_FILE="$work/limits.yml"
 printf 'review: 0\n' > "$LIMITS_FILE"
 candidate create 1 "$(status_patch broken)" > /dev/null
-bash "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 run_gate --policy "$baseline_policy"
 [ "$labels" = "escalate to human" ] || fail "round limit 0: labels are '$labels', expected escalate to human"
 unset LIMITS_FILE

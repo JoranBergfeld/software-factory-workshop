@@ -1,14 +1,18 @@
 # Escalation
 
+An agent in a lab stops and hands the ticket to a person when it cannot go on: it applies `escalate to human` and writes a record on the ticket. Read this page when that happens in a lab, or before you run one. It says when an activity escalates, what the record holds, who is told, and how you resume the work by changing one label.
+
 Every lane escalates the same way: one label, one record on the ticket, the same recipients, and a relabel to resume. This page is the contract. A lab guide that escalates links here and says only what is particular to its activity.
+
+Each script here has a bash version (`.sh`) and a PowerShell 7 version (`.ps1`) with the same arguments, output and exit codes. Every step below shows both.
 
 | Path | What it is |
 | --- | --- |
 | [../../codeowners.md](../../codeowners.md) | The addresses told about an escalation, for every lane |
 | [limits.yml](limits.yml) | The retry and round limit of each lane. A person owns it. |
-| [limit.sh](limit.sh) | Prints one lane's limit |
-| [eligible.sh](eligible.sh) | Says whether a ticket is eligible for an activity |
-| [recipients.sh](recipients.sh) | Prints the addresses in `codeowners.md` as one comma-separated line |
+| [limit.sh](limit.sh), [limit.ps1](limit.ps1) | Prints one lane's limit |
+| [eligible.sh](eligible.sh), [eligible.ps1](eligible.ps1) | Says whether a ticket is eligible for an activity |
+| [recipients.sh](recipients.sh), [recipients.ps1](recipients.ps1) | Prints the addresses in `codeowners.md` as one comma-separated line |
 | [hosted/escalation-email.yml](hosted/escalation-email.yml) | A sample GitHub workflow that emails the code owners |
 | [tests/](tests/) | The test of this contract |
 
@@ -18,7 +22,7 @@ An activity escalates in three cases:
 
 - It has used up its limit from `limits.yml`, such as Build's retries to make a failed check pass or the rounds between Build and Review.
 - It needs a decision or an authority beyond its boundaries, such as an ambiguous acceptance criterion in Build or a rollback outside policy in Operate.
-- A deterministic check rejects the agent's output, as the triage schema gate does with malformed output.
+- A deterministic check rejects the agent's output, as the triage schema check does with malformed output.
 
 Automation then stops. The activity replaces its trigger label with `escalate to human`, keeps the ticket's other labels, and writes the record. No state label advances. Intake, Specification and every later lane use this one label and have no escalation label of their own.
 
@@ -30,15 +34,33 @@ The activity adds a comment to the ticket with three parts, each starting on its
 2. `What was tried:` what the activity did before it stopped, such as the retries it made or the check it ran, and which labels it changed.
 3. `Decision needed:` the decision the person has to make, and how to resume once it is made.
 
-The triage schema gate writes this record. Run step 9 of the [triage lab](../intake/triage/README.md#lab) to see one.
+The triage schema check writes this record. Run step 9 of the [triage lab](../intake/triage/README.md#lab) to see one.
 
 ## Who is told
 
 [codeowners.md](../../codeowners.md) at the repository root lists the addresses that receive an escalation, one per line as a list item. One list serves every lane. It ships with placeholder addresses at `example.com`. Replace them with your own.
 
-`bash workshop/escalation/recipients.sh` prints the addresses as one comma-separated line, the form a mail step takes. It exits 1 when the file lists no address.
+`recipients.sh` and `recipients.ps1` print the addresses as one comma-separated line, the form a mail step takes. They exit 1 when the file lists no address.
 
-The Markdown tracker sends no email. On it, an escalation is the label in the ticket's labels field, and `bash workshop/tracker/tracker.sh list | grep 'escalate to human'` lists every escalated ticket. A hosted tracker can send email when the label is applied: see [Hosted email](#hosted-email).
+```bash
+bash workshop/escalation/recipients.sh
+```
+
+```powershell
+pwsh workshop/escalation/recipients.ps1
+```
+
+The Markdown tracker sends no email. On it, an escalation is the label in the ticket's labels field. This lists every escalated ticket:
+
+```bash
+bash workshop/tracker/tracker.sh list | grep 'escalate to human'
+```
+
+```powershell
+pwsh workshop/tracker/tracker.ps1 list | Select-String 'escalate to human'
+```
+
+A hosted tracker can send email when the label is applied: see [Hosted email](#hosted-email).
 
 ## Limits
 
@@ -46,7 +68,7 @@ The Markdown tracker sends no email. On it, an escalation is the label in the ti
 
 | Lane | Limit | What it counts |
 | --- | ---: | --- |
-| `intake` | 0 | Retries. The schema gate cannot run the agent again. |
+| `intake` | 0 | Retries. The schema check cannot run the agent again. |
 | `specification` | 2 | Rounds between the spec drafter and `spec-critic` |
 | `build` | 3 | Retries to make a failed check pass |
 | `test` | 3 | Retries of a failing test run. No lab uses this lane yet. |
@@ -58,6 +80,10 @@ An activity reads its limit with one command:
 
 ```bash
 bash workshop/escalation/limit.sh build
+```
+
+```powershell
+pwsh workshop/escalation/limit.ps1 build
 ```
 
 It prints `3`. It exits 2 when the lane has no entry or the entry is not a whole number. A person changes a limit by editing the file. An agent reads it and does not edit it, as with the coverage threshold in Review.
@@ -83,15 +109,23 @@ On the Markdown tracker the relabel is an edit to the labels field of the ticket
 bash workshop/tracker/tracker.sh set-labels 4 needs-triage
 ```
 
+```powershell
+pwsh workshop/tracker/tracker.ps1 set-labels 4 needs-triage
+```
+
 `set-labels` replaces every label, so name the ticket's other labels too, such as `type:bug`.
 
-An activity runs only on an eligible ticket: one that carries its trigger label and does not carry `escalate to human`. `eligible.sh` checks this:
+An activity runs only on an eligible ticket: one that carries its trigger label and does not carry `escalate to human`. `eligible.sh` and `eligible.ps1` check this:
 
 ```bash
 bash workshop/escalation/eligible.sh 4 triage
 ```
 
-It exits 0 and prints `ticket 4 is eligible for triage: it carries needs-triage.` when the ticket is eligible. It exits 1 with the reason when it is not, and 2 for an unknown activity or ticket. The triage and classification schema gates run it first and change nothing on a ticket that is not eligible. The activity names are `triage`, `classification`, `spec-writing`, `implementation`, `review` and `deployment`.
+```powershell
+pwsh workshop/escalation/eligible.ps1 4 triage
+```
+
+It exits 0 and prints `ticket 4 is eligible for triage: it carries needs-triage.` when the ticket is eligible. It exits 1 with the reason when it is not, and 2 for an unknown activity or ticket. The triage and classification schema checks run it first and change nothing on a ticket that is not eligible. The activity names are `triage`, `classification`, `spec-writing`, `implementation`, `review` and `deployment`.
 
 ## needs-info is not an escalation
 
@@ -118,4 +152,6 @@ The mail is sent by [dawidd6/action-send-mail](https://github.com/dawidd6/action
 bash workshop/escalation/tests/escalation-test.sh
 ```
 
-It checks that `limit.sh` prints a limit for each of the seven lanes, that an escalated ticket is not eligible and becomes eligible once relabelled, that the triage schema gate refuses an escalated ticket and runs once a hand edit of the labels field sets `needs-triage`, that `recipients.sh` reads `codeowners.md`, and that the sample workflow uses the secret documented here. The triage part needs `jq`.
+It checks that `limit.sh` and `limit.ps1` print a limit for each of the seven lanes, that an escalated ticket is not eligible and becomes eligible once relabelled, that the triage schema check refuses an escalated ticket and runs once a hand edit of the labels field sets `needs-triage`, that the recipients scripts read `codeowners.md`, and that the sample workflow uses the secret documented here. The triage part needs `jq`.
+
+The test is a bash script. By default it runs the bash versions of the scripts. With `WORKSHOP_SHELL=pwsh` it runs the PowerShell versions, and `bash workshop/run-tests.sh` runs it both ways.

@@ -41,7 +41,7 @@ for tool in $tools; do
   echo "$output" | grep -q "^PASS $tool: " || fail "every tool present: no PASS line for $tool, got: $output"
 done
 echo "$output" | grep -q "^PASS chromium: " || fail "every tool present: no PASS line for chromium, got: $output"
-for tool in dotnet aspire gh az diff-cover codeql node copilot playwright-mcp; do
+for tool in dotnet aspire gh az diff-cover codeql node copilot playwright-mcp pwsh; do
   echo "$tools" | grep -q -x -F "$tool" || fail "tools.txt does not list $tool"
 done
 
@@ -57,6 +57,18 @@ chmod +x "$stubs/diff-cover"
 run_check PLAYWRIGHT_BROWSERS_PATH="$work/empty"
 [ "$code" -ne 0 ] || fail "no Chromium: exit code 0, expected non-zero"
 echo "$output" | grep -q "^FAIL chromium: " || fail "no Chromium: no FAIL line for chromium, got: $output"
+
+# The image runs the PowerShell versions of the workshop scripts too: the Dockerfile
+# installs PowerShell 7 at a fixed version.
+grep -q -E '^ARG POWERSHELL_VERSION=7\.' .devcontainer/Dockerfile || fail ".devcontainer/Dockerfile pins no PowerShell 7 version"
+
+# Every script in .devcontainer/ has a PowerShell version beside it, or workshop/MAINTAINERS.md
+# lists it as one of the dev container's own build scripts, with the reason.
+for script in .devcontainer/*.sh; do
+  [ -f "${script%.sh}.ps1" ] && continue
+  grep -q -E "^\| \`$script\` \| .+ \|$" workshop/MAINTAINERS.md ||
+    fail "$script has no PowerShell version and workshop/MAINTAINERS.md does not list it as exempt"
+done
 
 if command -v jq > /dev/null; then
   definition=.devcontainer/devcontainer.json

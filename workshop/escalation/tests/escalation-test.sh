@@ -2,10 +2,12 @@
 # Tests the escalation contract: the limits file, resume by relabel, the recipients
 # and the sample hosted workflow.
 # Run from anywhere: bash workshop/escalation/tests/escalation-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts instead.
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -19,25 +21,25 @@ escalation=workshop/escalation
 
 # The limits file has an entry for every lane, and limit.sh prints it.
 for lane in intake specification build test review deploy operate; do
-  limit=$(bash "$escalation/limit.sh" "$lane" 2>&1)
+  limit=$(ws_run "$escalation/limit.sh" "$lane" 2>&1)
   code=$?
   [ "$code" = 0 ] || fail "limit.sh $lane exited $code: $limit"
   case "$limit" in '' | *[!0-9]*) fail "limit.sh $lane printed '$limit', not a number" ;; esac
 done
-[ "$(bash "$escalation/limit.sh" build)" = 3 ] || fail "the build limit is not 3"
-[ "$(bash "$escalation/limit.sh" review)" = 3 ] || fail "the review limit is not 3"
+[ "$(ws_run "$escalation/limit.sh" build)" = 3 ] || fail "the build limit is not 3"
+[ "$(ws_run "$escalation/limit.sh" review)" = 3 ] || fail "the review limit is not 3"
 
 # An unknown lane is a usage error.
-bash "$escalation/limit.sh" packaging > /dev/null 2>&1
+ws_run "$escalation/limit.sh" packaging > /dev/null 2>&1
 code=$?
 [ "$code" = 2 ] || fail "limit.sh for an unknown lane exited $code, not 2"
 
 # A person edits the file, and limit.sh reads the new value.
 printf 'intake: 0\nbuild: 5 # raised\n' > "$work/limits.yml"
-[ "$(LIMITS_FILE="$work/limits.yml" bash "$escalation/limit.sh" build)" = 5 ] ||
+[ "$(LIMITS_FILE="$work/limits.yml" ws_run "$escalation/limit.sh" build)" = 5 ] ||
   fail "limit.sh does not read an edited limits file"
 printf 'build: three\n' > "$work/bad.yml"
-LIMITS_FILE="$work/bad.yml" bash "$escalation/limit.sh" build > /dev/null 2>&1
+LIMITS_FILE="$work/bad.yml" ws_run "$escalation/limit.sh" build > /dev/null 2>&1
 code=$?
 [ "$code" = 2 ] || fail "limit.sh accepted a limit that is not a number (exit $code)"
 
@@ -45,8 +47,8 @@ code=$?
 # Resume by relabel. An escalated ticket is not eligible for any activity. Replacing
 # `escalate to human` with the activity's trigger label makes it eligible again.
 export TRACKER_NOW=2026-12-11T09:00:00Z
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
-eligible() { bash "$escalation/eligible.sh" "$@" > /dev/null 2>&1; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
+eligible() { ws_run "$escalation/eligible.sh" "$@" > /dev/null 2>&1; }
 
 for pair in triage:needs-triage classification:ready-for-classification spec-writing:ready-for-spec \
   implementation:ready-for-build review:ready-for-review deployment:ready-for-deploy; do
@@ -67,7 +69,7 @@ for pair in triage:needs-triage classification:ready-for-classification spec-wri
   code=$?
   [ "$code" = 0 ] || fail "$activity: relabelled to $trigger, the ticket is not eligible (exit $code)"
 done
-bash "$escalation/eligible.sh" 1 packaging > /dev/null 2>&1
+ws_run "$escalation/eligible.sh" 1 packaging > /dev/null 2>&1
 code=$?
 [ "$code" = 2 ] || fail "eligible.sh for an unknown activity exited $code, not 2"
 
@@ -97,7 +99,7 @@ code=$?
 # prints them as one comma-separated line for a mail step.
 if [ -f codeowners.md ]; then
   grep -q -i 'escalate to human' codeowners.md || fail "codeowners.md does not say what it is for"
-  recipients=$(bash "$escalation/recipients.sh" 2>&1)
+  recipients=$(ws_run "$escalation/recipients.sh" 2>&1)
   code=$?
   [ "$code" = 0 ] || fail "recipients.sh exited $code: $recipients"
   [ "$recipients" = "owner-one@example.com,owner-two@example.com" ] ||
@@ -106,7 +108,7 @@ else
   fail "missing file: codeowners.md"
 fi
 printf '# Owners\n\nNo addresses yet.\n' > "$work/no-owners.md"
-CODEOWNERS_FILE="$work/no-owners.md" bash "$escalation/recipients.sh" > /dev/null 2>&1
+CODEOWNERS_FILE="$work/no-owners.md" ws_run "$escalation/recipients.sh" > /dev/null 2>&1
 code=$?
 [ "$code" = 1 ] || fail "recipients.sh with no addresses exited $code, not 1"
 

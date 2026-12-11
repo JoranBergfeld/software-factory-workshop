@@ -2,7 +2,7 @@
 
 Workshop setup is the one-time step where a participant chooses their tracker, their git remote and their optional lanes. Later labs read the answers from `workshop/config.yml` and never ask again.
 
-Setup has two parts. The `workshop-setup` skill asks the three questions in Copilot. The script `setup.sh` takes the answers, writes `workshop/config.yml` and `.github/mcp.json`, and runs preflight as its last step. The skill runs the script; a participant can also run the script by hand.
+Setup has two parts. The `workshop-setup` skill asks the three questions in Copilot. The setup script takes the answers, writes `workshop/config.yml` and `.github/mcp.json`, and runs preflight as its last step. The skill runs the script; a participant can also run the script by hand. The script has a Bash version, `setup.sh`, and a PowerShell 7 version, `setup.ps1`, with the same options, output and exit codes. The commands below show the Bash version first and the PowerShell version second.
 
 ## Run it
 
@@ -14,6 +14,10 @@ To run the script yourself, from the repository root:
 bash workshop/setup/setup.sh
 ```
 
+```powershell
+pwsh workshop/setup/setup.ps1
+```
+
 With no options it takes every default: the Markdown tracker, no remote and no optional lanes. The checkpoint ships the two files that this command writes, so the labs work before setup has run.
 
 With every answer given:
@@ -22,7 +26,11 @@ With every answer given:
 bash workshop/setup/setup.sh --tracker github --repository contoso/eshop --remote github --lanes playwright-mcp,hosted-review
 ```
 
-The script prints what it wrote, then preflight's lines, then one line with preflight's result. It exits 0 when preflight passes and 1 when preflight fails. The configuration is written before preflight runs, so a failed preflight leaves it in place: fix what the `FAIL` lines say, as [the preflight guide](../preflight/README.md#read-a-failure) describes, and run `bash workshop/preflight/preflight.sh` again.
+```powershell
+pwsh workshop/setup/setup.ps1 --tracker github --repository contoso/eshop --remote github --lanes playwright-mcp,hosted-review
+```
+
+The script prints what it wrote, then preflight's lines, then one line with preflight's result. `setup.sh` runs `preflight.sh`, and `setup.ps1` runs `preflight.ps1`. It exits 0 when preflight passes and 1 when preflight fails. The configuration is written before preflight runs, so a failed preflight leaves it in place: fix what the `FAIL` lines say, as [the preflight guide](../preflight/README.md#read-a-failure) describes, and run preflight again: `bash workshop/preflight/preflight.sh` or `pwsh workshop/preflight/preflight.ps1`.
 
 An answer that cannot work stops the script with exit code 2 before it writes anything. It prints what was wrong.
 
@@ -38,8 +46,6 @@ The skill asks three questions. Each maps to an option of the script.
 
 The option is `--tracker`. It names where tickets live.
 
-| Answer | Tracker |
-| --- | --- |
 | Answer | Tracker | Also needs | Page |
 | --- | --- | --- | --- |
 | `markdown` | The local Markdown tracker. The default. Every lab runs on it. | Nothing | [workshop/tracker/](../tracker/README.md) |
@@ -134,7 +140,7 @@ labels:
 
 The state labels mean the same on every tracker. The workshop does not use a tracker's workflow states or board columns.
 
-The Markdown tracker reads and writes labels through `labels`. When a lab sets `ready-for-classification`, the tracker writes the value that `map` gives for it into the field that `field` names, and reading a ticket's labels turns the stored values back into state labels. A label that `map` does not name, such as `type:bug`, is stored as it is. To see the mapping work, change a value in `map`, create a ticket with `bash workshop/tracker/tracker.sh create bug "Test"`, and look at the ticket file. Setup writes the mapping again when it runs, so edit the file by hand only to try this.
+The Markdown tracker reads and writes labels through `labels`. When a lab sets `ready-for-classification`, the tracker writes the value that `map` gives for it into the field that `field` names, and reading a ticket's labels turns the stored values back into state labels. A label that `map` does not name, such as `type:bug`, is stored as it is. To see the mapping work, change a value in `map`, create a ticket with `bash workshop/tracker/tracker.sh create bug "Test"` or `pwsh workshop/tracker/tracker.ps1 create bug "Test"`, and look at the ticket file. Setup writes the mapping again when it runs, so edit the file by hand only to try this.
 
 ## The MCP configuration
 
@@ -183,9 +189,10 @@ Each tracker's page lists the requests whose behaviour was taken from the docume
 
 ```bash
 bash workshop/setup/tests/setup-test.sh
+WORKSHOP_SHELL=pwsh bash workshop/setup/tests/setup-test.sh
 ```
 
-The tests run `setup.sh` into an empty folder, set with `SETUP_ROOT`, with a stand-in for preflight, set with `SETUP_PREFLIGHT`. They check the defaults and that the checkpoint ships them, the label mapping, that preflight runs last and its result is reported, that no secret reaches a file, the hosted trackers with their label mappings, the remote and the lanes, and the answers that are refused. They also check that `.github/skills/workshop-setup/SKILL.md` is a copy of `workshop/setup/SKILL.md` and that no other skill in `.github/skills/`, such as eShop's `dotnet-inspect` and `playwright-cli`, has its name. The tracker's own tests check that it reads labels through the mapping, and `workshop/tracker/tests/hosted-test.sh` runs the tracker commands and the triage lab against each hosted tracker's stand-in.
+The first command tests `setup.sh` and the second `setup.ps1`. The tests run setup into an empty folder, set with `SETUP_ROOT`, with a stand-in for preflight, set with `SETUP_PREFLIGHT`. `SETUP_PREFLIGHT` names the Bash stand-in, and `setup.ps1` runs the `.ps1` beside it. They check the defaults and that the checkpoint ships them, the label mapping, that preflight runs last and its result is reported, that no secret reaches a file, the hosted trackers with their label mappings, the remote and the lanes, and the answers that are refused. They also check that `.github/skills/workshop-setup/SKILL.md` is a copy of `workshop/setup/SKILL.md` and that no other skill in `.github/skills/`, such as eShop's `dotnet-inspect` and `playwright-cli`, has its name. The tracker's own tests check that it reads labels through the mapping, and `workshop/tracker/tests/hosted-test.sh` runs the tracker commands and the triage lab against each hosted tracker's stand-in.
 
 ## Change the skill
 
@@ -193,4 +200,8 @@ The source is `workshop/setup/SKILL.md`. Copilot loads the copy in `.github/skil
 
 ```bash
 cp workshop/setup/SKILL.md .github/skills/workshop-setup/SKILL.md
+```
+
+```powershell
+Copy-Item workshop/setup/SKILL.md .github/skills/workshop-setup/SKILL.md
 ```

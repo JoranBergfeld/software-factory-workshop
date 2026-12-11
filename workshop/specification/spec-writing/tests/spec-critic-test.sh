@@ -7,6 +7,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -19,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 export TRACKER_NOW=2026-12-11T09:00:00Z
 activity=workshop/specification/spec-writing
 sample=$activity/samples/spec-critic.agent.md
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
 [ -f "$sample" ] || { echo "FAIL: missing file: $sample"; exit 1; }
 front=$(tr -d '\r' < "$sample" | awk 'NR == 1 && $0 == "---" { inside = 1; next } inside && $0 == "---" { exit } inside')
@@ -50,7 +51,8 @@ tracker import "$activity/seed/vague-catalog-price-filter.md" > /dev/null
 tracker set-labels 1 ready-for-spec size:medium type:feature
 recorded=$activity/tests/recorded/vague-catalog-price-filter-critique.md
 command=$(printf '%s' "${post% <<*}" | sed 's/<number>/1/')
-bash -c "$command" < "$recorded" || fail "posting the recorded critique failed"
+# The command is split into words on purpose: the script path and its arguments.
+ws_run ${command#bash } < "$recorded" || fail "posting the recorded critique failed"
 [ "$(tracker labels 1 | paste -s -d '|' -)" = "ready-for-spec|size:medium|type:feature" ] ||
   fail "posting the critique changed the labels: $(tracker labels 1 | paste -s -d '|' -)"
 ticket=$(tracker show 1)

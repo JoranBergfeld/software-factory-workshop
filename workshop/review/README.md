@@ -2,6 +2,8 @@
 
 Review owns one outcome: a candidate merges into `main` only when its checks pass, no review finding blocks it and a person has approved it. Otherwise it goes back to Build with findings, or to a person when it keeps coming back. The words used here are defined in the [glossary](../../GLOSSARY.md).
 
+To work through Review, follow the [Review lab guide](review/README.md). It starts from a ticket on `ready-for-review` and ends with a candidate merged, sent back or escalated. Every command in it is shown for bash and for PowerShell 7. The rest of this file describes the candidate, the scanner choice and the files a person owns.
+
 ## Activities
 
 Review is one activity.
@@ -32,12 +34,12 @@ The candidate of ticket `<n>` is the branch `candidate/<n>` in the local reposit
 
 No remote is involved: nothing is pushed or fetched, and the branch name is the only link between the ticket and the change. On a hosted git provider the same thing is a pull request from `candidate/<n>` into `main`, and its head commit is the revision.
 
-[candidate.sh](candidate.sh) reads and creates candidates:
+[candidate.sh](candidate.sh) reads and creates candidates. [candidate.ps1](candidate.ps1) is its PowerShell version, with the same arguments, output and exit codes:
 
 | Command | What it does |
 | --- | --- |
-| `bash workshop/review/candidate.sh show <n>` | Prints `branch: candidate/<n>`, `revision: <commit>` and `base: <commit>`. Exits 1 when the ticket has no candidate. |
-| `bash workshop/review/candidate.sh create <n> <patch file>` | Creates `candidate/<n>` from `main` with the patch as one commit named after the ticket, without touching your working tree. Exits 1 when the candidate exists. |
+| `bash workshop/review/candidate.sh show <n>`<br>`pwsh workshop/review/candidate.ps1 show <n>` | Prints `branch: candidate/<n>`, `revision: <commit>` and `base: <commit>`. Exits 1 when the ticket has no candidate. |
+| `bash workshop/review/candidate.sh create <n> <patch file>`<br>`pwsh workshop/review/candidate.ps1 create <n> <patch file>` | Creates `candidate/<n>` from `main` with the patch as one commit named after the ticket, without touching your working tree. Exits 1 when the candidate exists. |
 
 `REVIEW_TARGET` names another target branch, and `REVIEW_REPO` another repository. The tests use both.
 

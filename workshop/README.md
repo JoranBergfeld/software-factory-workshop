@@ -42,6 +42,20 @@ Every activity has a lab guide with the same sections, in this order:
 
 A sample agent or skill becomes active when you copy it to `.github/agents/` or `.github/skills/`, as the lab tells you.
 
+### Bash or PowerShell
+
+Every workshop script has a Bash version, `<name>.sh`, and a PowerShell 7 version, `<name>.ps1`, in the same folder. The two take the same arguments, print the same lines and exit with the same codes. A lab step that runs a script shows the Bash command first and the PowerShell command second:
+
+```bash
+bash workshop/tracker/tracker.sh list
+```
+
+```powershell
+pwsh workshop/tracker/tracker.ps1 list
+```
+
+The dev container has both shells, so pick the one you work in. Outside the container, on Windows, use the PowerShell commands. A script that needs a tool the host does not have, such as Docker or the Aspire CLI, stops with a line that names the tool.
+
 ### When an activity escalates
 
 When an agent's output fails a check, or the activity runs out of retries or needs a decision it may not make, it replaces the trigger label with `escalate to human` and writes a record on the ticket. You resume by putting the trigger label back. The [escalation contract](escalation/README.md) describes the record, who is told and the limits.
@@ -49,8 +63,25 @@ When an agent's output fails a check, or the activity runs out of retries or nee
 ## Before the first lab
 
 1. Open the repository in the dev container, or in Codespaces. The definition is in `.devcontainer/` and pulls a prebuilt image that has every tool the labs use. Creating the container loads eShop's container images into the Docker daemon that runs inside the container. [workshop/preflight/README.md](preflight/README.md#before-the-workshop) lists what to do before the day.
-2. Run workshop setup: ask Copilot to run workshop setup. The `workshop-setup` skill asks for your tracker, your git remote and your optional lanes, writes `workshop/config.yml` and runs preflight. To accept every default without Copilot, run `bash workshop/setup/setup.sh`. [workshop/setup/README.md](setup/README.md) describes each question and each field of the configuration.
-3. Run preflight again whenever you want to check the container: `bash workshop/preflight/preflight.sh`. It prints one line per check and exits 0 when the container is fit for the labs. [workshop/preflight/README.md](preflight/README.md) describes each check and how to read a failure.
+2. Run workshop setup: ask Copilot to run workshop setup. The `workshop-setup` skill asks for your tracker, your git remote and your optional lanes, writes `workshop/config.yml` and runs preflight. To accept every default without Copilot, run the setup script. [workshop/setup/README.md](setup/README.md) describes each question and each field of the configuration.
+
+   ```bash
+   bash workshop/setup/setup.sh
+   ```
+
+   ```powershell
+   pwsh workshop/setup/setup.ps1
+   ```
+
+3. Run preflight again whenever you want to check the container. It prints one line per check and exits 0 when the container is fit for the labs. [workshop/preflight/README.md](preflight/README.md) describes each check and how to read a failure.
+
+   ```bash
+   bash workshop/preflight/preflight.sh
+   ```
+
+   ```powershell
+   pwsh workshop/preflight/preflight.ps1
+   ```
 
 To start eShop yourself, run `aspire start` at the repository root. It prints the address of the Aspire dashboard, and the web app is at `http://localhost:5045`. `aspire stop` stops it. The Aspire CLI says that a newer version is available. Leave it as it is: eShop pins Aspire 17.0.0.
 

@@ -6,6 +6,8 @@ In the to-spec lab you write `to-spec`, a skill that drafts the short spec into 
 
 The graduation lab is advanced. You read a prepared ledger of past drafts, decide whether small work has earned graduation, and edit the graduation policy. Then you watch a draft in a category you graduated go to `ready-for-build` with no one approving it.
 
+To work through the activity, read the next three sections for what spec writing owns and what you are given, then do the labs in the [Lab](#lab) section in order. Every lab step that runs a script shows the bash command and then the PowerShell 7 command. Use whichever shell you work in.
+
 ## What this activity owns
 
 Spec writing turns a ticket on `ready-for-spec` into a spec that is build-ready. For a `size:medium` ticket that is a short spec, written into the ticket from the [template](spec-template.md): the outcome, the boundaries and the acceptance criteria. The [lane README](../README.md#spec-depth-follows-size) says what other sizes get.
@@ -63,6 +65,8 @@ The build-ready check changes nothing either. It prints its result and exits 0 o
 | [../wayfinder-demo.md](../wayfinder-demo.md) | The instructor script of the demonstration: a resize to large hands off to a Wayfinder map |
 | [tests/](tests/) | The tests of the checks and the samples, with recorded critiques, drafts, a map and a resolution |
 
+Each script in `checks/` has a PowerShell 7 version beside it, with the same name ending in `.ps1`. It takes the same arguments and does the same thing. The sections below show the bash command and then the PowerShell command.
+
 ### The template
 
 The template is a `## Spec` section with four subsections: `### Ticket`, `### Outcome`, `### Boundaries` and `### Acceptance criteria`. Each holds an HTML comment that says what goes in it. A section that holds only its comment is not filled.
@@ -71,6 +75,10 @@ The template is a `## Spec` section with four subsections: `### Ticket`, `### Ou
 
 ```bash
 bash workshop/specification/spec-writing/checks/build-ready.sh <number>
+```
+
+```powershell
+pwsh workshop/specification/spec-writing/checks/build-ready.ps1 <number>
 ```
 
 It reads the `## Spec` section of the ticket and prints `ticket <number>: build-ready check passed` and exits 0, or prints `ticket <number>: build-ready check failed` and one line per problem and exits 1. It exits 2 when the command is wrong. The problems it finds are:
@@ -91,12 +99,20 @@ The check does not read the criteria for meaning. "Filtering is fast" passes it.
 bash workshop/specification/spec-writing/checks/write-spec.sh <number> < <file with the spec>
 ```
 
+```powershell
+Get-Content -Raw <file with the spec> | pwsh workshop/specification/spec-writing/checks/write-spec.ps1 <number>
+```
+
 It reads a `## Spec` section from stdin and puts it into the ticket's body: in place of the ticket's spec when it has one, otherwise before `## Comments`, or at the end. It changes no label and prints `ticket <number>: spec written`. It changes nothing and exits 2 when the ticket is not on `ready-for-spec` or the input does not start with `## Spec`. The sample `to-spec` writes its draft with this command and no other.
 
 ### Approval
 
 ```bash
 bash workshop/specification/spec-writing/checks/approve.sh <number> --by <name>
+```
+
+```powershell
+pwsh workshop/specification/spec-writing/checks/approve.ps1 <number> --by <name>
 ```
 
 A person runs it to approve the spec in a ticket on `ready-for-spec`. It runs the build-ready check first.
@@ -114,6 +130,10 @@ A person's approval does not get past a failed check. Approval also sets no prio
 
 ```bash
 bash workshop/specification/spec-writing/checks/resize.sh <number> <small|medium|large> --by <name>
+```
+
+```powershell
+pwsh workshop/specification/spec-writing/checks/resize.ps1 <number> <small|medium|large> --by <name>
 ```
 
 It replaces the `size:` label of a ticket on `ready-for-spec`, adds a comment in the person's name, and appends one line to the [predicted-versus-actual log](../../intake/classification/predicted-vs-actual.tsv), with the fields the [classification guide](../../intake/classification/README.md#the-size-override-and-the-log) describes and the source `spec-resize`. The predicted size is the one in the ticket's last passed classification provenance. A ticket that classification did not size, such as a seeded ticket you labelled by hand, gets the size it had before its first resize.
@@ -147,6 +167,11 @@ bash workshop/specification/spec-writing/checks/ledger.sh
 bash workshop/specification/spec-writing/checks/ledger.sh bug/small
 ```
 
+```powershell
+pwsh workshop/specification/spec-writing/checks/ledger.ps1
+pwsh workshop/specification/spec-writing/checks/ledger.ps1 bug/small
+```
+
 With no argument, it prints one line per category: the counts, the override rate, whether the ledger is within the policy's thresholds, and the grant. With a category, it prints the same as four lines and exits 0 when the ledger is within the thresholds and 1 when it is outside them. It changes nothing. `SPEC_LEDGER` and `GRADUATION_POLICY` point it at another ledger and another policy.
 
 ### The graduation policy
@@ -168,6 +193,10 @@ The starting policy grants nothing and asks for 20 drafts and an override rate o
 bash workshop/specification/spec-writing/checks/graduate.sh <number>
 ```
 
+```powershell
+pwsh workshop/specification/spec-writing/checks/graduate.ps1 <number>
+```
+
 It takes the place of approval for a graduated category. It reads the policy and the ledger, and moves a ticket on `ready-for-spec` to `ready-for-build` with no person's approval when all of these hold:
 
 1. The ticket is neither `size:large` nor `cross-cutting`.
@@ -186,6 +215,10 @@ Large and cross-cutting work gets a Wayfinder map: the decisions a person has to
 
 ```bash
 bash workshop/specification/spec-writing/checks/write-map.sh <number> < <file with the map>
+```
+
+```powershell
+Get-Content -Raw <file with the map> | pwsh workshop/specification/spec-writing/checks/write-map.ps1 <number>
 ```
 
 It reads a `## Wayfinder map` section from stdin, with a `### Destination`, a `### Decisions` section that holds one `#### <title>` per decision with its question, and any other sections, such as `### Out of scope`. For each decision it opens a decision ticket with the question and a link back to the ticket. A decision ticket is on `wayfinder:decision` and no state label, so no activity starts on it. The map goes into the ticket in place of its short spec, with one `- [ ] #<number> <title>` line per decision, and the ticket's labels stay as they are. It prints `ticket <number>: Wayfinder map written, decisions #<a>, #<b>, ...`.
@@ -231,7 +264,7 @@ Progression criteria: graduation is the last step. The grant is reviewed against
 
 ## Lab
 
-Run every command from the repository root in the dev container. The activity has two core labs and an advanced one. Do the spec-critic lab first: the to-spec lab uses the critic you write in it. The graduation lab comes last.
+Run every command from the repository root in the dev container. Each step shows the bash command first and then the PowerShell 7 command. The activity has two core labs and an advanced one. Do the spec-critic lab first: the to-spec lab uses the critic you write in it. The graduation lab comes last.
 
 ### The spec-critic lab
 
@@ -245,7 +278,13 @@ This lab works at the decoration step: you write the spec, and the agent critiqu
    bash workshop/tracker/tracker.sh list
    ```
 
-   You should see a line with the ticket's number, `ready-for-spec, size:medium, type:feature` and `Let customers filter the catalog by price`. The rest of the lab calls that number `$n`. Set it again if you open a new shell.
+   ```powershell
+   $n = pwsh workshop/tracker/tracker.ps1 import workshop/specification/spec-writing/seed/vague-catalog-price-filter.md
+   pwsh workshop/tracker/tracker.ps1 set-labels $n ready-for-spec size:medium type:feature
+   pwsh workshop/tracker/tracker.ps1 list
+   ```
+
+   You should see a line with the ticket's number, `ready-for-spec, size:medium, type:feature` and `Let customers filter the catalog by price`. The rest of the lab calls that number `$n`, in both shells. Set it again if you open a new shell.
 
 2. Run the build-ready check on the ticket.
 
@@ -253,9 +292,13 @@ This lab works at the decoration step: you write the spec, and the agent critiqu
    bash workshop/specification/spec-writing/checks/build-ready.sh "$n"
    ```
 
+   ```powershell
+   pwsh workshop/specification/spec-writing/checks/build-ready.ps1 $n
+   ```
+
    You should see `ticket <number>: build-ready check failed` and `- the Ticket section is not filled`. The hurried spec forgot to link its ticket.
 
-3. Open the ticket file (`bash workshop/tracker/tracker.sh path "$n"` prints its path). Under `### Ticket`, replace the comment with `#` and the ticket's number, such as `#5`. Run the check again.
+3. Open the ticket file (`bash workshop/tracker/tracker.sh path "$n"` or `pwsh workshop/tracker/tracker.ps1 path $n` prints its path). Under `### Ticket`, replace the comment with `#` and the ticket's number, such as `#5`. Run the check again.
 
    You should see `ticket <number>: build-ready check passed`. Now read the four acceptance criteria. The check passed a spec whose criteria say "easy to use" and "fast". That is what a script cannot judge.
 
@@ -274,6 +317,11 @@ This lab works at the decoration step: you write the spec, and the agent critiqu
    cp workshop/specification/spec-writing/samples/spec-critic.agent.md .github/agents/spec-critic.agent.md
    ```
 
+   ```powershell
+   New-Item -ItemType Directory -Force .github/agents
+   Copy-Item workshop/specification/spec-writing/samples/spec-critic.agent.md .github/agents/spec-critic.agent.md
+   ```
+
    You should see an agent named `spec-critic` in the agent picker of your Copilot surface: `/agent` in Copilot CLI, or the agents list of the chat view in VS Code. Restart Copilot CLI if it was running when you copied the file.
 
 6. Make the agent yours. Open `.github/agents/spec-critic.agent.md` and change what it checks and the shape of its critique to match your notes from step 4. Keep the rule that it only comments: its one command is `tracker.sh comment`, and it has no `edit` tool.
@@ -282,12 +330,17 @@ This lab works at the decoration step: you write the spec, and the agent critiqu
 
 7. Fire the critic. Select `spec-critic` and ask it: `Critique the spec in ticket <number>.` Copilot asks before it runs the comment command. Allow it.
 
-   You should see a comment from `spec-critic` at the end of `bash workshop/tracker/tracker.sh show "$n"`. With the sample's shape it has a table of the four criteria, then `Verifiable criteria:`, `ADR:` and `Glossary:` lines. The agent's judgement can differ from the [recorded critique](tests/recorded/vague-catalog-price-filter-critique.md), which finds one of four criteria verifiable, asks for an ADR for the new table of price bands, and names `price band` as a new term.
+   You should see a comment from `spec-critic` at the end of `bash workshop/tracker/tracker.sh show "$n"` (`pwsh workshop/tracker/tracker.ps1 show $n` in PowerShell). With the sample's shape it has a table of the four criteria, then `Verifiable criteria:`, `ADR:` and `Glossary:` lines. The agent's judgement can differ from the [recorded critique](tests/recorded/vague-catalog-price-filter-critique.md), which finds one of four criteria verifiable, asks for an ADR for the new table of price bands, and names `price band` as a new term.
 
 8. Check what the critic did not do.
 
    ```bash
    bash workshop/tracker/tracker.sh labels "$n"
+   git status --short
+   ```
+
+   ```powershell
+   pwsh workshop/tracker/tracker.ps1 labels $n
    git status --short
    ```
 
@@ -304,6 +357,11 @@ This lab works at the decoration step: you write the spec, and the agent critiqu
     bash workshop/tracker/tracker.sh list
     ```
 
+    ```powershell
+    pwsh workshop/specification/spec-writing/checks/approve.ps1 $n --by ([Environment]::UserName)
+    pwsh workshop/tracker/tracker.ps1 list
+    ```
+
     You should see `ticket <number>: ready-for-spec -> ready-for-build (approved by <you>)`, and the ticket on `ready-for-build, size:medium, type:feature`. Build starts on that label.
 
 ### The to-spec lab
@@ -318,13 +376,24 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
    bash workshop/tracker/tracker.sh list
    ```
 
-   You should see a line with the ticket's number, `ready-for-spec, size:medium, type:feature` and `Show customers when an item is out of stock`. The rest of the lab calls that number `$m`. Set it again if you open a new shell.
+   ```powershell
+   $m = pwsh workshop/tracker/tracker.ps1 import workshop/specification/spec-writing/seed/out-of-stock-item.md
+   pwsh workshop/tracker/tracker.ps1 set-labels $m ready-for-spec size:medium type:feature
+   pwsh workshop/tracker/tracker.ps1 list
+   ```
+
+   You should see a line with the ticket's number, `ready-for-spec, size:medium, type:feature` and `Show customers when an item is out of stock`. The rest of the lab calls that number `$m`, in both shells. Set it again if you open a new shell.
 
 2. Try to approve the ticket before anything is drafted.
 
    ```bash
    bash workshop/specification/spec-writing/checks/approve.sh "$m" --by "$USER"
    echo "exit code $?"
+   ```
+
+   ```powershell
+   pwsh workshop/specification/spec-writing/checks/approve.ps1 $m --by ([Environment]::UserName)
+   "exit code $LASTEXITCODE"
    ```
 
    You should see `- the ticket has no spec: there is no "## Spec" section`, `ticket <number>: not approved, it stays on ready-for-spec` and `exit code 1`. A person's approval does not get past a failed build-ready check.
@@ -344,6 +413,11 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
    cp -r workshop/specification/spec-writing/samples/to-spec .github/skills/to-spec
    ```
 
+   ```powershell
+   New-Item -ItemType Directory -Force .github/skills
+   Copy-Item -Recurse workshop/specification/spec-writing/samples/to-spec .github/skills/to-spec
+   ```
+
    You should see `.github/skills/to-spec/SKILL.md` next to the `workshop-setup` skill. Restart Copilot CLI if it was running when you copied the folder. The name `to-spec` collides with no skill eShop ships. The [test](tests/to-spec-test.sh) checks that.
 
 5. Make the skill yours. Open `.github/skills/to-spec/SKILL.md` and change what it reads and how it writes criteria to match your notes from step 3. Keep its one write, `write-spec.sh`, and keep it from changing labels.
@@ -352,13 +426,18 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
 
 6. Fire the drafter. Ask Copilot: `Use the to-spec skill to draft the spec for ticket <number>.` Copilot asks before it runs `write-spec.sh`. Allow it.
 
-   You should see `ticket <number>: spec written`, and a `## Spec` section in `bash workshop/tracker/tracker.sh show "$m"` with the four sections filled. The agent tells you which choices it made that the ticket left open and whether the size looks wrong. Its draft can differ from the [recorded draft](tests/recorded/out-of-stock-draft.md), which changes the web app and leaves the Catalog API's contract as it is.
+   You should see `ticket <number>: spec written`, and a `## Spec` section in `bash workshop/tracker/tracker.sh show "$m"` (`pwsh workshop/tracker/tracker.ps1 show $m`) with the four sections filled. The agent tells you which choices it made that the ticket left open and whether the size looks wrong. Its draft can differ from the [recorded draft](tests/recorded/out-of-stock-draft.md), which changes the web app and leaves the Catalog API's contract as it is.
 
 7. Check what the drafter did not do, then run the build-ready check.
 
    ```bash
    bash workshop/tracker/tracker.sh labels "$m"
    bash workshop/specification/spec-writing/checks/build-ready.sh "$m"
+   ```
+
+   ```powershell
+   pwsh workshop/tracker/tracker.ps1 labels $m
+   pwsh workshop/specification/spec-writing/checks/build-ready.ps1 $m
    ```
 
    You should see `ready-for-spec`, `size:medium` and `type:feature`, the labels the ticket had before, and `ticket <number>: build-ready check passed`. If the check fails, its lines say what the draft left out. Ask the drafter to redraft: the new draft replaces the old one.
@@ -371,7 +450,7 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
 
    You should see nothing change. Your notes are the start of the override rate: each criterion you change in an agent's draft is one override.
 
-10. Edit the draft as the person who owns the spec. Open the ticket file (`bash workshop/tracker/tracker.sh path "$m"`) and rewrite each criterion you disagree with. Run the build-ready check again.
+10. Edit the draft as the person who owns the spec. Open the ticket file (`bash workshop/tracker/tracker.sh path "$m"` or `pwsh workshop/tracker/tracker.ps1 path $m`) and rewrite each criterion you disagree with. Run the build-ready check again.
 
     You should see `ticket <number>: build-ready check passed`.
 
@@ -380,6 +459,11 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
     ```bash
     bash workshop/specification/spec-writing/checks/approve.sh "$m" --by "$USER"
     bash workshop/tracker/tracker.sh show "$m" | tail -n 3
+    ```
+
+    ```powershell
+    pwsh workshop/specification/spec-writing/checks/approve.ps1 $m --by ([Environment]::UserName)
+    pwsh workshop/tracker/tracker.ps1 show $m | Select-Object -Last 3
     ```
 
     You should see `ticket <number>: ready-for-spec -> ready-for-build (approved by <you>)` and a comment in your name: `Approved the spec. The build-ready check passed. Approval does not set priority.` The ticket has no priority label and no date. Approval says the spec is good enough to build. When it is built is decided by a person.
@@ -393,13 +477,25 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
     tail -n 1 workshop/intake/classification/predicted-vs-actual.tsv
     ```
 
-    You should see `ticket <number>: size:medium -> size:large (spec resize, predicted medium)` and the line `It stays on ready-for-spec and gets a Wayfinder map in place of a short spec.` The log's last line has the ticket's number, `feature`, `medium`, `large`, `spec-resize` and your name. `bash workshop/specification/spec-writing/checks/approve.sh "$r" --by "$USER"` now refuses the ticket and names the Wayfinder map. The ticket never went back to Intake.
+    ```powershell
+    $r = pwsh workshop/tracker/tracker.ps1 import workshop/specification/spec-writing/seed/out-of-stock-item.md
+    pwsh workshop/tracker/tracker.ps1 set-labels $r ready-for-spec size:medium type:feature
+    pwsh workshop/specification/spec-writing/checks/resize.ps1 $r large --by ([Environment]::UserName)
+    Get-Content workshop/intake/classification/predicted-vs-actual.tsv -Tail 1
+    ```
+
+    You should see `ticket <number>: size:medium -> size:large (spec resize, predicted medium)` and the line `It stays on ready-for-spec and gets a Wayfinder map in place of a short spec.` The log's last line has the ticket's number, `feature`, `medium`, `large`, `spec-resize` and your name. `bash workshop/specification/spec-writing/checks/approve.sh "$r" --by "$USER"` (or `pwsh workshop/specification/spec-writing/checks/approve.ps1 $r --by ([Environment]::UserName)`) now refuses the ticket and names the Wayfinder map. The ticket never went back to Intake.
 
 13. Resize the same ticket down. Decide that you were wrong twice: hiding the button on the item page is all the work, and it is small.
 
     ```bash
     bash workshop/specification/spec-writing/checks/resize.sh "$r" small --by "$USER"
     tail -n 2 workshop/intake/classification/predicted-vs-actual.tsv
+    ```
+
+    ```powershell
+    pwsh workshop/specification/spec-writing/checks/resize.ps1 $r small --by ([Environment]::UserName)
+    Get-Content workshop/intake/classification/predicted-vs-actual.tsv -Tail 2
     ```
 
     You should see `ticket <number>: size:large -> size:small (spec resize, predicted medium)` and a second line in the log with `medium`, `small` and `spec-resize`. The predicted size stays the one Classification left. The ticket stays on `ready-for-spec` until its acceptance criteria are written into it and you approve it. Then it goes to Build.
@@ -414,6 +510,10 @@ This lab is advanced. It works at the step from augmentation to graduation: you 
    bash workshop/specification/spec-writing/checks/ledger.sh
    ```
 
+   ```powershell
+   pwsh workshop/specification/spec-writing/checks/ledger.ps1
+   ```
+
    You should see six categories. Only `bug/small` is within the thresholds: 26 drafts, 2 overridden, an override rate of 8%. No category has a grant.
 
 2. Decide whether small work has earned graduation. Read the numbers per category, and the lines behind them:
@@ -421,6 +521,11 @@ This lab is advanced. It works at the step from augmentation to graduation: you 
    ```bash
    bash workshop/specification/spec-writing/checks/ledger.sh bug/small
    grep -P '\tbug\tsmall\t(edited|overridden)' workshop/specification/spec-writing/seed/spec-ledger.tsv
+   ```
+
+   ```powershell
+   pwsh workshop/specification/spec-writing/checks/ledger.ps1 bug/small
+   Get-Content workshop/specification/spec-writing/seed/spec-ledger.tsv | Select-String '\tbug\tsmall\t(edited|overridden)'
    ```
 
    You should see the five drafts of small bugs that a person changed. Weigh these readings of the same numbers, and write down your answer:
@@ -445,12 +550,25 @@ This lab is advanced. It works at the step from augmentation to graduation: you 
      bash workshop/tracker/tracker.sh comment "$g" spec-critic
    ```
 
+   ```powershell
+   $g = pwsh workshop/tracker/tracker.ps1 import workshop/specification/spec-writing/seed/out-of-stock-item.md
+   pwsh workshop/tracker/tracker.ps1 set-labels $g ready-for-spec size:small type:bug
+   (Get-Content -Raw workshop/specification/spec-writing/tests/recorded/out-of-stock-small-draft.md) -replace '(?m)^#1(?=\r?$)', "#$g" |
+     pwsh workshop/specification/spec-writing/checks/write-spec.ps1 $g
+   (Get-Content -Raw workshop/specification/spec-writing/tests/recorded/out-of-stock-small-draft-critique.md) -replace '(?m)#1(?=\r?$)', "#$g" |
+     pwsh workshop/tracker/tracker.ps1 comment $g spec-critic
+   ```
+
    You should see `ticket <number>: spec written`. The critique says `Verifiable criteria: 2 of 2`.
 
 5. Run graduation on it.
 
    ```bash
    bash workshop/specification/spec-writing/checks/graduate.sh "$g"
+   ```
+
+   ```powershell
+   pwsh workshop/specification/spec-writing/checks/graduate.ps1 $g
    ```
 
    With `bug/small` granted and within the thresholds, you should see `ticket <number>: ready-for-spec -> ready-for-build (graduated: bug/small)` and a comment from `spec-graduation` that says no person approved the spec. With either one missing, you should see `ticket <number>: approval is still required, it stays on ready-for-spec` and the reason.
@@ -461,7 +579,7 @@ This lab is advanced. It works at the step from augmentation to graduation: you 
 
 7. Try to graduate large work. Add an entry for `feature/large` to the policy with `grant: yes`. Resize a ticket to large as in step 12 of the to-spec lab and run graduation on it.
 
-   You should see `- the ticket is size:large: it gets a Wayfinder map, and Wayfinder maps never graduate`. `ledger.sh feature/large` prints `grant: no`. Remove the entry again.
+   You should see `- the ticket is size:large: it gets a Wayfinder map, and Wayfinder maps never graduate`. `ledger.sh feature/large` (or `ledger.ps1 feature/large`) prints `grant: no`. Remove the entry again.
 
 ## Extra work
 

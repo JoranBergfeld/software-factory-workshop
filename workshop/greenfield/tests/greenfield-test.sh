@@ -3,12 +3,14 @@
 # that calls the new service.
 # Run from anywhere: bash workshop/greenfield/tests/greenfield-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
+# With WORKSHOP_SHELL=pwsh it runs the PowerShell versions of the scripts.
 #
 # The tests need no .NET, Aspire or Docker. The check is run against a stand-in
 # for curl that models the Reviews API.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -23,11 +25,11 @@ trap 'rm -rf "$work"' EXIT
 seeds=$(ls workshop/greenfield/seed/*.md 2> /dev/null)
 [ "$(printf '%s\n' "$seeds" | grep -c .)" = 1 ] || fail "workshop/greenfield/seed/ holds '$seeds', expected one ticket"
 export TRACKER_DIR="$work/tickets"
-id=$(bash workshop/tracker/tracker.sh import "$seeds" 2>&1)
+id=$(ws_run workshop/tracker/tracker.sh import "$seeds" 2>&1)
 [ "$id" = 1 ] || fail "import printed '$id', expected 1"
-ticket=$(bash workshop/tracker/tracker.sh show 1 2> /dev/null)
+ticket=$(ws_run workshop/tracker/tracker.sh show 1 2> /dev/null)
 printf '%s\n' "$ticket" | grep -q -F 'title: Add a Reviews API to eShop' || fail "the imported ticket has another title"
-[ "$(bash workshop/tracker/tracker.sh labels 1 2> /dev/null)" = needs-triage ] || fail "the imported ticket does not start on needs-triage"
+[ "$(ws_run workshop/tracker/tracker.sh labels 1 2> /dev/null)" = needs-triage ] || fail "the imported ticket does not start on needs-triage"
 for section in '## The outcome you want' '## How you will know it works'; do
   printf '%s\n' "$ticket" | grep -q -x -F "$section" || fail "the imported ticket has no section: $section"
 done
@@ -78,11 +80,16 @@ case "$method $url" in
 esac
 STUB
 chmod +x "$stubs/curl"
+ws_shim "$stubs"
 
 check() {
   STUB_STATE=$(mktemp -d "$work/state.XXXX")
   export STUB_STATE
-  output=$(env "$@" PATH="$stubs:$PATH" bash workshop/greenfield/checks/reviews-api-check.sh 2>&1)
+  output=$(
+    [ "$#" -eq 0 ] || export "$@"
+    export PATH="$stubs:$PATH"
+    ws_run workshop/greenfield/checks/reviews-api-check.sh 2>&1
+  )
   status=$?
 }
 

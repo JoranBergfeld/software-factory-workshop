@@ -2,6 +2,8 @@
 
 Specification owns one outcome: work that Intake routed here is described well enough to build, and goes on to Build. A human approves the spec unless its category of work has graduated. An approved spec is not a commitment to build. Priority stays with a person.
 
+To work through the lane, do the labs of the [spec writing guide](spec-writing/README.md#lab) in order: the spec-critic lab, the to-spec lab, and then the advanced graduation lab. Each lab step that runs a script shows the command for bash and then the command for PowerShell 7, so you can work in either shell.
+
 ## Activities
 
 Specification has one activity.
@@ -14,7 +16,7 @@ Specification has one activity.
 
 Specification consumes `ready-for-spec`, which Classification sets on everything that is not small and clear. It sets `ready-for-build`, the label Build starts on. A person sets it by approving the spec, and approval sets it only when the build-ready check passes. For a category of work a person has graduated, the [graduation command](spec-writing/README.md#graduation) sets it without approval, when the graduation policy grants the category and the ledger is within the policy's thresholds. Neither sets priority.
 
-The lane can resize a ticket either way, by replacing its `size:` label, without sending it back to Intake. A person resizes with [resize.sh](spec-writing/README.md#resizing), and every resize is appended to the [predicted-versus-actual log](../intake/classification/predicted-vs-actual.tsv) that Classification is measured on.
+The lane can resize a ticket either way, by replacing its `size:` label, without sending it back to Intake. A person resizes with [resize.sh or resize.ps1](spec-writing/README.md#resizing), and every resize is appended to the [predicted-versus-actual log](../intake/classification/predicted-vs-actual.tsv) that Classification is measured on.
 
 When an agent in this lane cannot go on, it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes the work by replacing `escalate to human` with `ready-for-spec`. Every lane escalates this way: see [escalation](../escalation/README.md).
 

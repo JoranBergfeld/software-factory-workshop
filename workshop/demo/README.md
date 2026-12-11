@@ -16,14 +16,14 @@ The workflows in this folder are not active in the workshop repository. They run
 | [workflows/intake-classification.yml](workflows/intake-classification.yml) | Runs classification when an issue gets `ready-for-classification` |
 | [workflows/specification-spec-writing.yml](workflows/specification-spec-writing.yml) | Runs `to-spec` and `spec-critic`, then graduation, when an issue gets `ready-for-spec` |
 | [workflows/build-implementation.yml](workflows/build-implementation.yml) | Runs the implementation agent when an issue gets `ready-for-build`, and opens the pull request |
-| [workflows/review.yml](workflows/review.yml) | Runs the checks, the review agent, the risk assessment and the merge gate on the events of a candidate's pull request |
+| [workflows/review.yml](workflows/review.yml) | Runs the checks, the review agent, the risk assessment and the merge check on the events of a candidate's pull request |
 | [policy/graduation-policy.yml](policy/graduation-policy.yml) | Pre-authorizes graduation in Specification for `feature/medium` |
 | [policy/build-policy.yml](policy/build-policy.yml) | The category whose tickets start the implementation agent by themselves |
-| [policy/merge-policy.yml](policy/merge-policy.yml) | The merge-gate policy: the required checks, and `feature/medium` merging without approval up to medium risk |
+| [policy/merge-policy.yml](policy/merge-policy.yml) | The merge check's policy: the required checks, and `feature/medium` merging without approval up to medium risk |
 | [agents/implementation-config/SKILL.md](agents/implementation-config/SKILL.md) | The implementation agent's configuration for the demonstration's change |
-| [run-activity.sh](run-activity.sh) | What the workflows run: it mirrors the issue into the Markdown tracker, runs the agents, runs the labs' commands on what they left and brings the issue and the pull request in line |
-| [labels.sh](labels.sh) | Creates the labels in the demo repository |
-| [workflow-lint.sh](workflow-lint.sh) | The lint that keeps issue and pull request text out of the workflows' commands |
+| [run-activity.sh](run-activity.sh), [run-activity.ps1](run-activity.ps1) | What the workflows run, in its bash version: it mirrors the issue into the Markdown tracker, runs the agents, runs the labs' commands on what they left and brings the issue and the pull request in line |
+| [labels.sh](labels.sh), [labels.ps1](labels.ps1) | Creates the labels in the demo repository |
+| [workflow-lint.sh](workflow-lint.sh), [workflow-lint.ps1](workflow-lint.ps1) | The lint that keeps issue and pull request text out of the workflows' commands |
 | [tests/](tests/) | The tests of the runner, the policies and the lint, with recorded agent output |
 
 ## The prepared issue
@@ -43,10 +43,10 @@ Each workflow starts on `issues: labeled` and runs only when the label is its tr
 
 1. `run-activity.sh mirror` reads the issue with `gh issue view` and writes it to `workshop/tracker/tickets/` as a ticket with the issue's number and labels. It runs `workshop/escalation/eligible.sh`. When the ticket does not carry the trigger label, or carries `escalate to human`, the later steps do nothing.
 2. `run-activity.sh agent` runs `copilot -p "Triage ticket <number>." --agent triage` (or `Classify ticket <number>.` with the classification agent). The agent reads the title and body from the ticket file and writes its JSON to `workshop/tracker/runs/`. Copilot may read and write files. Shell, URL access, the temporary directory and the built-in GitHub MCP server are denied, so the agent cannot change a label itself.
-3. `git checkout -- .` undoes any change the agent made to files in the repository, so the gate that runs next is the one in the commit.
-4. `run-activity.sh apply` puts the mirrored ticket back as it was before the agent ran and runs the schema gate on the agent's output. It posts what the gate wrote as one issue comment, then adds and removes labels on the issue until they match the ticket. Labels move last, because a label starts the next workflow.
+3. `git checkout -- .` undoes any change the agent made to files in the repository, so the check that runs next is the one in the commit.
+4. `run-activity.sh apply` puts the mirrored ticket back as it was before the agent ran and runs the schema check on the agent's output. It posts what the check wrote as one issue comment, then adds and removes labels on the issue until they match the ticket. Labels move last, because a label starts the next workflow.
 
-A schema-gate failure follows the [escalation contract](../escalation/README.md). `escalate to human` replaces the trigger label, no state label advances, and the escalation record is posted. A failed Copilot run ends the same way: the gate finds no output file and escalates. The workflow run stays green and shows a warning. A person resumes the issue by replacing `escalate to human` with the trigger label, and that `labeled` event starts the workflow again.
+A schema check failure follows the [escalation contract](../escalation/README.md). `escalate to human` replaces the trigger label, no state label advances, and the escalation record is posted. A failed Copilot run ends the same way: the schema check finds no output file and escalates. The workflow run stays green and shows a warning. A person resumes the issue by replacing `escalate to human` with the trigger label, and that `labeled` event starts the workflow again.
 
 Labels that the workflow sets with `github.token` would start no other workflow: GitHub does not start workflows from events that `GITHUB_TOKEN` causes. The apply step therefore uses the `FACTORY_TOKEN` secret.
 
@@ -66,11 +66,11 @@ What each workflow does when a command says no:
 
 - Graduation refused, a draft missing or no critique of this draft: `escalate to human` replaces `ready-for-spec`, with the three-part record. The demonstration runs one round between `to-spec` and `spec-critic` and does not use Specification's round limit. A person approves the spec by replacing `escalate to human` with `ready-for-build`, or asks for a new draft with `ready-for-spec`.
 - The implementation agent escalates with its own record, or ends without a candidate the handoff command accepts: `escalate to human` replaces `ready-for-build`, and nothing is pushed. A ticket outside the build policy's category stays on `ready-for-build` for a developer, and the run log says so.
-- A failed required check or a blocking finding: the merge gate sends the issue back to `ready-for-build` with the findings, which starts Build again on the same branch and pull request. After Review's round limit the issue escalates. A malformed findings file escalates at once.
+- A failed required check or a blocking finding: the merge check sends the issue back to `ready-for-build` with the findings, which starts Build again on the same branch and pull request. After Review's round limit the issue escalates. A malformed findings file escalates at once.
 - A change on a risk path is high risk and waits: no label moves. An approving review of the pull request's head commit on GitHub counts as the approval, as `approve.sh` does locally, and the review event runs the workflow again.
-- When the merge gate merges, the runner merges the pull request on GitHub with `gh pr merge --match-head-commit <revision>`, so GitHub merges only the revision the checks ran on. If GitHub refuses, no label moves and the run fails.
+- When the merge check accepts the change, the runner merges the pull request on GitHub with `gh pr merge --match-head-commit <revision>`, so GitHub merges only the revision the checks ran on. If GitHub refuses, no label moves and the run fails.
 
-The issue shows what Deploy needs: the comment from the checks runner names the revision and each check's result, and the merge gate's provenance block names the accepted revision with `decision: ready-for-deploy`. The last line of that comment says which pull request merged it.
+The issue shows what Deploy needs: the comment from the checks runner names the revision and each check's result, and the merge check's provenance block names the accepted revision with `decision: ready-for-deploy`. The last line of that comment says which pull request merged it.
 
 Review resumes differently from the activities that start on a label, because it starts on pull request events. After an escalation in Review, replace `escalate to human` with `ready-for-review` on the issue, then open the pull request's last `Review` run and choose Re-run all jobs.
 
@@ -88,13 +88,17 @@ The title and body reach the agent only through the ticket file. No workflow nam
 bash workshop/demo/workflow-lint.sh workshop/demo/workflows/*.yml
 ```
 
+```powershell
+pwsh workshop/demo/workflow-lint.ps1 (Get-ChildItem workshop/demo/workflows/*.yml)
+```
+
 ### Permissions
 
 Every workflow declares `contents: read` and `issues: read` for `github.token`, and the Review workflow also `pull-requests: read`. Checkout, the mirror step and the download of CodeQL use it. Every checkout sets `persist-credentials: false`, so no token sits in `.git/config` while an agent runs. Copilot, the label changes, the push of `candidate/<n>`, the pull request, the commit statuses and the merge use the `FACTORY_TOKEN` secret, through `gh` and through `gh` as git's credential helper.
 
 ## Setup
 
-The demo repository is a copy of this repository: the agents read eShop's code, and the gates and the runner live under `workshop/`. Run these steps once, before the session, on a machine with `git` and `gh` signed in to the account that will own the demo repository.
+The demo repository is a copy of this repository: the agents read eShop's code, and the checks and the runner live under `workshop/`. Run these steps once, before the session, on a machine with `git` and `gh` signed in to the account that will own the demo repository.
 
 1. Create an empty private repository for the demonstration. Replace `<owner>` with your account.
 
@@ -157,6 +161,10 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
    bash workshop/demo/labels.sh
    ```
 
+   ```powershell
+   pwsh workshop/demo/labels.ps1
+   ```
+
    You should see one line per label. `gh label list` shows `needs-triage`, `ready-for-classification`, the three size labels, the route labels, `escalate to human`, `cross-cutting` and the three type labels.
 
 7. Optional: pin the Copilot CLI version. The workflows install `@github/copilot@latest` unless the repository variable `COPILOT_CLI_VERSION` names a version.
@@ -165,7 +173,7 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
    gh variable set COPILOT_CLI_VERSION --body 1.0.20 --repo <owner>/eshop-factory-demo
    ```
 
-8. Optional: make GitHub enforce the required checks as well as the merge gate. In Settings, Rules, Rulesets, create a branch ruleset for `main` with Require status checks to pass and the checks `factory/tests`, `factory/coverage` and `factory/security`. Leave Require a pull request before merging off, or set its required approvals to 0: the merge gate's policy decides when an approval is needed.
+8. Optional: make GitHub enforce the required checks as well as the merge check. In Settings, Rules, Rulesets, create a branch ruleset for `main` with Require status checks to pass and the checks `factory/tests`, `factory/coverage` and `factory/security`. Leave Require a pull request before merging off, or set its required approvals to 0: the merge check's policy decides when an approval is needed.
 
    You should see the ruleset listed as Active. `gh pr merge` then fails on a pull request whose statuses are not all green, whatever the runner decided.
 
@@ -177,6 +185,10 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
    gh issue create --title "$(cat workshop/demo/issue/title.txt)" --body-file workshop/demo/issue/body.md --label needs-triage
    ```
 
+   ```powershell
+   gh issue create --title (Get-Content workshop/demo/issue/title.txt -Raw).Trim() --body-file workshop/demo/issue/body.md --label needs-triage
+   ```
+
    Say: nobody runs triage now. The label is the trigger.
 
 2. Open the Actions tab. `Intake: triage` is running for the issue.
@@ -185,7 +197,7 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
 
 3. Go back to the issue when the run finishes, after one to three minutes.
 
-   The issue has a comment from the gate with a provenance block (`schema-gate: passed`, `decision: ready-for-classification`) and the labels `ready-for-classification` and `type:feature`. `needs-triage` is gone.
+   The issue has a comment from the schema check with a provenance block (`schema-gate: passed`, `decision: ready-for-classification`) and the labels `ready-for-classification` and `type:feature`. `needs-triage` is gone.
 
 4. Open the Actions tab again. `Intake: classification` started when `ready-for-classification` appeared.
 
@@ -223,7 +235,7 @@ The second part follows on from step 6 with no one touching the issue. Before it
 
 12. Open the pull request's Conversation tab.
 
-    Point at the comment from the factory. It holds four parts: the checks runner's `checks` block with the revision and each check's result, the review agent's `findings` block with its findings and whether each blocks, the risk assessment's `risk` block, and the merge gate's `provenance` block with `decision: ready-for-deploy` and `auto-merge: feature/medium, risk <level>`. Its last line says which revision was accepted. The pull request is merged, and no person approved it.
+    Point at the comment from the factory. It holds four parts: the checks runner's `checks` block with the revision and each check's result, the review agent's `findings` block with its findings and whether each blocks, the risk assessment's `risk` block, and the merge check's `provenance` block with `decision: ready-for-deploy` and `auto-merge: feature/medium, risk <level>`. Its last line says which revision was accepted. The pull request is merged, and no person approved it.
 
 13. Go back to the issue.
 
@@ -251,7 +263,7 @@ It was measured on 2026-12-11 with Copilot CLI 1.0.20 on Windows 11, in a new gi
 
 So in 1.0.20, repository agents and skills load in prompt mode without trust. The repository's MCP configuration loads only with `--allow-all-tools` (or `COPILOT_ALLOW_ALL=true`), and only from `.mcp.json`. 1.0.20 has no `--trust-folder` flag. The [toolchain research](../../docs/research/participant-toolchain.md) quotes later documentation that names `--trust-folder` and `.github/mcp.json`. Neither was tried. The runs were not repeated on a Linux runner. The workflows print `copilot --version`, so the first real run records the version it used.
 
-What was done about it: the Intake agents need no skill and no MCP server. They read the ticket file and the planning-poker examples and write one JSON file. The workflows do not pass `--allow-all-tools`. They allow reading and writing files, deny shell and URL access, and turn off the built-in GitHub MCP server. No MCP server is loaded, and the only way a label moves is through the gate. A later part of the demonstration that needs an MCP server has to pass `--allow-all-tools` or a trust flag, and put the server in `.mcp.json`.
+What was done about it: the Intake agents need no skill and no MCP server. They read the ticket file and the planning-poker examples and write one JSON file. The workflows do not pass `--allow-all-tools`. They allow reading and writing files, deny shell and URL access, and turn off the built-in GitHub MCP server. No MCP server is loaded, and the only way a label moves is through the schema check. A later part of the demonstration that needs an MCP server has to pass `--allow-all-tools` or a trust flag, and put the server in `.mcp.json`.
 
 The second part needs no MCP server either. `to-spec` is a skill, which the measurement above found loaded in prompt mode. The workflows allow each agent only the shell commands it needs, with `--allow-tool=shell(<command>:*)` patterns: `write-spec.sh` and `tracker.sh show` for `to-spec`, `tracker.sh comment` for `spec-critic`, `git diff`, `git show` and `candidate.sh show` for `candidate-review`, and the Build lab's own allow and deny lists for the implementation agent. Those patterns were not run in prompt mode. If an agent cannot run a command it needs, it leaves nothing, and the run escalates.
 
@@ -264,6 +276,8 @@ No run has been made in a demo repository, for either part. No workflow in this 
 ```bash
 bash workshop/demo/tests/demo-test.sh
 ```
+
+With `WORKSHOP_SHELL=pwsh` in front, each test runs the PowerShell versions of the scripts instead.
 
 The test calls no model and no GitHub. A stand-in `gh` answers `gh issue view` with a recorded issue and logs every other call, and a stand-in `copilot` writes a recorded output. It covers:
 

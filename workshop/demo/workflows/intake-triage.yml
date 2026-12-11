@@ -1,0 +1,62 @@
+# The triage activity of Intake, for the instructor demonstration.
+# Starts when an issue gets needs-triage, which a new issue is created with.
+# Install it into the demo repository as .github/workflows/intake-triage.yml.
+# It is not active in the workshop repository. See workshop/demo/README.md.
+#
+# Issue text never reaches a command line. The runner reads the issue with gh and
+# writes it to a ticket file the agent reads. Values reach the steps through env.
+
+name: "Intake: triage"
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: intake-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: github.event.label.name == 'needs-triage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install Copilot CLI
+        env:
+          COPILOT_CLI_VERSION: ${{ vars.COPILOT_CLI_VERSION || 'latest' }}
+        run: |
+          npm install --global "@github/copilot@$COPILOT_CLI_VERSION"
+          copilot --version
+
+      - name: Mirror the issue into the Markdown tracker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash workshop/demo/run-activity.sh mirror triage "$ISSUE"
+
+      - name: Run the triage agent with headless Copilot CLI
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-activity.sh agent triage "$ISSUE"
+
+      - name: Undo any change the agent made to files in the repository
+        run: |
+          git checkout -- .
+          git status --short
+
+      - name: Run the schema gate and move the labels
+        env:
+          # Labels set with this token start the next workflow. Labels set with
+          # github.token would start nothing.
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-activity.sh apply triage "$ISSUE"

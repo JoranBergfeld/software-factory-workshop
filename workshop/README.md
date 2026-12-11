@@ -193,3 +193,4 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Operate: investigation | `bash workshop/operate/investigation/tests/investigation-test.sh` |
 | Operate: mitigation | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
 | Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |
+| Instructor demonstration: Intake runner and workflow lint | `bash workshop/demo/tests/demo-test.sh` |

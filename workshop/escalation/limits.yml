@@ -5,8 +5,9 @@
 # `escalate to human`. 0 means it escalates on the first failure.
 #
 #   bash workshop/escalation/limit.sh <lane>    prints the lane's limit
+#   pwsh workshop/escalation/limit.ps1 <lane>   the same, in PowerShell
 
-# Retries. The schema gate cannot run the agent again, so malformed output escalates at once.
+# Retries. The schema check cannot run the agent again, so malformed output escalates at once.
 intake: 0
 
 # Rounds between the spec drafter and spec-critic before the spec escalates.

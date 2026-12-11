@@ -86,6 +86,18 @@ handoff
 [ "$code" = 1 ] || fail "handoff, candidate with no commit of its own: exited $code, expected 1: $output"
 [ "$(labels)" = "ready-for-build|size:small|type:bug" ] || fail "handoff, candidate with no commit: labels are '$(labels)'"
 
+# A candidate that changes the diff-coverage threshold, a file a person owns, is refused.
+fresh threshold
+mkdir -p "$REVIEW_REPO/workshop/review"
+echo "diff-coverage: 100" > "$REVIEW_REPO/workshop/review/coverage.yml"
+git -C "$REVIEW_REPO" add -A
+git -C "$REVIEW_REPO" commit -q -m "the threshold"
+candidate_changing src/search tests/search-test workshop/review/coverage.yml
+handoff
+[ "$code" = 1 ] || fail "handoff, candidate that changes the threshold: exited $code, expected 1: $output"
+[ "$(labels)" = "ready-for-build|size:small|type:bug" ] || fail "handoff, candidate that changes the threshold: labels are '$(labels)'"
+case "$output" in *"workshop/review/coverage.yml"*) ;; *) fail "handoff, candidate that changes the threshold: printed '$output'" ;; esac
+
 fresh candidate
 candidate_changing src/search tests/search-test
 revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)

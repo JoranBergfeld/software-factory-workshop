@@ -82,6 +82,29 @@ grep -q -F '](workshop/README.md)' README.md 2> /dev/null || fail "README.md doe
 [ -f workshop/preflight/README.md ] || fail "missing file: workshop/preflight/README.md"
 [ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"
 
+# The Deploy lane README lists its three activities in the maturity table.
+if [ -f workshop/deploy/README.md ]; then
+  grep -q -x -F '| Activity | Baseline | Progression criteria |' workshop/deploy/README.md ||
+    fail "workshop/deploy/README.md has no maturity table"
+  for activity in Deployment 'Rollout verification' 'Release control'; do
+    grep -q -E "^\| $activity \| " workshop/deploy/README.md ||
+      fail "workshop/deploy/README.md has no table row for $activity"
+  done
+else
+  fail "missing file: workshop/deploy/README.md"
+fi
+
+# Every lab guide has the sections of the lab guide layout, in order.
+for guide in workshop/deploy/deployment/README.md; do
+  if [ ! -f "$guide" ]; then
+    fail "missing file: $guide"
+    continue
+  fi
+  headings=$(tr -d '\r' < "$guide" | grep -E '^## ' | tr '\n' '|')
+  layout='## What this activity owns|## State labels|## What the checkpoint provides|## Maturity steps|## Lab|## Extra work|## Optional|'
+  [ "$headings" = "$layout" ] || fail "$guide does not have the lab guide sections in order: $headings"
+done
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"
   exit 1

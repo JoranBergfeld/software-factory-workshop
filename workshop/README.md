@@ -41,7 +41,7 @@ A row gets a link to its lab guide when the guide is added.
 | Specification | Spec writing | `workshop/specification/spec-writing/` |
 | Build | Implementation | `workshop/build/implementation/` |
 | Review | Review | `workshop/review/review/` |
-| Deploy | Deployment | `workshop/deploy/deployment/` |
+| Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
 | Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
 | Deploy | Release control | `workshop/deploy/release-control/` |
 | Operate | Investigation | `workshop/operate/investigation/` |
@@ -62,6 +62,8 @@ The commit is dated 2026-11-30. The copy does not follow upstream. Every file is
 - eShop's `README.md` is [README.eshop.md](../README.eshop.md), because this repository has a `README.md` of its own.
 - The six files in `.github/workflows/` and `.github/dependabot.yml` are left out. They would run on this repository's pull requests.
 - `.gitattributes` has a block of workshop lines at its end. The block starts with a comment that says so. `.gitignore` is eShop's, unchanged.
+
+Two eShop files are changed for the Deployment lab. `aspire.config.json` turns Aspire's watch mode off, and `src/Ordering.API/Apis/OrdersApi.cs` lets `POST /api/orders/draft` answer without a sign-in. The [lab guide](deploy/deployment/README.md#what-the-checkpoint-provides) says why.
 
 [LICENSE](../LICENSE) is eShop's MIT licence and covers the snapshot.
 
@@ -167,4 +169,5 @@ A test is a script in a `tests/` folder. It runs with `bash <path>` from any fol
 | --- | --- |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
+| Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
 | Slides | `bash workshop/slides/tests/slides-test.sh` |

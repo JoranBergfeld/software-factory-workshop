@@ -52,7 +52,7 @@ The last line is the default for every maturity step. When the agent cannot tell
 
 The core lab runs locally, with eShop running and hot reload off.
 
-1. Edit one file so a checkout endpoint returns a visibly different response.
+1. Edit one file so the Ordering API's checkout endpoint, `POST /api/orders/draft`, returns a visibly different response.
 2. Query the running endpoint. It still returns the old response.
 3. With Copilot, build one repeatable command that rebuilds and restarts the service, waits for readiness and checks the live endpoint for the expected response.
 4. Run it. A stale response or a failed check makes the command fail.
@@ -62,7 +62,7 @@ The old response before and the new response after are the evidence.
 ::: notes
 Step 2 is the point of the lab. Changing code and serving it are different events, and only evidence from the live endpoint tells you the second one happened.
 
-The lab needs only the running service and one file edit.
+The lab covers the Deployment activity. It needs only the running service and one file edit, and it uses no ticket. The edit adds a `note` field to the draft order, and the sample command in the lab folder ends with a `DEPLOYED` or `STALE` line.
 :::
 
 ## The Azure walkthrough

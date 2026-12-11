@@ -29,8 +29,12 @@ mkdir -p "$stubs"
 
 cat > "$stubs/shop-publish" <<'STUB'
 #!/usr/bin/env bash
-echo "shop-publish $*" >> "$STUB_STATE/publish-calls"
+echo "shop-publish" >> "$STUB_STATE/publish-calls"
 [ -z "${STUB_REBUILD_FAILS:-}" ] || exit 1
+if [ -n "${STUB_REBUILD_CHANGES_NOTHING_ONCE:-}" ] && [ ! -e "$STUB_STATE/rebuilt-once" ]; then
+  touch "$STUB_STATE/rebuilt-once"
+  exit 0
+fi
 [ -n "${STUB_REBUILD_CHANGES_NOTHING:-}" ] || cp "$STUB_STATE/source" "$STUB_STATE/served"
 STUB
 
@@ -108,6 +112,25 @@ expect_code 1 "stale response"
 expect_line '^STALE' "stale response"
 expect_line '"total":10}' "stale response shows what the endpoint returned"
 
+# A stale response or a service that is not ready is retried up to Deploy's limit in
+# workshop/escalation/limits.yml, which is 1. The first rebuild leaves the old code
+# running and the retry deploys the edit.
+rebuilds() { grep -c -x 'shop-publish' "$state/publish-calls" 2> /dev/null; }
+run_command STUB_REBUILD_CHANGES_NOTHING_ONCE=1 -- --expect "$expected"
+expect_code 0 "stale, then deployed on the retry"
+expect_line '^retrying \(1 of 1\): the response does not contain' "stale, then deployed on the retry"
+[ "$(printf '%s\n' "$output" | tail -n 1)" = "DEPLOYED: $new_response" ] || fail "stale, then deployed on the retry: the last line is not the new response. Output: $output"
+[ "$(rebuilds)" = 2 ] || fail "stale, then deployed on the retry: $(rebuilds) rebuilds, expected 2"
+# A response that stays stale is rebuilt once more, then the command fails.
+run_command STUB_REBUILD_CHANGES_NOTHING=1 -- --expect "$expected"
+[ "$(rebuilds)" = 2 ] || fail "stale twice: $(rebuilds) rebuilds, expected 2"
+# The limit comes from the limits file: with 0 the command does not retry.
+printf 'deploy: 0\n' > "$work/limits.yml"
+run_command STUB_REBUILD_CHANGES_NOTHING=1 LIMITS_FILE="$work/limits.yml" -- --expect "$expected"
+expect_code 1 "stale, limit 0"
+[ "$(rebuilds)" = 1 ] || fail "stale, limit 0: $(rebuilds) rebuilds, expected 1"
+printf '%s\n' "$output" | grep -q '^retrying' && fail "stale, limit 0: the command retried. Output: $output"
+
 # The service never answers its health endpoint, so the command gives up after the timeout
 # and does not ask the checkout endpoint.
 run_command STUB_NEVER_READY=1 -- --expect "$expected" --timeout 2
@@ -129,7 +152,7 @@ expect_code 64 "no --expect"
 # The server serves a snapshot, so an edit to app/ is not live until a publish.
 grep -q 'SHOP_SNAPSHOT' app/serve.mjs || fail "app/serve.mjs does not snapshot the shop"
 grep -q 'copySite' app/serve.mjs || fail "app/serve.mjs does not copy the shop into the snapshot"
-grep -q 'export const visualFault = false' app/js/fault.js ||
+grep -q 'const visualFault = false' app/js/fault.js ||
   fail "app/js/fault.js does not ship with the visual fault off"
 
 if [ "$failures" -gt 0 ]; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the Review checkpoint: the candidate, the checks runner and the merge gate.
+# Tests the Review checkpoint: the candidate, the checks runner and the merge check.
 # Run from anywhere: bash workshop/review/review/tests/review-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
@@ -129,7 +129,7 @@ code=$?
 [ -z "$(tracker show 1 | grep -F checks-runner)" ] || fail "runner, no candidate: wrote to the ticket"
 
 
-# The merge gate. It reads the checks block, the approvals and the policy, then merges,
+# The merge check. It reads the checks block, the approvals and the policy, then merges,
 # returns the ticket to Build or escalates it.
 # A policy with the tests and one approval, the baseline step.
 baseline_policy="$work/baseline-policy.yml"
@@ -140,7 +140,7 @@ run_gate() {
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
 }
-# The last provenance block of the merge gate on the ticket.
+# The last provenance block of the merge check on the ticket.
 last_provenance() {
   tracker show 1 | awk '/^```provenance$/ { block = ""; inside = 1; next } inside && /^```$/ { inside = 0; last = block; next } inside { block = block $0 "\n" } END { printf "%s", last }'
 }
@@ -202,7 +202,7 @@ run_gate --policy "$baseline_policy"
 [ "$labels" = ready-for-build ] || fail "failed test: labels are '$labels'"
 [ "$(git -C "$REVIEW_REPO" rev-parse main)" = "$main_before" ] || fail "failed test: main moved"
 case "$ticket" in
-  *"### merge-gate, 2026-12-11T09:00:00Z"*"Returned to Build by the merge gate, round 1 of 3."*'The check `tests` failed'*"status says broken, expected ok"*) ;;
+  *"### merge-gate, 2026-12-11T09:00:00Z"*"Returned to Build by the merge check, round 1 of 3."*'The check `tests` failed'*"status says broken, expected ok"*) ;;
   *) fail "failed test: the gate's comment does not attach the findings and the test output" ;;
 esac
 last_provenance | grep -q -x -F "decision: ready-for-build" || fail "failed test: the provenance does not record ready-for-build"
@@ -266,7 +266,7 @@ done
 [ "$code" = 1 ] || fail "round limit: the gate exited $code, expected 1"
 [ "$labels" = "escalate to human" ] || fail "round limit: labels are '$labels'"
 case "$ticket" in
-  *"Returned to Build by the merge gate, round 3 of 3."*"### merge-gate, 2026-12-11T09:00:00Z"*"What happened:"*"What was tried:"*"Decision needed:"*) ;;
+  *"Returned to Build by the merge check, round 3 of 3."*"### merge-gate, 2026-12-11T09:00:00Z"*"What happened:"*"What was tried:"*"Decision needed:"*) ;;
   *) fail "round limit: no escalation record with its three parts after round 3" ;;
 esac
 case "$ticket" in *'`ready-for-review` was replaced by `escalate to human`'*) ;; *) fail "round limit: the record does not say what happened to the labels" ;; esac

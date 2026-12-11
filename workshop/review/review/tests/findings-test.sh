@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the review agent's findings: the findings check that validates the agent's
 # output against checks/review-findings.schema.json and records it on the ticket, and
-# the merge gate reading the recorded findings.
+# the merge check reading the recorded findings.
 # Run from anywhere: bash workshop/review/review/tests/findings-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
@@ -73,7 +73,7 @@ case "$ticket" in *"dimension must be quality or security"*) ;; *) fail "malform
 case "$ticket" in *"blocking must be true or false"*) ;; *) fail "malformed-bad-values.json: the record does not name the bad blocking value" ;; esac
 
 # Findings that match the schema are recorded for the candidate's current revision,
-# and no label changes: the merge gate decides.
+# and no label changes: the merge check decides.
 fresh valid
 revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
 record "$recorded/vulnerable-change.json"
@@ -96,7 +96,7 @@ record "$recorded/clean-change.json"
 [ "$code" = 2 ] && [ "$labels" = ready-for-build ] || fail "ticket on ready-for-build: exited $code with labels '$labels', expected 2 and no change"
 
 
-# The merge gate reads the recorded findings.
+# The merge check reads the recorded findings.
 policy="$work/policy.yml"
 printf 'required-checks: tests\nreview-findings: required\napprovals: 1\n' > "$policy"
 run_gate() {
@@ -124,7 +124,7 @@ run_gate --policy "$policy"
 [ "$labels" = ready-for-build ] || fail "blocking finding: labels are '$labels', expected ready-for-build"
 [ "$(git -C "$REVIEW_REPO" rev-parse main)" = "$main_before" ] || fail "blocking finding: main moved"
 case "$ticket" in
-  *"Returned to Build by the merge gate, round 1 of 3."*'The review agent `candidate-review` raised a blocking security finding'*'`app/js/catalog.js` line 54'*) ;;
+  *"Returned to Build by the merge check, round 1 of 3."*'The review agent `candidate-review` raised a blocking security finding'*'`app/js/catalog.js` line 54'*) ;;
   *) fail "blocking finding: the gate's comment does not attach the blocking finding" ;;
 esac
 case "$ticket" in *"Returned to Build"*"Findings that do not block:"*"app/js/catalog.test.js"*) ;; *) fail "blocking finding: the gate's comment does not list the finding that does not block" ;; esac

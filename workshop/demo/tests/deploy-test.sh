@@ -191,7 +191,7 @@ export REVIEW_REPO="$repo"
 short=${accepted:0:7}
 new_revision="catalog-api--t7-$short"
 
-# Writes the issue as Review left it: its comments hold the merge gate's provenance
+# Writes the issue as Review left it: its comments hold the merge check's provenance
 # with the accepted revision. Usage: issue_json <revision> <label>...
 issue_json() {
   local revision=$1

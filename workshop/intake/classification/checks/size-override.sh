@@ -36,7 +36,7 @@ predicted=$(awk '
   /^### / { gate = ($0 ~ /^### classification-gate, /) }
   gate && /^```provenance$/ { inside = 1; passed = 0; size = ""; next }
   inside && /^```$/ { inside = 0; if (passed) last = size; next }
-  inside && $0 == "schema-gate: passed" { passed = 1 }
+  inside && ($0 == "schema-check: passed" || $0 == "schema-gate: passed") { passed = 1 }
   inside && /^size: / { size = substr($0, 7) }
   END { print last }
 ' "$path")

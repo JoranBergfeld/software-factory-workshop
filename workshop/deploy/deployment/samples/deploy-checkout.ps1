@@ -18,8 +18,13 @@
 #   NOT READY     /health did not answer 200 within the timeout. Exit code 3.
 # A usage error exits 64. A missing curl prints "curl: command not found" and exits 127.
 #
+# A stale response or a site that is not ready is retried: the command publishes
+# again, up to Deploy's retry limit in workshop/escalation/limits.yml, and prints a
+# "retrying" line before each retry. A failed publish is not retried.
+#
 # SHOP_URL changes the address of the site (default http://localhost:5045).
 # ORDERING_API_URL is the same setting.
+# LIMITS_FILE passes through to workshop/escalation/limit.ps1.
 #
 # The PowerShell version of deploy-checkout.sh: same arguments, output and exit codes.
 
@@ -69,34 +74,63 @@ function Get-Checkout {
   (curl --silent --max-time 10 -X POST -H 'Content-Type: application/json' --data $draft_request $draft_url) -join "`n"
 }
 
+function Publish-Shop {
+  if (Get-Command shop-publish -CommandType Application, ExternalScript -ErrorAction SilentlyContinue) {
+    & shop-publish | Out-Null
+  } else {
+    Assert-Tool node
+    & node (Join-Path $root 'app/publish.mjs') | Out-Null
+  }
+  if ($null -eq $LASTEXITCODE) { return 0 }
+  return $LASTEXITCODE
+}
+
+$limitOutput = (& ([Environment]::ProcessPath) -NoLogo -NoProfile -File (Join-Path $PSScriptRoot '../../../escalation/limit.ps1') deploy) -join "`n"
+if ($LASTEXITCODE -ne 0) { exit 2 }
+$retries = [int]$limitOutput
+$tries = 0
+
 Write-Line "before: $(Get-Checkout)"
 
-Write-Line 'publishing the shop'
-if (Get-Command shop-publish -CommandType Application, ExternalScript -ErrorAction SilentlyContinue) {
-  shop-publish
-} else {
-  Assert-Tool node
-  node (Join-Path $root 'app/publish.mjs')
-}
-if ($LASTEXITCODE -ne 0) {
-  Write-Line 'NOT DEPLOYED: publishing the shop failed. The running site was not changed.'
-  exit 2
-}
-
-Write-Line "waiting for $health_url to answer 200 (at most $timeout s)"
-$clock = [Diagnostics.Stopwatch]::StartNew()
-while (((curl --silent --output $null_device --max-time 5 --write-out '%{http_code}' $health_url) -join '') -ne '200') {
-  if ($clock.Elapsed.TotalSeconds -ge $timeout) {
-    Write-Line "NOT READY: the shop did not answer 200 at $health_url within $timeout s"
-    exit 3
+# Publishes, waits for the health endpoint and asks the checkout route once.
+function Invoke-DeployOnce {
+  Write-Line 'publishing the shop'
+  $published = Publish-Shop
+  if ($published -ne 0) {
+    $script:reason = 'publishing the shop failed. The running site was not changed.'
+    $script:result = "NOT DEPLOYED: $script:reason"
+    return 2
   }
-  Start-Sleep -Seconds 1
+
+  Write-Line "waiting for $health_url to answer 200 (at most $timeout s)"
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while (((curl --silent --output $null_device --max-time 5 --write-out '%{http_code}' $health_url) -join '') -ne '200') {
+    if ($clock.Elapsed.TotalSeconds -ge $timeout) {
+      $script:reason = "the shop did not answer 200 at $health_url within $timeout s"
+      $script:result = "NOT READY: $script:reason"
+      return 3
+    }
+    Start-Sleep -Seconds 1
+  }
+
+  $response = Get-Checkout
+  if ($response.Contains($expect)) {
+    $script:reason = $response
+    $script:result = "DEPLOYED: $response"
+    return 0
+  }
+  $script:reason = "the response does not contain ${expect}: $response"
+  $script:result = "STALE: $script:reason"
+  return 1
 }
 
-$response = Get-Checkout
-if ($response.Contains($expect)) {
-  Write-Line "DEPLOYED: $response"
-  exit 0
+while ($true) {
+  $code = Invoke-DeployOnce
+  if ($code -in 1, 3 -and $tries -lt $retries) {
+    $tries++
+    Write-Line "retrying ($tries of $retries): $script:reason"
+    continue
+  }
+  Write-Line $script:result
+  exit $code
 }
-Write-Line "STALE: the response does not contain ${expect}: $response"
-exit 1

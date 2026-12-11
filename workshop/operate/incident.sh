@@ -75,21 +75,8 @@ case "$command" in
     ;;
   escalate)
     [ $# -eq 6 ] || die "usage: escalate <number> <author> <label to remove> <what happened> <what was tried> <decision needed>"
-    number=$1 author=$2 remove=$3
-    kept=()
-    while IFS= read -r label; do
-      [ "$label" = "$remove" ] || [ "$label" = "escalate to human" ] || kept+=("$label")
-    done < <(bash "$tracker" labels "$number")
-    bash "$tracker" set-labels "$number" "escalate to human" "${kept[@]}"
-    {
-      echo "Escalated to a human by \`$author\`."
-      echo
-      echo "What happened: $4"
-      echo
-      echo "What was tried: $5"
-      echo
-      echo "Decision needed: $6"
-    } | bash "$tracker" comment "$number" "$author"
+    printf 'What happened: %s\n\nWhat was tried: %s\n\nDecision needed: %s\n' "$4" "$5" "$6" |
+      bash "$here/../escalation/escalate.sh" "$1" "$3" "$2" > /dev/null
     ;;
   list | show | path | labels | set-labels | comment)
     exec bash "$tracker" "$command" "$@"

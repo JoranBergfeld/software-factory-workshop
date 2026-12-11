@@ -176,7 +176,7 @@ grep -q -F "connection refused on port 443" "$work/details/tracker.txt" 2> /dev/
 
 # The tracker check: a chosen hosted tracker passes when its token lists one ticket,
 # and fails with a named check when it cannot. It uses the tracker's stand-in gh.
-cp workshop/tracker/tests/stand-ins/gh "$stubs/gh"
+cp workshop/tracker/tests/stubs/gh "$stubs/gh"
 chmod +x "$stubs/gh"
 ws_shim "$stubs"
 mkdir -p "$work/github-setup"

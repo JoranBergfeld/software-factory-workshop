@@ -19,8 +19,13 @@
 #   NOT READY     /health did not answer 200 within the timeout. Exit code 3.
 # A usage error exits 64.
 #
+# A stale response or a site that is not ready is retried: the command publishes
+# again, up to Deploy's retry limit in workshop/escalation/limits.yml, and prints a
+# "retrying" line before each retry. A failed publish is not retried.
+#
 # SHOP_URL changes the address of the site (default http://localhost:5045).
 # ORDERING_API_URL is the same setting, kept so older commands still point somewhere.
+# LIMITS_FILE passes through to workshop/escalation/limit.sh.
 
 set -u
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
@@ -61,31 +66,58 @@ publish() {
   fi
 }
 
+retries=$(bash "$root/workshop/escalation/limit.sh" deploy) || exit 2
+tries=0
+
 echo "before: $(checkout)"
 
-echo "publishing the shop"
-if ! publish; then
-  echo "NOT DEPLOYED: publishing the shop failed. The running site was not changed."
-  exit 2
-fi
-
-echo "waiting for $health_url to answer 200 (at most $timeout s)"
-deadline=$((SECONDS + timeout))
-until [ "$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "$health_url")" = 200 ]; do
-  if [ "$SECONDS" -ge "$deadline" ]; then
-    echo "NOT READY: the shop did not answer 200 at $health_url within $timeout s"
-    exit 3
+# Publishes, waits for the health endpoint and asks the checkout route once.
+# Leaves the result line in $result and the reason in $reason, and returns the
+# result's exit code.
+deploy_once() {
+  echo "publishing the shop"
+  if ! publish; then
+    reason="publishing the shop failed. The running site was not changed."
+    result="NOT DEPLOYED: $reason"
+    return 2
   fi
-  sleep 1
-done
 
-response=$(checkout)
-case "$response" in
-  *"$expect"*)
-    echo "DEPLOYED: $response"
-    ;;
-  *)
-    echo "STALE: the response does not contain $expect: $response"
-    exit 1
-    ;;
-esac
+  echo "waiting for $health_url to answer 200 (at most $timeout s)"
+  local deadline=$((SECONDS + timeout))
+  until [ "$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "$health_url")" = 200 ]; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      reason="the shop did not answer 200 at $health_url within $timeout s"
+      result="NOT READY: $reason"
+      return 3
+    fi
+    sleep 1
+  done
+
+  local response
+  response=$(checkout)
+  case "$response" in
+    *"$expect"*)
+      reason=$response
+      result="DEPLOYED: $response"
+      return 0
+      ;;
+    *)
+      reason="the response does not contain $expect: $response"
+      result="STALE: $reason"
+      return 1
+      ;;
+  esac
+}
+
+while :; do
+  deploy_once
+  code=$?
+  # A stale response or a site that is not ready gets another publish while retries are left.
+  if { [ "$code" = 1 ] || [ "$code" = 3 ]; } && [ "$tries" -lt "$retries" ]; then
+    tries=$((tries + 1))
+    echo "retrying ($tries of $retries): $reason"
+    continue
+  fi
+  echo "$result"
+  exit "$code"
+done

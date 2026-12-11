@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Triages one ticket in the workshop's Markdown tracker and checks it against the open tickets for a duplicate. Decides its type, whether it is clear enough to act on, and whether it is cross-cutting, and writes the decision as JSON for the triage schema gate.
+description: Triages one ticket in the workshop's Markdown tracker and checks it against the open tickets for a duplicate. Decides its type, whether it is clear enough to act on, and whether it is cross-cutting, and writes the decision as JSON for the triage schema check.
 tools: ["read", "search", "edit"]
 ---
 
@@ -39,9 +39,9 @@ Write your decision to `workshop/tracker/runs/<number>-triage.json` and nothing 
 }
 ```
 
-The full rules are in `workshop/intake/triage/checks/triage-output.schema.json`. There is no field for a duplicate: the gate rejects any field it does not know.
+The full rules are in `workshop/intake/triage/checks/triage-output.schema.json`. There is no field for a duplicate: the schema check rejects any field it does not know.
 
-Do not edit the ticket and do not change its labels or any other ticket's labels. The schema gate does that once your output passes it. When you have written the file, tell the person to run:
+Do not edit the ticket and do not change its labels or any other ticket's labels. The schema check does that once your output passes it. When you have written the file, tell the person to run:
 
 ```
 bash workshop/intake/triage/checks/triage-gate.sh <number> workshop/tracker/runs/<number>-triage.json

@@ -1,6 +1,6 @@
 # The Review loop on a GitHub-hosted repository
 
-The local lab plays every part of Review on your machine: the checks runner, the review agent, the risk assessment and the merge gate. On a repository hosted on GitHub the same loop runs on a pull request. Each local part has a hosted counterpart:
+The local lab plays every part of Review on your machine: the checks runner, the review agent, the risk assessment and the merge check. On a repository hosted on GitHub the same loop runs on a pull request. Each local part has a hosted counterpart:
 
 | Local | On GitHub |
 | --- | --- |
@@ -11,7 +11,7 @@ The local lab plays every part of Review on your machine: the checks runner, the
 | The review agent and its findings | Copilot code review, requested by a ruleset on every pull request |
 | A blocking finding | A Copilot comment thread that is not resolved |
 | `approve.sh` | An approving review from a person |
-| The merge gate and its policy | The ruleset, and one Actions job, `merge-policy`, that applies the auto-merge category |
+| The merge check and its policy | The ruleset, and one Actions job, `merge-policy`, that applies the auto-merge category |
 | The risk assessment | A step of the `merge-policy` job that reads the pull request's diff against `checks/risk-paths.txt` on `main` |
 
 The shared review instructions in `.github/instructions/review.instructions.md` steer Copilot code review here, as they steer the `candidate-review` agent locally. GitHub's [code review documentation](https://docs.github.com/en/copilot/concepts/agents/code-review) says that Copilot code review reads repository instructions from the head branch, the branch with the changes, and not from the base branch. A pull request that edits the instructions is reviewed with its own edit. Azure Repos reads them from the target branch: see [hosted-azure-repos.md](hosted-azure-repos.md).
@@ -42,7 +42,7 @@ The shared review instructions in `.github/instructions/review.instructions.md` 
 
    You should see the ruleset listed as Active. A pull request into `main` now shows the four requirements in its merge box.
 
-4. Add the `merge-policy` job. It runs on `pull_request` and on `pull_request_review`, so that it runs again when someone approves. It reads `merge-policy.yml` and `risk-paths.txt` from `main`, never from the pull request, and it does what the local merge gate does after the checks:
+4. Add the `merge-policy` job. It runs on `pull_request` and on `pull_request_review`, so that it runs again when someone approves. It reads `merge-policy.yml` and `risk-paths.txt` from `main`, never from the pull request, and it does what the local merge check does after the checks:
 
    - It assesses the risk with the rules of `samples/assess-risk.sh`: high when a changed file is on a risk path, medium above 100 changed lines or for a binary file, low otherwise. It writes the risk to the job summary.
    - It passes when a person approved the head commit (`gh pr view <number> --json reviews,labels,headRefOid`).

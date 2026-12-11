@@ -210,17 +210,14 @@ function Stop-Hold([string]$Weight, [string]$Reason) {
 }
 
 function Stop-Escalated([string]$Happened, [string]$Tried) {
-  $kept = @(Get-Labels | Where-Object { $_ -cne 'ready-for-deploy' })
-  Invoke-Tracker (@('set-labels', $ticket, 'escalate to human') + $kept)
-  Send-Comment (@(
-      'Escalated to a human by the rollout command.'
-      ''
-      "What happened: $Happened"
-      ''
-      "What was tried: $Tried"
-      ''
-      "Decision needed: check the traffic of $app with ``az containerapp ingress traffic show --name $app`` and set it by hand, or fix the cause. To run the rollout command again, replace ``escalate to human`` with ``ready-for-deploy``."
-    ) -join "`n")
+  $record = @(
+    "What happened: $Happened"
+    ''
+    "What was tried: $Tried"
+    ''
+    "Decision needed: check the traffic of $app with ``az containerapp ingress traffic show --name $app`` and set it by hand, or fix the cause. To run the rollout command again, replace ``escalate to human`` with ``ready-for-deploy``."
+  ) -join "`n"
+  $null = Invoke-Workshop (Join-Path $root workshop/escalation/escalate.ps1) $ticket, 'ready-for-deploy', $author, '--by', 'the rollout command' -Stdin "$record`n" -Capture
   Write-Line "ESCALATED: $Happened Ticket $ticket is on escalate to human."
   exit 3
 }

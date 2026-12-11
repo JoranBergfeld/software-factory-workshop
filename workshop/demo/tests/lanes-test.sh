@@ -410,7 +410,7 @@ has "build other category" "$output" "feature/medium"
 
 # ---------------------------------------------------------------------------
 # Review: a pull request event runs the checks, the review agent, the risk assessment
-# and the merge gate under the auto-merge policy.
+# and the merge check under the auto-merge policy.
 
 cat > "$work/agents/candidate-review.sh" <<EOF
 mkdir -p "\$DEMO_RUNS_DIR"
@@ -527,7 +527,7 @@ unset FAKE_FINDINGS
 lacks "blocking finding" "$calls" "[pr] [merge]"
 has "blocking finding" "$calls" "[--add-label] [ready-for-build] [--remove-label] [ready-for-review]"
 
-# Review's rounds count across runs: the merge gate's provenance comments come back
+# Review's rounds count across runs: the merge check's provenance comments come back
 # from the issue. After three rounds back to Build, the fourth escalates.
 review_case review-round-limit status tests/Catalog.FunctionalTests/CatalogApiTests.cs
 round='### merge-gate, 2026-12-10T09:00:00Z\n\nReview provenance.\n\n```provenance\nactivity: review\ndecision: ready-for-build\n```'

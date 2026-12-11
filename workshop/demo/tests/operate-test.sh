@@ -8,7 +8,7 @@
 # No test calls GitHub, Azure or a model. The az stand-in of the Azure Operate
 # walkthrough (workshop/azure/tests/stubs/az) models ordering-api's revisions and
 # traffic and answers the alerts API and Application Insights from the recorded files in
-# workshop/operate/investigation/tests/azure-stand-in/. The curl stand-in of the Operate
+# workshop/operate/investigation/tests/stubs/. The curl stand-in of the Operate
 # lab answers as the revision with the traffic. A stand-in `gh` logs every call and
 # numbers the issues it creates from 21. A stand-in `copilot` runs the script of the
 # phase it was asked for, which does what the recorded agent did.
@@ -83,7 +83,7 @@ export FAKE_AGENTS="$work/agents"
 # The recorded agent: the diagnosis of the Azure stand-in's incident, the rollback tool
 # and the recovery check, and the follow-up draft.
 cat > "$work/agents/investigate.sh" <<EOF
-cp "$PWD/workshop/operate/investigation/tests/azure-stand-in/diagnosis.json" "\$DEMO_OPERATE_RUNS_DIR/1-diagnosis.json"
+cp "$PWD/workshop/operate/investigation/tests/stubs/diagnosis.json" "\$DEMO_OPERATE_RUNS_DIR/1-diagnosis.json"
 EOF
 cat > "$work/agents/mitigate.sh" <<EOF
 bash "$PWD/workshop/operate/mitigation/checks/rollback-azure.sh" 1 --timeout 5
@@ -100,9 +100,9 @@ fresh() {
   rm -rf "$dir"
   mkdir -p "$dir/state" "$dir/fixtures" "$dir/runs"
   export STUB_STATE="$dir/state" STUB_FIXTURES="$dir/fixtures"
-  cp workshop/operate/investigation/tests/azure-stand-in/alerts.json \
-    workshop/operate/investigation/tests/azure-stand-in/requests.json \
-    workshop/operate/investigation/tests/azure-stand-in/exceptions.json "$STUB_FIXTURES/"
+  cp workshop/operate/investigation/tests/stubs/alerts.json \
+    workshop/operate/investigation/tests/stubs/requests.json \
+    workshop/operate/investigation/tests/stubs/exceptions.json "$STUB_FIXTURES/"
   printf 'ordering-api--checkout-2 2026-12-11T08:00:00Z\nordering-api--checkout-3 2026-12-11T09:30:12Z\n' > "$STUB_STATE/revisions"
   echo 'ordering-api--checkout-3 100' > "$STUB_STATE/traffic"
   echo checkout-3 > "$STUB_STATE/served-revision"
@@ -213,7 +213,7 @@ has "no alert" "$output" "NO ALERT"
 
 # The latest alert has resolved: the relay also sends a dispatch then. Nothing happens.
 fresh resolved
-jq '.value[0].properties.essentials.monitorCondition = "Resolved"' workshop/operate/investigation/tests/azure-stand-in/alerts.json > "$STUB_FIXTURES/alerts.json"
+jq '.value[0].properties.essentials.monitorCondition = "Resolved"' workshop/operate/investigation/tests/stubs/alerts.json > "$STUB_FIXTURES/alerts.json"
 run
 [ "$code" = 0 ] || fail "resolved: a step exited $code: $output"
 [ -z "$calls" ] || fail "resolved: GitHub was called: $calls"
@@ -261,7 +261,7 @@ lacks "tamper" "$calls" "[--add-label] [rollback-approved]"
 lacks "tamper" "$agent_calls" "Mitigate incident"
 grep -q '^ordering-api--checkout-3 100$' "$STUB_STATE/traffic" || fail "tamper: the traffic moved"
 cat > "$work/agents/investigate.sh" <<EOF
-cp "$PWD/workshop/operate/investigation/tests/azure-stand-in/diagnosis.json" "\$DEMO_OPERATE_RUNS_DIR/1-diagnosis.json"
+cp "$PWD/workshop/operate/investigation/tests/stubs/diagnosis.json" "\$DEMO_OPERATE_RUNS_DIR/1-diagnosis.json"
 EOF
 
 # A policy without a grant for the incident: the rollback waits for a person on

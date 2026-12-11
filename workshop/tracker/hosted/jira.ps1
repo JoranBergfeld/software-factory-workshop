@@ -1,3 +1,4 @@
+#Requires -Version 7
 # The Jira Cloud tracker, through the Jira REST API with curl. The PowerShell version of jira.sh.
 # Dot-sourced by tracker.ps1, which sets $site, $project and $token. The token is the base64 of
 # email:api-token, which Jira takes as Basic authentication.

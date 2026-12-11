@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The merge gate. It reads the results the checks runner wrote to the ticket, the
+# The merge check. It reads the results the checks runner wrote to the ticket, the
 # review findings record-findings.sh recorded on it, the approvals on the ticket and
-# the merge-gate policy, and then decides:
+# the merge policy, and then decides:
 #
 #   every check passed, no review finding blocks and the policy is met: merge the
 #     candidate into the target branch and replace ready-for-review with
@@ -26,7 +26,7 @@
 #   bash workshop/review/review/checks/merge-gate.sh <ticket number> [--policy <file>]
 #
 # The default policy is checks/merge-policy.yml. Exit 2 is a usage error, a ticket that
-# is not eligible for review, a ticket with no candidate or a policy the gate cannot
+# is not eligible for review, a ticket with no candidate or a policy the merge check cannot
 # use, and changes nothing. Every decision leaves a provenance comment.
 # REVIEW_REPO and REVIEW_TARGET pass through to workshop/review/candidate.sh. LIMITS_FILE
 # passes through to workshop/escalation/limit.sh. TRACKER_DIR and TRACKER_NOW pass
@@ -110,7 +110,7 @@ while IFS= read -r rule; do
 " ;;
       esac
       ;;
-    *) problems="${problems}'$key' is not a rule of the merge-gate policy: the rules are required-checks, review-findings, approvals, auto-merge and auto-merge-risk
+    *) problems="${problems}'$key' is not a rule of the merge policy: the rules are required-checks, review-findings, approvals, auto-merge and auto-merge-risk
 " ;;
   esac
 done <<< "$rules"
@@ -252,7 +252,7 @@ size_label=$(printf '%s\n' "${before[@]}" | sed -n 's/^size://p' | head -1)
 [ -n "$type_label" ] && [ -n "$size_label" ] && category="$type_label/$size_label"
 auto_merge=""
 
-# The times the gate has returned the ticket to Build since it last escalated it.
+# The times the merge check has returned the ticket to Build since it last escalated it.
 rounds=$(printf '%s\n' "$all_comments" | awk -F '\t' '
   $3 == "```provenance" { inside = 1; activity = ""; decision = ""; next }
   inside && $3 == "```" {
@@ -296,11 +296,8 @@ limit=$(bash "$here/../../../escalation/limit.sh" review) || exit 2
 
 if [ -n "$findings" ]; then
   if [ "$rounds" -ge "$limit" ]; then
-    bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}"
     {
-      echo "Escalated to a human by the merge gate."
-      echo
-      echo "What happened: the merge gate found problems with \`$branch\` at \`$short\` again, after returning the ticket to Build $rounds times. Review's round limit is $limit, in \`workshop/escalation/limits.yml\`."
+      echo "What happened: the merge check found problems with \`$branch\` at \`$short\` again, after returning the ticket to Build $rounds times. Review's round limit is $limit, in \`workshop/escalation/limits.yml\`."
       echo
       printf '%s' "$findings"
       if [ -n "$runner_output" ]; then
@@ -308,10 +305,10 @@ if [ -n "$findings" ]; then
         printf '%s\n' "$runner_output"
       fi
       echo
-      echo "What was tried: the checks runner ran the checks on \`$short\`, and the merge gate returned the ticket to \`ready-for-build\` with findings $rounds times before this run. No state label advanced: \`ready-for-review\` was replaced by \`escalate to human\`."
+      echo "What was tried: the checks runner ran the checks on \`$short\`, and the merge check returned the ticket to \`ready-for-build\` with findings $rounds times before this run. No state label advanced: \`ready-for-review\` was replaced by \`escalate to human\`."
       echo
       echo "Decision needed: decide how this change goes on. Fix it on \`$branch\` and replace \`escalate to human\` with \`ready-for-review\`, send it back to Build with \`ready-for-build\`, or close the ticket. The round count starts again after the relabel."
-    } | bash "$tracker" comment "$ticket" merge-gate
+    } | bash "$here/../../../escalation/escalate.sh" "$ticket" ready-for-review merge-gate --by "the merge check" > /dev/null
     provenance escalated
     echo "ticket $ticket: ready-for-review -> escalate to human (round limit $limit reached)"
     printf '%s' "$findings" | sed 's/^/  /'
@@ -320,7 +317,7 @@ if [ -n "$findings" ]; then
   rounds=$((rounds + 1))
   bash "$tracker" set-labels "$ticket" ready-for-build "${kept[@]}"
   {
-    echo "Returned to Build by the merge gate, round $rounds of $limit."
+    echo "Returned to Build by the merge check, round $rounds of $limit."
     echo
     echo "Findings:"
     echo
@@ -363,7 +360,7 @@ if [ "$approvals" -lt "$approvals_needed" ]; then
   if [ -z "$auto_merge" ]; then
     noun=approval
     [ "$approvals_needed" -gt 1 ] && noun=approvals
-    held "every check passed, and the gate is waiting for $approvals_needed $noun of $branch at $short; it has $approvals. Approve with bash workshop/review/review/checks/approve.sh $ticket <your name>.$why_not"
+    held "every check passed, and the merge check is waiting for $approvals_needed $noun of $branch at $short; it has $approvals. Approve with bash workshop/review/review/checks/approve.sh $ticket <your name>.$why_not"
   fi
 fi
 

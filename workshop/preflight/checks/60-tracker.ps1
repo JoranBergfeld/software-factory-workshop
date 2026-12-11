@@ -14,11 +14,8 @@ $stderr = New-LineWriter ([Console]::OpenStandardError())
 
 $config = $env:WORKSHOP_CONFIG
 if (-not $config) { $config = Join-Path $env:PREFLIGHT_REPO_ROOT 'workshop/config.yml' }
-$tracker = 'markdown'
-if (Test-Path -LiteralPath $config -PathType Leaf) {
-  $tracker = [IO.File]::ReadAllLines($config) | ForEach-Object { $_.Replace("`r", '') } |
-    Where-Object { $_.StartsWith('tracker: ') } | Select-Object -First 1 | ForEach-Object { $_.Substring(9) }
-}
+. (Join-Path $env:PREFLIGHT_REPO_ROOT 'workshop/setup/config.ps1')
+$tracker = Get-WorkshopConfigSetting $config 'tracker'
 if (-not $tracker -or $tracker -eq 'markdown') {
   $stdout.WriteLine('the Markdown tracker needs no token')
   exit 77

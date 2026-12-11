@@ -39,33 +39,12 @@ $eligible = Invoke-Workshop (Join-Path $PSScriptRoot ../../../escalation/eligibl
 if ($eligible.Code -ne 0) { Write-ErrorLine "escalate: $(Get-Trimmed $eligible.Output)"; exit 2 }
 if (-not (Test-Path -LiteralPath $record -PathType Leaf)) { Write-ErrorLine "escalate: there is no record file $record"; exit 2 }
 
-# The parts the record lacks, or nothing when it has all three in order.
-$recordLines = @(Get-Lines ([IO.File]::ReadAllText($record)))
-$names = 'What happened', 'What was tried', 'Decision needed'
-$at = @(0, 0, 0)
-for ($n = 0; $n -lt $recordLines.Count; $n++) {
-  for ($i = 0; $i -lt 3; $i++) {
-    $prefix = $names[$i] + ':'
-    if ($recordLines[$n].StartsWith($prefix, [StringComparison]::Ordinal) -and
-      ($recordLines[$n].Substring($prefix.Length) -replace '\s', '') -ne '') { $at[$i] = $n + 1 }
-  }
-}
-$problems = for ($i = 0; $i -lt 3; $i++) {
-  if (-not $at[$i]) { "the line `"$($names[$i]):`" is missing or has no text" }
-  elseif ($i -gt 0 -and $at[$i - 1] -and $at[$i] -lt $at[$i - 1]) { "`"$($names[$i]):`" comes before `"$($names[$i - 1]):`"" }
-}
-if (@($problems).Count -gt 0) {
-  Write-ErrorLine "escalate: the record $record does not have the three parts; nothing changed"
-  foreach ($problem in $problems) { Write-ErrorLine "- $problem" }
-  exit 2
-}
-
-$kept = @(Get-Lines (Invoke-Workshop $tracker @('labels', $ticket) -Capture).Output | Where-Object { $_ -ne 'ready-for-build' })
-if ((Invoke-Workshop $tracker (@('set-labels', $ticket, 'escalate to human') + $kept)).Code -ne 0) { exit 2 }
-
-$text = "Escalated to a human by the implementation agent.`n`n"
-foreach ($line in $recordLines) { if ($line -match '\S') { $text += "$line`n`n" } }
+# The shared escalation command checks the three parts, replaces ready-for-build with
+# escalate to human and posts the record. Each line of the record is its own paragraph.
+$text = ''
+foreach ($line in (Get-Lines ([IO.File]::ReadAllText($record)))) { if ($line -match '\S') { $text += "$line`n`n" } }
 $text += "To resume, replace ``escalate to human`` with ``ready-for-build``.`n"
-$null = Invoke-Workshop $tracker @('comment', $ticket, $agent) -InputText $text
+$result = Invoke-Workshop (Join-Path $PSScriptRoot ../../../escalation/escalate.ps1) @($ticket, 'ready-for-build', $agent, '--by', 'the implementation agent') -InputText $text -Silent
+if ($result.Code -ne 0) { exit 2 }
 
 Write-Line "ticket ${ticket}: ready-for-build -> escalate to human (record from $record)"

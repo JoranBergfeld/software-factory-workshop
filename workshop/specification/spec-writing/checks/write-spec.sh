@@ -8,10 +8,18 @@
 # replaces the ticket's "## Spec" section when it has one. Otherwise it goes in before
 # "## Comments", or at the end of a ticket with no comments. The command changes no label.
 #
-# Exit 0 when it wrote the spec. Exit 2 when the command was wrong, the ticket is not on
-# ready-for-spec, or the input does not start with "## Spec"; then nothing changed.
+# Each comment from spec-critic since the ticket last escalated ends a round between the
+# drafter and the critic. When there have been more rounds than Specification's limit in
+# workshop/escalation/limits.yml, the command writes no spec and escalates instead:
+# escalate to human replaces ready-for-spec, with the three-part record
+# (workshop/escalation/README.md).
 #
-# TRACKER_DIR passes through to the tracker.
+# Exit 0 when it wrote the spec. Exit 1 when it escalated. Exit 2 when the command was
+# wrong, the ticket is not on ready-for-spec, or the input does not start with "## Spec";
+# then nothing changed.
+#
+# TRACKER_DIR and TRACKER_NOW pass through to the tracker. LIMITS_FILE passes through
+# to workshop/escalation/limit.sh.
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,6 +41,31 @@ if [ "$first" != "## Spec" ]; then
   exit 2
 fi
 spec=$(printf '%s\n' "$spec" | sed -n '/^## Spec$/,$p')
+
+# The critiques since the ticket last escalated: the comments from spec-critic after the
+# last comment with an escalation record.
+limit=$(bash "$here/../../../escalation/limit.sh" specification) || exit 2
+rounds=$(bash "$tracker" show "$ticket" | tr -d '\r' | awk '
+  /^## Comments$/ && fence == "" { comments = 1; next }
+  !comments { next }
+  fence == "" && /^### / { if (index($0, "### spec-critic, ") == 1) count++; next }
+  fence == "" && index($0, "Escalated to a human") == 1 { count = 0 }
+  {
+    if (fence == "" && match($0, /^`{3,}/)) fence = substr($0, 1, RLENGTH)
+    else if (fence != "" && $0 == fence) fence = ""
+  }
+  END { print count + 0 }')
+if [ "$rounds" -gt "$limit" ]; then
+  {
+    echo "What happened: spec-critic has critiqued $rounds drafts of this spec, and Specification's round limit is $limit, in \`workshop/escalation/limits.yml\`. The new draft was not written."
+    echo
+    echo "What was tried: the drafter wrote a draft and spec-critic critiqued it, $rounds times. No state label advanced: \`ready-for-spec\` was replaced by \`escalate to human\`."
+    echo
+    echo "Decision needed: read the newest critique, then finish the spec by hand, or add what the drafter is missing to the ticket. To have the drafter draft again, replace \`escalate to human\` with \`ready-for-spec\`. The round count starts again after the relabel."
+  } | bash "$here/../../../escalation/escalate.sh" "$ticket" ready-for-spec write-spec > /dev/null || exit 2
+  echo "ticket $ticket: ready-for-spec -> escalate to human (round limit $limit reached)"
+  exit 1
+fi
 
 # Drops the old "## Spec" section, then puts the new one before "## Comments" or at the end.
 printf '%s\n' "$spec" > "$path.spec"

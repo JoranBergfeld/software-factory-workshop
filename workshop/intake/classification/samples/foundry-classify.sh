@@ -2,7 +2,7 @@
 # The Foundry classifier tool. It sends one triaged ticket and the team's planning-poker
 # examples to a decision model deployed in Microsoft Foundry, asks for the decision in
 # the output schema of foundry-classify.tool.json, adds the route by the routing rule,
-# and writes the classification output the schema gate checks.
+# and writes the classification output the schema check checks.
 # See workshop/intake/classification/README.md, "Optional".
 #
 #   bash workshop/intake/classification/samples/foundry-classify.sh <ticket> [--out <file>]
@@ -19,7 +19,7 @@
 #   FOUNDRY_DEPLOYMENT   the name of the model deployment
 #
 # Exit 0 when it wrote a decision. Exit 1 when the call failed, or when the model's
-# answer is not a decision: the answer is then written as it is, and the schema gate
+# answer is not a decision: the answer is then written as it is, and the schema check
 # escalates it. Exit 2 is a usage error, a missing variable, or a ticket that is not
 # eligible for classification, and writes nothing.
 #
@@ -136,5 +136,5 @@ if decision=$(printf '%s' "$content" | jq -e --argjson cross "$cross_cutting" '
 fi
 
 printf '%s\n' "$content" > "$out"
-echo "foundry-classify: the model's answer is not a decision. Wrote it as it is to $out for the schema gate." >&2
+echo "foundry-classify: the model's answer is not a decision. Wrote it as it is to $out for the schema check." >&2
 exit 1

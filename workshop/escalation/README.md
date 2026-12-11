@@ -10,6 +10,7 @@ Each script here has a bash version (`.sh`) and a PowerShell 7 version (`.ps1`) 
 | --- | --- |
 | [../../codeowners.md](../../codeowners.md) | The addresses told about an escalation, for every lane |
 | [limits.yml](limits.yml) | The retry and round limit of each lane. A person owns it. |
+| [escalate.sh](escalate.sh), [escalate.ps1](escalate.ps1) | Escalates a ticket: the label swap and the record. Every activity escalates with it. |
 | [limit.sh](limit.sh), [limit.ps1](limit.ps1) | Prints one lane's limit |
 | [eligible.sh](eligible.sh), [eligible.ps1](eligible.ps1) | Says whether a ticket is eligible for an activity |
 | [recipients.sh](recipients.sh), [recipients.ps1](recipients.ps1) | Prints the addresses in `codeowners.md` as one comma-separated line |
@@ -35,6 +36,22 @@ The activity adds a comment to the ticket with three parts, each starting on its
 3. `Decision needed:` the decision the person has to make, and how to resume once it is made.
 
 The triage schema check writes this record. Run step 9 of the [triage lab](../intake/triage/README.md#lab) to see one.
+
+## The escalation command
+
+Every script that escalates does it with one command, so the label swap and the record are the same in every lane:
+
+```bash
+bash workshop/escalation/escalate.sh <ticket number> <trigger label> <author> [--by <who>] < record
+```
+
+```powershell
+Get-Content -Raw record.md | pwsh workshop/escalation/escalate.ps1 <ticket number> <trigger label> <author> [--by <who>]
+```
+
+It reads the record from stdin. The record must have the three parts in order, each with text after its colon. Lines between and after them, such as a list of the rules an output broke, are kept as they are. The command replaces the trigger label with `escalate to human`, keeps the ticket's other labels, and adds the record as a comment from `<author>`, under the line `Escalated to a human by <who>.` Without `--by` that line names the author. It prints `ticket <number>: <trigger label> -> escalate to human` and exits 0. A record without its three parts, or a ticket that does not exist, changes nothing and exits 2.
+
+These scripts call it: the triage and classification schema checks, the findings check and the merge check in Review, `write-spec.sh` in Specification, Build's `escalate.sh`, the rollout command in Deploy, `incident.sh escalate` in Operate, and the demonstration's `run-activity.sh`. An agent you write can call it too.
 
 ## Who is told
 
@@ -69,11 +86,11 @@ A hosted tracker can send email when the label is applied: see [Hosted email](#h
 | Lane | Limit | What it counts |
 | --- | ---: | --- |
 | `intake` | 0 | Retries. The schema check cannot run the agent again. |
-| `specification` | 2 | Rounds between the spec drafter and `spec-critic` |
-| `build` | 3 | Retries to make a failed check pass |
+| `specification` | 2 | Rounds between the spec drafter and `spec-critic`. `write-spec.sh` reads it. |
+| `build` | 3 | Retries to make a failed check pass. The implementation agent reads it. |
 | `test` | 3 | Retries of a failing test run. No lab uses this lane yet. |
-| `review` | 3 | Rounds from Review back to Build with findings |
-| `deploy` | 1 | Retries of the deploy command |
+| `review` | 3 | Rounds from Review back to Build with findings. The merge check reads it. |
+| `deploy` | 1 | Retries of the deploy command. The local deploy command and the rollout command read it. |
 | `operate` | 0 | Recovery actions after the first rollback |
 
 An activity reads its limit with one command:
@@ -152,6 +169,6 @@ The mail is sent by [dawidd6/action-send-mail](https://github.com/dawidd6/action
 bash workshop/escalation/tests/escalation-test.sh
 ```
 
-It checks that `limit.sh` and `limit.ps1` print a limit for each of the seven lanes, that an escalated ticket is not eligible and becomes eligible once relabelled, that the triage schema check refuses an escalated ticket and runs once a hand edit of the labels field sets `needs-triage`, that the recipients scripts read `codeowners.md`, and that the sample workflow uses the secret documented here. The triage part needs `jq`.
+It checks that `limit.sh` and `limit.ps1` print a limit for each of the seven lanes, that `escalate.sh` swaps the label and posts a record only when the record has its three parts, that every script that escalates calls it, that an escalated ticket is not eligible and becomes eligible once relabelled, that the triage schema check refuses an escalated ticket and runs once a hand edit of the labels field sets `needs-triage`, that the recipients scripts read `codeowners.md`, and that the sample workflow uses the secret documented here. The triage part needs `jq`.
 
 The test is a bash script. By default it runs the bash versions of the scripts. With `WORKSHOP_SHELL=pwsh` it runs the PowerShell versions, and `bash workshop/run-tests.sh` runs it both ways.

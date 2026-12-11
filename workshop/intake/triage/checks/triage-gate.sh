@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The triage schema gate. It checks a triage agent's output against
+# The triage schema check. It checks a triage agent's output against
 # triage-output.schema.json and only then changes the ticket's labels.
 # See workshop/intake/triage/README.md.
 #
@@ -19,6 +19,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 tracker="$here/../../../tracker/tracker.sh"
+escalate="$here/../../../escalation/escalate.sh"
 schema_name=workshop/intake/triage/checks/triage-output.schema.json
 
 usage() {
@@ -59,7 +60,7 @@ validate() {
     return
   fi
   if ! jq -s -e 'length == 1' "$output_file" > /dev/null 2>&1; then
-    echo "the output is not valid JSON: the gate expects exactly one JSON object"
+    echo "the output is not valid JSON: the schema check expects exactly one JSON object"
     return
   fi
   jq -r '
@@ -84,7 +85,7 @@ value() {
 }
 
 provenance() {
-  local gate=$1 decision=$2 rationale=$3 digest
+  local result=$1 decision=$2 rationale=$3 digest
   digest="none"
   [ -f "$output_file" ] && digest="sha256:$(sha256sum "$output_file" | cut -d ' ' -f 1)"
   local after=()
@@ -95,7 +96,7 @@ provenance() {
     echo '```provenance'
     echo "activity: triage"
     echo "agent: $agent"
-    echo "schema-gate: $gate"
+    echo "schema-check: $result"
     echo "decision: $decision"
     echo "labels-before: $(join "${before[@]}")"
     echo "labels-after: $(join "${after[@]}")"
@@ -114,20 +115,17 @@ for label in "${before[@]}"; do
 done
 
 if [ -n "$problems" ]; then
-  bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}"
   {
-    echo "Escalated to a human by the triage schema gate."
-    echo
-    echo "What happened: the output of the agent \`$agent\` in \`$output_file\` failed the schema gate."
+    echo "What happened: the output of the agent \`$agent\` in \`$output_file\` failed the schema check."
     echo
     printf '%s\n' "$problems" | sed 's/^/- /'
     echo
-    echo "What was tried: the gate checked the output against \`$schema_name\`. No state label advanced: \`needs-triage\` was replaced by \`escalate to human\`."
+    echo "What was tried: the schema check checked the output against \`$schema_name\`. No state label advanced: \`needs-triage\` was replaced by \`escalate to human\`."
     echo
     echo "Decision needed: set the type, whether the ticket is clear and whether it is cross-cutting by hand, or run the triage agent again. To run triage again, replace \`escalate to human\` with \`needs-triage\`."
-  } | bash "$tracker" comment "$ticket" triage-gate
+  } | bash "$escalate" "$ticket" needs-triage triage-gate --by "the triage schema check" > /dev/null
   provenance failed escalated "$(printf '%s\n' "$problems" | paste -s -d ';' - | sed 's/;/; /g')"
-  echo "ticket $ticket: needs-triage -> escalate to human (schema gate failed)"
+  echo "ticket $ticket: needs-triage -> escalate to human (schema check failed)"
   printf '%s\n' "$problems" | sed 's/^/  /'
   exit 1
 fi

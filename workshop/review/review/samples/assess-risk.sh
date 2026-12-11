@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The sample risk assessment. It reads the candidate's diff and records a risk level on
-# the ticket, where the merge gate reads it: low, medium or high.
+# the ticket, where the merge check reads it: low, medium or high.
 #
 #   high    the candidate changes a file on a path in the risk-path list, whatever else
 #           is true of it

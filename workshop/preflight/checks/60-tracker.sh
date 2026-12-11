@@ -3,8 +3,8 @@
 # Skips for the Markdown tracker, which needs no token. Reads workshop/config.yml, or
 # the file WORKSHOP_CONFIG names, and asks the tracker through tracker.sh probe.
 config=${WORKSHOP_CONFIG:-$PREFLIGHT_REPO_ROOT/workshop/config.yml}
-tracker=markdown
-[ -f "$config" ] && tracker=$(tr -d '\r' < "$config" | sed -n 's/^tracker: //p' | head -n 1)
+. "$PREFLIGHT_REPO_ROOT/workshop/setup/config.sh"
+tracker=$(ws_config_setting "$config" tracker)
 if [ "${tracker:-markdown}" = markdown ]; then
   echo "the Markdown tracker needs no token"
   exit 77

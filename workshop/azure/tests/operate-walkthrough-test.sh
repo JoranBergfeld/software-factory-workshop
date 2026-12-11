@@ -112,7 +112,7 @@ expect_line '^NOT DEPLOYED' "deploy that cannot write"
 
 reset
 mkdir -p "$STUB_FIXTURES"
-cp workshop/operate/investigation/tests/azure-stand-in/*.json "$STUB_FIXTURES/"
+cp workshop/operate/investigation/tests/stubs/*.json "$STUB_FIXTURES/"
 incident() { ws_run workshop/operate/incident.sh "$@"; }
 export ORDERING_API_URL=https://ordering-api.example.swedencentral.azurecontainerapps.io
 folder="$work/runs/azure-checkout-5xx"

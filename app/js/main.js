@@ -1,8 +1,5 @@
-import { createBasket } from "./basket.js";
-import { filterByName, filterByPrice, products, searchHeading } from "./catalog.js";
-import { draftOrder } from "./checkout.js";
-import { visualFault } from "./fault.js";
-import { createOrderBook } from "./orders.js";
+(function () {
+const { createBasket, filterByName, filterByPrice, products, searchHeading, draftOrder, visualFault, createOrderBook } = globalThis.Shop;
 
 const basket = createBasket();
 const orders = createOrderBook(globalThis.localStorage);
@@ -200,3 +197,4 @@ document.querySelector("#checkout-button").addEventListener("click", () => {
 });
 
 render();
+})();

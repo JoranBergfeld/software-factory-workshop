@@ -81,7 +81,10 @@ if [ "$passed" -lt "$runs" ]; then
 fi
 
 [ "$runs" -ge "$min_probes" ] || hold "$summary; $runs probes, fewer than $min_probes"
-[ -n "$total" ] && [ -n "$errors" ] || hold "$summary; no request count from Azure Monitor"
+# No request count yet. The canary waits. A static preview is gated by the smoke job, not by this count.
+if [ -z "$total" ] || [ -z "$errors" ]; then
+  hold "$summary; no request count"
+fi
 [ "$errors" -le "$total" ] || hold "$summary; Azure Monitor counted $errors 5xx in $total requests"
 summary="$summary, $errors of $total requests 5xx"
 [ "$total" -ge "$min_requests" ] || hold "$summary; $total requests, fewer than $min_requests"

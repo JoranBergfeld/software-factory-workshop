@@ -18,7 +18,7 @@
 #   NOT READY     /health did not answer 200 within the timeout. Exit code 3.
 # A usage error exits 64. A missing curl prints "curl: command not found" and exits 127.
 #
-# SHOP_URL changes the address of the site (default http://127.0.0.1:5045).
+# SHOP_URL changes the address of the site (default http://localhost:5045).
 # ORDERING_API_URL is the same setting.
 #
 # The PowerShell version of deploy-checkout.sh: same arguments, output and exit codes.

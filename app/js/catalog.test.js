@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterByName, filterByPrice, products, searchHeading } from "./catalog.js";
+import "./catalog.js";
+
+const { filterByName, filterByPrice, products, searchHeading } = globalThis.Shop;
 
 test("the name filter matches the start of a name in the same case", () => {
   const found = filterByName(products, "Alpine");

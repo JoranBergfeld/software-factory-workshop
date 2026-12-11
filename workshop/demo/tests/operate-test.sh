@@ -34,7 +34,7 @@ export TRACKER_NOW=2026-12-11T10:05:00Z
 export GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=owner/eshop-factory-demo GITHUB_RUN_ID=4242
 
 mkdir -p "$work/bin" "$work/agents"
-cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl "$work/bin/"
+cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl workshop/operate/mitigation/tests/stubs/shop-smoke "$work/bin/"
 cat > "$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 # Stand-in for the GitHub CLI.
@@ -107,6 +107,8 @@ fresh() {
   echo 'ordering-api--checkout-3 100' > "$STUB_STATE/traffic"
   echo checkout-3 > "$STUB_STATE/served-revision"
   touch "$STUB_STATE/served-faulty"
+  export ORDERING_HANDLER_PATH="$dir/checkout.js"
+  cp workshop/operate/revisions/checkout-3.js "$ORDERING_HANDLER_PATH"
   export INCIDENTS_DIR="$dir/incidents" TRACKER_DIR="$dir/tickets" DEMO_OPERATE_RUNS_DIR="$dir/runs" DEMO_WORK_DIR="$dir/work"
   export FAKE_GH_LOG="$dir/gh.log" FAKE_COPILOT_LOG="$dir/copilot.log" FAKE_GH_NEXT="$dir/gh-next"
   : > "$FAKE_GH_LOG"
@@ -177,9 +179,8 @@ has "policy" "$calls" "auto-rollback: checkout-5xx on ordering-api"
 has "labels" "$calls" "[--add-label] [rollback-approved]"
 
 # The agent restored checkout-2 and the same probe passes.
-grep -q '^ordering-api--checkout-2 100$' "$STUB_STATE/traffic" || fail "incident: checkout-2 does not take all traffic: $(cat "$STUB_STATE/traffic")"
-has "recovery" "$calls" "PASS: POST /api/orders/draft answered 200"
-has "recovery" "$calls" '"revision":"checkout-2"'
+grep -q 'const revision = "checkout-2"' "$ORDERING_HANDLER_PATH" || fail "incident: the checkout file is not checkout-2"
+has "recovery" "$calls" "PASS: checkout rendered; revision checkout-2"
 
 # One prevention issue, on needs-triage, linked to the incident issue and its evidence.
 [ "$(printf '%s\n' "$calls" | grep -c -F '[--label] [needs-triage]')" = 1 ] ||
@@ -294,14 +295,14 @@ fresh still-failing
 mv "$work/agents/mitigate.sh" "$work/agents/mitigate.keep"
 cat > "$work/agents/mitigate.sh" <<EOF
 bash "$PWD/workshop/operate/mitigation/checks/rollback-azure.sh" 1 --timeout 5
-touch "\$STUB_STATE/served-faulty"
+cp "$PWD/workshop/operate/revisions/checkout-3.js" "\$ORDERING_HANDLER_PATH"
 bash "$PWD/workshop/operate/mitigation/checks/recovery-check.sh" 1
 EOF
 run
 mv "$work/agents/mitigate.keep" "$work/agents/mitigate.sh"
 # The issue moves once per phase, so it goes from rollback-approved to the escalation.
 has "still failing" "$calls" "[--add-label] [escalate to human] [--remove-label] [rollback-approved]"
-has "still failing" "$calls" "FAIL: POST /api/orders/draft answered 500"
+has "still failing" "$calls" "FAIL: checkout panel is blank"
 lacks "still failing" "$calls" "[needs-triage]"
 lacks "still failing" "$agent_calls" "Hand off prevention"
 

@@ -4,7 +4,7 @@
 echo "shop-publish $*" >> "$STUB_STATE/publish-calls"
 [ -z "${STUB_REBUILD_FAILS:-}" ] || exit 1
 handler=${SHOP_CHECKOUT_PATH:-$ORDERING_HANDLER_PATH}
-sed -n -E 's/.*export const revision = "([^"]+)".*/\1/p' "$handler" > "$STUB_STATE/served-revision"
+sed -n -E 's/.*const revision = "([^"]+)".*/\1/p' "$handler" > "$STUB_STATE/served-revision"
 if grep -q CheckoutFault "$handler"; then
   touch "$STUB_STATE/served-faulty"
 else

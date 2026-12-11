@@ -1,5 +1,6 @@
 // Orders stay in the browser. Pass a storage object in tests; the page uses localStorage.
 
+(function () {
 const key = "shop.orders";
 
 function memoryStorage() {
@@ -14,7 +15,7 @@ function memoryStorage() {
   };
 }
 
-export function createOrderBook(storage = memoryStorage()) {
+function createOrderBook(storage = memoryStorage()) {
   function read() {
     const raw = storage.getItem(key);
     if (!raw) return [];
@@ -46,3 +47,7 @@ export function createOrderBook(storage = memoryStorage()) {
     },
   };
 }
+
+globalThis.Shop = globalThis.Shop || {};
+globalThis.Shop.createOrderBook = createOrderBook;
+})();

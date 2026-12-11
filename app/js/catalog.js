@@ -3,7 +3,8 @@
 // Two filters are wrong on purpose, so the brownfield labs have something to change:
 // the name filter compares case, and the price filter ignores its minimum.
 
-export const products = [
+(function () {
+const products = [
   { id: 1, name: "Alpine Fusion Goggles", price: 42, stock: 6, type: "Snow" },
   { id: 2, name: "Wanderer Black Hiking Boots", price: 88, stock: 4, type: "Trail" },
   { id: 3, name: "Adventurer GPS Watch", price: 120, stock: 3, type: "Navigation" },
@@ -16,33 +17,33 @@ export const products = [
   { id: 10, name: "Paper Trail Map", price: 9, stock: 8, type: "Navigation" },
 ];
 
-export function productById(id) {
+function productById(id) {
   return products.find((product) => product.id === id) ?? null;
 }
 
 // Matches the start of the name. "alpine" matches nothing; "Alpine" matches the goggles.
-export function filterByName(items, name) {
+function filterByName(items, name) {
   if (!name) return items.slice();
   return items.filter((item) => item.name.startsWith(name));
 }
 
 // min is accepted and not applied. A range of 100 to 20 returns items at or below 20,
 // including items below 100.
-export function filterByPrice(items, min, max) {
+function filterByPrice(items, min, max) {
   return items.filter((item) => max == null || item.price <= max);
 }
 
-export function filterByType(items, type) {
+function filterByType(items, type) {
   if (!type) return items.slice();
   return items.filter((item) => item.type === type);
 }
 
-export function inStock(product) {
+function inStock(product) {
   return product.stock > 0;
 }
 
 // Escapes text that the page inserts as HTML. The Review lab's seeded change removes this.
-export function searchHeading(query) {
+function searchHeading(query) {
   const safe = String(query).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -52,3 +53,12 @@ export function searchHeading(query) {
   }[character]));
   return `Results for ${safe}`;
 }
+
+globalThis.Shop = globalThis.Shop || {};
+globalThis.Shop.products = products;
+globalThis.Shop.productById = productById;
+globalThis.Shop.filterByName = filterByName;
+globalThis.Shop.filterByPrice = filterByPrice;
+globalThis.Shop.inStock = inStock;
+globalThis.Shop.searchHeading = searchHeading;
+})();

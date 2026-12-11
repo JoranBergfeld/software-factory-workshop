@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createOrderBook } from "./orders.js";
+import "./orders.js";
+
+const { createOrderBook } = globalThis.Shop;
 
 test("place stores the draft and lists it", () => {
   const book = createOrderBook();

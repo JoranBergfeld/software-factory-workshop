@@ -1,38 +1,33 @@
 #!/usr/bin/env bash
-# The checkout revisions on Azure, for the Azure walkthrough of the Operate lane
-# (workshop/operate/README.md, section Optional). provision.sh builds checkout-2 and
-# checkout-3 and deploys checkout-2. The walkthrough deploys checkout-3.
+# The checkout revisions for the Azure walkthrough of the Operate lane
+# (workshop/operate/README.md, section Optional).
 #
 # Usage:
 #   bash workshop/azure/checkout-revision.sh build <revision> [options]
 #   bash workshop/azure/checkout-revision.sh deploy <revision> [options]
 #
-#   <revision>               a revision in workshop/operate/revisions/, such as checkout-2
-#   --resource-group <name>  default $AZURE_RESOURCE_GROUP, else rg-software-factory-workshop
-#   --subscription <id>      default $AZURE_SUBSCRIPTION_ID, else the Azure CLI's current one
-#   --timeout <seconds>      how long deploy waits for the revision to answer (default 300)
+#   <revision>               a file in workshop/operate/revisions/, such as checkout-2
+#   --resource-group <name>  recorded on the result line. Default $AZURE_RESOURCE_GROUP,
+#                            else rg-software-factory-workshop
+#   --subscription <id>      accepted, and unused. The files do not go to a registry.
+#   --timeout <seconds>      accepted, and unused. Deploy does not wait on a probe.
 #
-# build   copies the revision over app/js/checkout.js, builds an image of the static
-#         shop tagged <revision> in the registry that ordering-api's image comes from,
-#         and puts the file back. There is no compile step. It creates no revision.
-# deploy  makes the Container Apps revision ordering-api--<revision> take all traffic.
-#         It creates the revision from the image on first use and activates it after that.
-#         Each revision it creates names itself in its telemetry (service.version) and sends
-#         it to the environment's OpenTelemetry agent. Every other revision gets 0 traffic.
-#         Then it waits until the revision answers the one-product checkout probe.
+# build   checks the revision file. It copies nothing and calls no Azure command.
+# deploy  copies the revision over the checkout file. The two-product smoke then
+#         sees that file. checkout-3 fails the smoke. checkout-2 passes it.
+#         There is no container image and no traffic weight.
 #
 # Prints one result line:
-#   BUILT: <image>                                        exit 0
-#   DEPLOYED: ordering-api--<revision> takes 100% of traffic  exit 0
-#   NOT BUILT or NOT DEPLOYED, with the reason            exit 1
+#   BUILT: workshop/operate/revisions/<revision>.js     exit 0
+#   DEPLOYED: <revision> is the checkout file           exit 0
+#   NOT DEPLOYED, with the reason                       exit 1
 # A usage error exits 64.
 #
-# Needs jq. ORDERING_HANDLER_PATH overrides the handler file; the tests use it.
+# SHOP_CHECKOUT_PATH, or ORDERING_HANDLER_PATH, overrides the file deploy writes.
+# The tests use it.
 
 set -u
 cd "$(dirname "$0")/../.." || exit 1
-here=workshop/azure
-app=ordering-api
 handler=${SHOP_CHECKOUT_PATH:-${ORDERING_HANDLER_PATH:-app/js/checkout.js}}
 
 resource_group=${AZURE_RESOURCE_GROUP:-rg-software-factory-workshop}
@@ -50,7 +45,8 @@ revision=$2
 shift 2
 case "$action" in build | deploy) ;; *) usage ;; esac
 case "$revision" in '' | *[!a-z0-9-]*) usage ;; esac
-[ -f "workshop/operate/revisions/$revision.js" ] || {
+source=workshop/operate/revisions/$revision.js
+[ -f "$source" ] || {
   echo "$0: workshop/operate/revisions/ has no revision $revision" >&2
   usage
 }
@@ -63,72 +59,17 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$timeout" in '' | *[!0-9]*) usage ;; esac
-
-scope=(--resource-group "$resource_group")
-subscription_only=()
-[ -z "$subscription" ] || subscription_only=(--subscription "$subscription")
-scope+=("${subscription_only[@]}")
-
-# The Azure CLI on Windows ends its lines with a carriage return.
-az_value() { az "$@" --output tsv | tr -d '\r'; }
-
-# The registry and repository of ordering-api's current image, from aspire deploy
-# or an earlier deploy of this command: <server>/<repository>:<tag>.
-image=$(az_value containerapp show --name "$app" "${scope[@]}" --query 'properties.template.containers[0].image')
-image=${image%%@*}
-server=${image%%/*}
-repository=${image#*/}
-repository=${repository%:*}
-if [ -z "$image" ] || [ "$server" = "$image" ]; then
-  if [ "$action" = build ]; then result="NOT BUILT"; else result="NOT DEPLOYED"; fi
-  echo "$result: could not read the image of $app in $resource_group. Has provision.sh run?"
-  exit 1
-fi
-target="$server/$repository:$revision"
+# subscription is unused. Naming it keeps the option in the usage line.
+: "$subscription"
 
 if [ "$action" = build ]; then
-  backup=$(mktemp)
-  cp "$handler" "$backup"
-  trap 'cp "$backup" "$handler"; rm -f "$backup"' EXIT
-  cp "workshop/operate/revisions/$revision.js" "$handler"
-  echo "building $target"
-  if ! az acr login --name "${server%%.*}" "${subscription_only[@]}" ||
-    ! az acr build --registry "${server%%.*}" --image "$repository:$revision" \
-      --file app/container.Dockerfile . "${scope[@]}"; then
-    echo "NOT BUILT: $target. The output above says why."
-    exit 1
-  fi
-  echo "BUILT: $target"
+  echo "BUILT: $source"
   exit 0
 fi
 
-name="$app--$revision"
-if az containerapp revision show --name "$app" --revision "$name" "${scope[@]}" --query name --output none > /dev/null 2>&1; then
-  echo "activating $name"
-  az containerapp revision activate --name "$app" --revision "$name" "${scope[@]}" --output none
-else
-  echo "creating $name from $target"
-  if ! az containerapp update --name "$app" "${scope[@]}" --image "$target" --revision-suffix "$revision" \
-    --set-env-vars "OTEL_RESOURCE_ATTRIBUTES=service.version=$revision" \
-    --remove-env-vars OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER_OTLP_PROTOCOL --output none; then
-    echo "NOT DEPLOYED: could not create $name from $target. Was it built? bash $here/checkout-revision.sh build $revision"
-    exit 1
-  fi
-fi
-
-# All traffic to this revision, and 0 to every revision or rule that had some.
-weights=("$name=100")
-while IFS= read -r other; do
-  [ -n "$other" ] && [ "$other" != "$name" ] && weights+=("$other=0")
-done < <(az containerapp ingress traffic show --name "$app" "${scope[@]}" --output json |
-  jq -r '.[] | select(.weight > 0) | if .latestRevision == true and .revisionName == null then "latest" else .revisionName end' | tr -d '\r')
-if ! az containerapp ingress traffic set --name "$app" "${scope[@]}" --revision-weight "${weights[@]}" --output none; then
-  echo "NOT DEPLOYED: could not move the traffic of $app to $name"
+echo "publishing $revision over $handler in $resource_group"
+if ! cp "$source" "$handler"; then
+  echo "NOT DEPLOYED: could not write $handler"
   exit 1
 fi
-
-if ! bash "$here/checkout-probe.sh" --revision "$name" "${scope[@]}" --timeout "$timeout"; then
-  echo "NOT DEPLOYED: $name takes the traffic but does not answer the checkout probe"
-  exit 1
-fi
-echo "DEPLOYED: $name takes 100% of traffic"
+echo "DEPLOYED: $revision is the checkout file. The two-product smoke reads it."

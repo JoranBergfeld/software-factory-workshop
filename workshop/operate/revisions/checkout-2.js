@@ -1,13 +1,13 @@
 // Known-good revision. It prices a basket of any size.
 // Deploy it with: bash workshop/operate/revisions/deploy-revision.sh checkout-2
 
-export const revision = "checkout-2";
+const revision = "checkout-2";
 
-export function deliveryFee(total) {
+function deliveryFee(total) {
   return total >= 50 ? 0 : 5;
 }
 
-export function draftOrder(items) {
+function draftOrder(items) {
   const orderItems = items.map((item) => ({
     productId: item.productId,
     productName: item.productName ?? item.name,
@@ -17,3 +17,8 @@ export function draftOrder(items) {
   const total = orderItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   return { orderItems, total, deliveryFee: deliveryFee(total), revision };
 }
+
+globalThis.Shop = globalThis.Shop || {};
+globalThis.Shop.revision = revision;
+globalThis.Shop.deliveryFee = deliveryFee;
+globalThis.Shop.draftOrder = draftOrder;

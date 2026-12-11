@@ -15,21 +15,19 @@
 #   --assignee <object id>     who gets the rights to deploy and change traffic
 #                              (default: the signed-in user or service principal)
 #   --probe-timeout <seconds>  how long the checkout probe waits for the app (default 300)
-#   --alert-email <address>    also send the checkout 5xx alert to this address
+#   --alert-email <address>    accepted, and unused. The Free plan path creates no alert.
 #
 # Steps:
 #   1. Create the resource group, tagged workshop=software-factory-workshop.
-#   2. Deploy eShop to Azure Container Apps with 'aspire deploy'.
-#   3. Put ordering-api, the checkout service, in multiple revision mode and give it external ingress.
+#   2. Create the static web app shop on the Free plan, in westeurope.
+#   3. List its preview environments. Free includes three, and no traffic split.
 #   4. Grant the assignee Container Apps Contributor, AcrPush, Monitoring Reader and
 #      Log Analytics Reader on the resource group.
-#   5. Run the checkout probe against ordering-api.
-#   For the Azure walkthrough of the Operate lane (workshop/operate/README.md, section Optional):
-#   6. Create Application Insights on the environment's Log Analytics workspace, and have the
-#      environment's OpenTelemetry agent send eShop's traces and logs to it.
-#   7. Build images of the checkout revisions checkout-2 (known-good) and checkout-3 (faulty).
-#   8. Deploy checkout-2 as the revision ordering-api--checkout-2, with all traffic.
-#   9. Create the checkout 5xx alert and its action group.
+#   5. Run the two-product checkout smoke against the app's hostname.
+#   6. The GitHub workflow deploys app/ with skip_app_build. This step only prints that.
+#   7. A pull request preview is the gate. Production is the merge to main.
+#   8. Free includes three preview environments and does not split traffic.
+#   9. Print the command that reads the deployment token. It does not print the token.
 #
 # Prints one result line:
 #   PROVISIONED      every step finished and the probe passed. Exit code 0.
@@ -74,7 +72,7 @@ Set-Location (Join-Path $PSScriptRoot ../..)
 [Environment]::CurrentDirectory = (Get-Location).Path
 $here = 'workshop/azure'
 $tag = 'workshop=software-factory-workshop'
-$app = 'ordering-api'
+$app = 'shop'
 $insights = 'appi-shop'
 $actionGroup = 'ag-checkout'
 $alertRule = 'checkout-5xx'
@@ -141,39 +139,19 @@ if ($LASTEXITCODE -ne 0) {
   exit 3
 }
 
-Write-Line '2/9 building the shop image and creating the container app (no compile step)'
-$registryName = 'acrswworkshop'
-Invoke-Passing az acr create --name $registryName --sku Basic --location $location @scope --output none
-$created = $LASTEXITCODE -eq 0
-if ($created) {
-  Invoke-Passing az containerapp env create --name aca-env --location $location @scope --output none
-  $created = $LASTEXITCODE -eq 0
-}
-if ($created) {
-  Invoke-Passing az acr build --registry $registryName --image "${app}:base" --file app/container.Dockerfile . @scope
-  $created = $LASTEXITCODE -eq 0
-}
-if ($created) {
-  Invoke-Passing az containerapp create --name $app --environment aca-env --image "$registryName.azurecr.io/${app}:base" --target-port 8080 --ingress external @scope --output none
-  $created = $LASTEXITCODE -eq 0
-}
-if (-not $created) {
-  Write-Line 'NOT PROVISIONED: the shop image was not built. Its output above says why.'
+# Free Static Web Apps are not offered in every region. The resource group stays
+# where the caller asked. The app itself is created in westeurope.
+Write-Line "2/9 static web app $app on the Free plan (no build)"
+Invoke-Passing az staticwebapp create --name $app --sku Free --location westeurope @scope --output none
+if ($LASTEXITCODE -ne 0) {
+  Write-Line 'NOT PROVISIONED: the static web app was not created. Its output above says why.'
   exit 3
 }
 
-# The Aspire deployment puts every app in single revision mode with internal
-# ingress for ordering-api. These two changes come after it, so a second run of
-# this command puts them back. Changing the revision mode creates no revision.
-Write-Line "3/9 ${app}: multiple revision mode and external ingress"
-Invoke-Passing az containerapp revision set-mode --name $app @scope --mode multiple --output none
-$changed = $LASTEXITCODE -eq 0
-if ($changed) {
-  Invoke-Passing az containerapp ingress update --name $app @scope --type external --output none
-  $changed = $LASTEXITCODE -eq 0
-}
-if (-not $changed) {
-  Write-Line "NOT PROVISIONED: could not set the revision mode or ingress of $app"
+Write-Line '3/9 preview environments: pull requests, three on the Free plan, no traffic split'
+Invoke-Passing az staticwebapp environment list --name $app @scope --output none
+if ($LASTEXITCODE -ne 0) {
+  Write-Line "NOT PROVISIONED: could not list the preview environments of $app"
   exit 3
 }
 
@@ -204,78 +182,23 @@ foreach ($role in $roles) {
   }
 }
 
-Write-Line '5/9 checkout probe'
-Invoke-Workshop "$here/checkout-probe.ps1" ($scope + @('--timeout', $probeTimeout))
-if ($LASTEXITCODE -ne 0) {
-  Write-Line "NOT PROVISIONED: the checkout probe failed. 'az containerapp logs show --name $app $($scope -join ' ')' shows the app's log."
-  exit 4
-}
-
-Write-Line '6/9 Application Insights: requests and exceptions of each revision'
-$workspace = Get-AzValue monitor log-analytics workspace list @scope --query '[0].id'
-if (-not $workspace) {
-  Write-Line "NOT PROVISIONED: $resourceGroup has no Log Analytics workspace. The Container Apps environment creates one."
-  exit 3
-}
-$null = az monitor app-insights component show --app $insights @scope --output none 2>&1
-if ($LASTEXITCODE -ne 0) {
-  Invoke-Passing az monitor app-insights component create --app $insights --location $location @scope `
-    --workspace $workspace --kind web --application-type web --output none
-  if ($LASTEXITCODE -ne 0) {
-    Write-Line "NOT PROVISIONED: could not create Application Insights $insights"
-    exit 3
+$hostname = Get-AzValue staticwebapp show --name $app @scope --query defaultHostname
+Write-Line '5/9 checkout smoke'
+$clock = [Diagnostics.Stopwatch]::StartNew()
+while ($true) {
+  $env:SHOP_URL = "https://$hostname"
+  Invoke-Workshop 'workshop/operate/mitigation/checks/checkout-probe.ps1'
+  if ($LASTEXITCODE -eq 0) { break }
+  if ([Math]::Floor($clock.Elapsed.TotalSeconds) -ge [int]$probeTimeout) {
+    Write-Line 'NOT PROVISIONED: the checkout probe failed.'
+    exit 4
   }
-}
-$connection = Get-AzValue monitor app-insights component show --app $insights @scope --query connectionString
-$insightsId = Get-AzValue monitor app-insights component show --app $insights @scope --query id
-$environment = Get-AzValue containerapp show --name $app @scope --query properties.environmentId
-$environment = ($environment -split '/')[-1]
-$sent = $false
-if ($connection -and $environment) {
-  Invoke-Passing az containerapp env telemetry app-insights set --name $environment @scope `
-    --connection-string $connection --enable-open-telemetry-traces true --enable-open-telemetry-logs true --output none
-  $sent = $LASTEXITCODE -eq 0
-}
-if (-not $sent) {
-  Write-Line "NOT PROVISIONED: could not send the telemetry of environment '$environment' to $insights"
-  exit 3
+  Start-Sleep -Seconds 2
 }
 
-Write-Line '7/9 images of the checkout revisions checkout-2 and checkout-3'
-foreach ($revision in 'checkout-2', 'checkout-3') {
-  Invoke-Workshop "$here/checkout-revision.ps1" (@('build', $revision) + $scope)
-  if ($LASTEXITCODE -ne 0) {
-    Write-Line "NOT PROVISIONED: could not build the image of $revision"
-    exit 3
-  }
-}
+Write-Line '6/9 the GitHub workflow deploys app/ with skip_app_build'
+Write-Line '7/9 a pull request preview is the gate; production is the merge to main'
+Write-Line '8/9 Free includes three preview environments and does not split traffic'
+Write-Line "9/9 set the deployment token: az staticwebapp secrets list --name $app $($scope -join ' ') --query properties.apiKey --output tsv"
 
-Write-Line '8/9 known-good revision checkout-2 takes all traffic'
-Invoke-Workshop "$here/checkout-revision.ps1" (@('deploy', 'checkout-2') + $scope + @('--timeout', $probeTimeout))
-if ($LASTEXITCODE -ne 0) {
-  Write-Line 'NOT PROVISIONED: could not deploy checkout-2'
-  exit 3
-}
-
-Write-Line '9/9 checkout 5xx alert'
-$email = @()
-if ($alertEmail) { $email = @('--action', 'email', 'participant', $alertEmail) }
-Invoke-Passing az monitor action-group create --name $actionGroup @scope --short-name checkout @email --output none
-if ($LASTEXITCODE -ne 0) {
-  Write-Line "NOT PROVISIONED: could not create the action group $actionGroup"
-  exit 3
-}
-$actionGroupId = Get-AzValue monitor action-group show --name $actionGroup @scope --query id
-Invoke-Passing az monitor scheduled-query create --name $alertRule @scope --scopes $insightsId `
-  --condition "count 'Failures' >= 3" `
-  --condition-query "Failures=requests | where cloud_RoleName == 'shop' and url has '/api/orders/draft' and toint(resultCode) >= 500" `
-  --window-size 5m --evaluation-frequency 1m --severity 2 --action-groups $actionGroupId `
-  --description 'Checkout 5xx: 3 or more responses with a status of 500 to 599 within 5 minutes on POST /api/orders/draft' `
-  --output none
-if ($LASTEXITCODE -ne 0) {
-  Write-Line "NOT PROVISIONED: could not create the alert rule $alertRule"
-  exit 3
-}
-
-$url = Get-AzValue containerapp show --name $app @scope --query properties.configuration.ingress.fqdn
-Write-Line "PROVISIONED: $app https://$url in $resourceGroup. checkout-2 takes all traffic; checkout-3 is ready to deploy"
+Write-Line "PROVISIONED: $app https://$hostname in $resourceGroup. Production updates when main does. A pull request gets a preview, and the smoke check must pass before that merge."

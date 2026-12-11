@@ -60,15 +60,15 @@ grep -q -E '^DEPLOYED: .*"revision":"checkout-3"' "$work/deploy-output" ||
 output=$(ws_run "$mitigation/checkout-probe.sh" 2>&1)
 code=$?
 [ "$code" = 1 ] || fail "probe on checkout-3: exit code $code, expected 1. Output: $output"
-printf '%s\n' "$output" | tail -n 1 | grep -q -E '^FAIL: POST /api/orders/draft answered 500' ||
-  fail "probe on checkout-3: last line is not a FAIL with status 500. Output: $output"
+printf '%s\n' "$output" | tail -n 1 | grep -q -E '^FAIL: checkout panel is blank' ||
+  fail "probe on checkout-3: last line is not a blank checkout. Output: $output"
 
 # ...and passes against the known-good one.
 reset checkout-2
 output=$(ws_run "$mitigation/checkout-probe.sh" 2>&1)
 code=$?
 [ "$code" = 0 ] || fail "probe on checkout-2: exit code $code, expected 0. Output: $output"
-printf '%s\n' "$output" | tail -n 1 | grep -q -E '^PASS: POST /api/orders/draft answered 200 .*"revision":"checkout-2"' ||
+printf '%s\n' "$output" | tail -n 1 | grep -q -E '^PASS: checkout rendered; revision checkout-2' ||
   fail "probe on checkout-2: last line is not a PASS with the revision. Output: $output"
 
 # The rollback tool refuses an incident whose rollback nobody approved, and changes nothing.
@@ -99,7 +99,7 @@ code=$?
 [ "$code" = 0 ] || fail "recovery after rollback: exit code $code, expected 0. Output: $output"
 [ "$(labels)" = recovered ] || fail "recovery after rollback: labels are '$(labels)'"
 [ "$(incident field 1 recovery)" = passed ] || fail "recovery after rollback: the recovery field is not passed"
-incident show 1 | grep -q -E '^PASS: POST /api/orders/draft answered 200' || fail "recovery after rollback: the probe result is not attached"
+incident show 1 | grep -q -E '^PASS: checkout rendered' || fail "recovery after rollback: the probe result is not attached"
 
 # The recovery check fails while the faulty revision still serves, and escalates.
 reset checkout-3
@@ -110,7 +110,7 @@ code=$?
 [ "$(labels)" = "escalate to human" ] || fail "recovery on checkout-3: labels are '$(labels)'"
 [ "$(incident field 1 recovery)" = failed ] || fail "recovery on checkout-3: the recovery field is not failed"
 ticket=$(incident show 1)
-for part in "What happened:" "What was tried:" "Decision needed:" "FAIL: POST /api/orders/draft answered 500"; do
+for part in "What happened:" "What was tried:" "Decision needed:" "FAIL: checkout panel is blank"; do
   case "$ticket" in *"$part"*) ;; *) fail "recovery on checkout-3: the incident has no '$part'" ;; esac
 done
 

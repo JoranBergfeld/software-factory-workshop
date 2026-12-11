@@ -1,0 +1,91 @@
+name: Azure Static Web Apps
+
+# Optional cloud host for the shop. Deploys the files in app/ with no build.
+# A pull request gets a preview environment. The smoke job opens that URL and
+# runs the two-product checkout check. Free allows three preview environments.
+# It does not split traffic by percentage. Require the smoke job before merging
+# to main: production is the push to main. See workshop/azure/README.md.
+#
+# The repository secret AZURE_STATIC_WEB_APPS_API_TOKEN is the app's deployment
+# token. Without it the deploy jobs fail, and the local labs are unchanged.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - '.github/workflows/azure-static-web-apps.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - '.github/workflows/azure-static-web-apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    name: Deploy app/
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.static_web_app_url }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Deploy the shop
+        id: deploy
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: app
+          output_location: ""
+          skip_app_build: true
+
+  smoke:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    name: Smoke the preview
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Playwright
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Two-product checkout
+        env:
+          SHOP_URL: ${{ needs.deploy.outputs.url }}
+        run: node app/smoke.mjs
+
+  close_preview:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    name: Close the preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close the pull request environment
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: close

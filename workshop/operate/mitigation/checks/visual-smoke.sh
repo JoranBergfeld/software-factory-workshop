@@ -4,7 +4,7 @@
 #
 #   bash workshop/operate/mitigation/checks/visual-smoke.sh
 #
-# SHOP_URL is the deployed origin (default http://127.0.0.1:5045).
+# SHOP_URL is the deployed origin (default http://localhost:5045).
 # Exit 0 when checkout rendered. Exit 1 when the panel is blank or the console
 # has an error. Exit 2 when Playwright is not installed.
 

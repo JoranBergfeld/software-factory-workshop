@@ -48,7 +48,12 @@ function oneMug() {
 async function price(raw) {
   const file = path.join(serveRoot, "js", "checkout.js");
   const source = fs.readFileSync(file, "utf8");
-  const mod = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+  // The page loads these files as classic scripts so index.html works from disk.
+  // A file with no export is wrapped so this route can still call draftOrder.
+  const moduleSource = /^\s*export\s/m.test(source)
+    ? source
+    : `${source}\nexport const draftOrder = globalThis.Shop.draftOrder;\nexport const deliveryFee = globalThis.Shop.deliveryFee;\nexport const revision = globalThis.Shop.revision;\n`;
+  const mod = await import(`data:text/javascript,${encodeURIComponent(moduleSource)}`);
   let items = oneMug();
   if (raw) {
     const body = JSON.parse(raw);

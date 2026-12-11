@@ -1,27 +1,37 @@
---- a/app/js/catalog.js	2026-12-11 15:38:25.842901777 +0000
-+++ b/app/js/catalog.js	2026-12-11 15:47:05.313847423 +0000
-@@ -52,3 +52,10 @@
-   }[character]));
+--- a/app/js/catalog.js
++++ b/app/js/catalog.js
+@@ -54,6 +54,13 @@
    return `Results for ${safe}`;
  }
-+
-+export function sortByPrice(items, direction) {
+ 
++function sortByPrice(items, direction) {
 +  const copy = items.slice();
 +  const factor = direction === "desc" ? -1 : 1;
 +  copy.sort((left, right) => factor * (left.price - right.price));
 +  return copy;
 +}
---- a/app/js/catalog.test.js	2026-12-11 15:38:47.694831303 +0000
-+++ b/app/js/catalog.test.js	2026-12-11 15:47:05.313847423 +0000
-@@ -1,6 +1,6 @@
- import assert from "node:assert/strict";
++
+ globalThis.Shop = globalThis.Shop || {};
+ globalThis.Shop.products = products;
+ globalThis.Shop.productById = productById;
+@@ -61,4 +68,5 @@
+ globalThis.Shop.filterByPrice = filterByPrice;
+ globalThis.Shop.inStock = inStock;
+ globalThis.Shop.searchHeading = searchHeading;
++globalThis.Shop.sortByPrice = sortByPrice;
+ })();
+--- a/app/js/catalog.test.js
++++ b/app/js/catalog.test.js
+@@ -2,7 +2,7 @@
  import test from "node:test";
--import { filterByName, filterByPrice, products, searchHeading } from "./catalog.js";
-+import { filterByName, filterByPrice, products, searchHeading, sortByPrice } from "./catalog.js";
+ import "./catalog.js";
+ 
+-const { filterByName, filterByPrice, products, searchHeading } = globalThis.Shop;
++const { filterByName, filterByPrice, products, searchHeading, sortByPrice } = globalThis.Shop;
  
  test("the name filter matches the start of a name in the same case", () => {
    const found = filterByName(products, "Alpine");
-@@ -26,3 +26,10 @@
+@@ -28,3 +28,11 @@
  test("searchHeading escapes HTML", () => {
    assert.equal(searchHeading("<b>"), "Results for &lt;b&gt;");
  });
@@ -32,3 +42,4 @@
 +  const desc = sortByPrice(products, "desc");
 +  assert.ok(desc[0].price >= desc.at(-1).price);
 +});
++

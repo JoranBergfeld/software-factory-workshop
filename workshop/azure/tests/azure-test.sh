@@ -109,7 +109,7 @@ case "$1 ${2:-} ${3:-}" in
         [ -z "${STUB_PUBLISH_FAILS:-}" ] || exit 1
         handler=${SHOP_CHECKOUT_PATH:-${ORDERING_HANDLER_PATH:-}}
         if [ -n "$handler" ] && [ -f "$handler" ]; then
-          revision=$(sed -n -E 's/.*export const revision = "([^"]+)".*/\1/p' "$handler")
+          revision=$(sed -n -E 's/.*const revision = "([^"]+)".*/\1/p' "$handler")
           echo "built handler=$revision" >> "$STUB_STATE/calls"
         fi
         ;;
@@ -118,6 +118,15 @@ case "$1 ${2:-} ${3:-}" in
   "containerapp env create") ;;
   "containerapp create "*) ;;
   "acr list "*) [ -e "$STUB_STATE/group" ] && echo acrworkshop.azurecr.io ;;
+  "staticwebapp show "*) echo shop.azurestaticapps.net ;;
+  "staticwebapp environment list") ;;
+  "staticwebapp environment show")
+    environment=$(FLAG=--environment-name value_of "$@")
+    echo "${environment}.azurestaticapps.net"
+    ;;
+  "staticwebapp create "*)
+    [ -z "${STUB_DEPLOY_FAILS:-}" ] || exit 1
+    ;;
   "containerapp revision set-mode") ;;
   "containerapp ingress update") ;;
   "role assignment list")
@@ -192,6 +201,22 @@ for argument in "$@"; do
 done
 exit 2
 STUB
+cat > "$stubs/shop-smoke" <<'STUB'
+#!/usr/bin/env bash
+echo "$SHOP_URL" >> "$STUB_STATE/probed"
+count=$(( $(cat "$STUB_STATE/smoke-count" 2> /dev/null || echo 0) + 1 ))
+echo "$count" > "$STUB_STATE/smoke-count"
+if [ "$count" -le "${STUB_NOT_READY_CALLS:-0}" ]; then
+  echo "FAIL: checkout panel is blank; not ready"
+  exit 1
+fi
+if [ "${STUB_CHECKOUT_STATUS:-200}" != 200 ]; then
+  echo "FAIL: checkout panel is blank; status ${STUB_CHECKOUT_STATUS}"
+  exit 1
+fi
+echo "PASS: checkout rendered at $SHOP_URL"
+exit 0
+STUB
 chmod +x "$stubs"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
 ws_shim "$stubs"
@@ -236,26 +261,25 @@ count_calls() {
 
 # --- checkout-probe.sh ---
 
-# The probe finds the Ordering API's address in the resource group and asks the
-# same checkout endpoint as the local Deployment lab.
+# The probe finds the static web app's hostname and runs the checkout smoke.
 fresh_state
 run "$probe" -- --timeout 5
 expect_code 0 "probe passes"
-expect_line '^PASS: https://ordering-api\.example\.swedencentral\.azurecontainerapps\.io/api/orders/draft' "probe passes"
+expect_line '^PASS: https://shop\.azurestaticapps\.net/api/orders/draft\?api-version=1\.0 answered 200:' "probe passes"
 expect_line '"total":10' "probe prints the response"
-expect_call 'containerapp show .*--name ordering-api .*--resource-group rg-software-factory-workshop' "probe looks up the app"
+expect_call 'staticwebapp show .*--name shop .*--resource-group rg-software-factory-workshop' "probe looks up the app"
 
-# The probe can ask one revision directly, through the revision's own address.
+# The probe can ask one preview environment directly.
 fresh_state
-run "$probe" -- --revision ordering-api--green --timeout 5
+run "$probe" -- --revision note --timeout 5
 expect_code 0 "probe one revision"
-expect_line '^PASS: https://ordering-api--ordering-api--green\.example' "probe one revision"
+expect_line '^PASS: https://note\.azurestaticapps\.net/api/orders/draft\?api-version=1\.0 answered 200:' "probe one revision"
 
-# The endpoint answers 5xx: the probe fails once the timeout runs out.
+# The smoke fails: the probe fails once the timeout runs out.
 fresh_state
 run "$probe" STUB_CHECKOUT_STATUS=500 -- --timeout 2
-expect_code 1 "probe on a 500"
-expect_line '^FAIL: .* answered 500' "probe on a 500"
+expect_code 1 "probe on a failure"
+expect_line '^FAIL: .* answered 500' "probe on a failure"
 
 # The endpoint is not ready at first. The probe keeps asking until it answers.
 fresh_state
@@ -267,7 +291,7 @@ expect_line '^PASS' "probe waits for readiness"
 fresh_state
 run "$probe" -- --url https://checkout.example.org --timeout 5
 expect_code 0 "probe with --url"
-expect_line '^PASS: https://checkout\.example\.org/api/orders/draft' "probe with --url"
+expect_line '^PASS: https://checkout\.example\.org/api/orders/draft\?api-version=1\.0 answered 200:' "probe with --url"
 [ -e "$state/calls" ] && fail "probe with --url: the probe called az: $(cat "$state/calls")"
 
 # --print-url prints the app's base address and asks nothing. The Operate lab's probe
@@ -275,7 +299,7 @@ expect_line '^PASS: https://checkout\.example\.org/api/orders/draft' "probe with
 fresh_state
 run "$probe" -- --print-url
 expect_code 0 "probe --print-url"
-[ "$output" = https://ordering-api.example.swedencentral.azurecontainerapps.io ] || fail "probe --print-url: printed '$output'"
+[ "$output" = https://shop.azurestaticapps.net ] || fail "probe --print-url: printed '$output'"
 [ -e "$state/curl-urls" ] && fail "probe --print-url: it sent a request"
 
 fresh_state
@@ -298,33 +322,19 @@ grep -q -E 'group create|acr build' "$state/calls" 2> /dev/null &&
 fresh_state
 run "$provision"
 expect_code 0 "provision"
-expect_line '^PROVISIONED: ordering-api https://ordering-api\.example\.swedencentral\.azurecontainerapps\.io' "provision"
+expect_line '^PROVISIONED: shop https://shop\.azurestaticapps\.net' "provision"
 expect_call 'group create .*--name rg-software-factory-workshop .*--location swedencentral .*workshop=software-factory-workshop' "provision creates the tagged resource group"
-expect_call 'acr build .*--image ordering-api:base .*--file app/container.Dockerfile' "provision builds the shop image"
-expect_call 'containerapp revision set-mode .*--name ordering-api .*--mode multiple' "provision lets ordering-api run two revisions"
-expect_call 'containerapp ingress update .*--name ordering-api .*--type external' "provision makes ordering-api reachable"
+expect_call 'staticwebapp create .*--name shop .*--sku Free .*--location westeurope' "provision creates the Free static web app"
+expect_call 'staticwebapp environment list .*--name shop' "provision lists preview environments"
 for role in 'Container Apps Contributor' AcrPush 'Monitoring Reader' 'Log Analytics Reader'; do
   expect_call "role assignment create .*--assignee-object-id 11111111-1111-1111-1111-111111111111 .*--role $role .*--scope /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop" "provision grants $role"
 done
-[ -s "$state/curl-urls" ] || fail "provision: the checkout probe did not run"
-# The Aspire deployment runs before the changes to ordering-api, which it would undo.
-deploy_line=$(grep -n -E 'acr build' "$state/calls" | head -n 1 | cut -d: -f1)
-mode_line=$(grep -n -E 'revision set-mode' "$state/calls" | head -n 1 | cut -d: -f1)
-[ -n "$deploy_line" ] && [ -n "$mode_line" ] && [ "$deploy_line" -lt "$mode_line" ] ||
-  fail "provision: the revision mode is set before the shop image is built"
-
-# The Operate walkthrough's part of provisioning: telemetry, the checkout revisions and the alert.
-expect_call 'monitor app-insights component create .*--app appi-shop .*--workspace /subscriptions/.*/workspaces/law-aca' "provision creates Application Insights on the environment's workspace"
-expect_call 'containerapp env telemetry app-insights set .*--name aca-env .*--connection-string InstrumentationKey=.* --enable-open-telemetry-traces true --enable-open-telemetry-logs true' "provision sends traces and logs to Application Insights"
-expect_call '^built handler=checkout-2$' "provision builds the known-good revision"
-expect_call '^built handler=checkout-3$' "provision builds the faulty revision"
-[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "provision: the checkout handler was not put back"
-expect_call 'containerapp update .*--revision-suffix checkout-2' "provision deploys the known-good revision"
-grep -q -E 'containerapp update .*--revision-suffix checkout-3' "$state/calls" && fail "provision: it deployed the faulty revision"
-expect_call 'ingress traffic set .*--revision-weight ordering-api--checkout-2=100' "provision gives the known-good revision all traffic"
-expect_call 'monitor action-group create .*--name ag-checkout' "provision creates the action group"
-expect_call "monitor scheduled-query create .*--name checkout-5xx .*--scopes /subscriptions/.*/components/appi-shop .*--condition count 'Failures' >= 3 .*Failures=requests .*/api/orders/draft.*>= 500.* --window-size 5m --evaluation-frequency 1m .*--action-groups /subscriptions/.*/actionGroups/ag-checkout" "provision creates the checkout 5xx alert"
-expect_line '^PROVISIONED: .* checkout-2 takes all traffic; checkout-3 is ready to deploy$' "provision names the revisions"
+[ -s "$state/probed" ] || fail "provision: the checkout smoke did not run"
+create_line=$(grep -n -E 'staticwebapp create' "$state/calls" | head -n 1 | cut -d: -f1)
+list_line=$(grep -n -E 'staticwebapp environment list' "$state/calls" | head -n 1 | cut -d: -f1)
+[ -n "$create_line" ] && [ -n "$list_line" ] && [ "$create_line" -lt "$list_line" ] ||
+  fail "provision: the preview list ran before the static web app existed"
+expect_line 'smoke check must pass before that merge' "provision names the preview gate"
 # Teardown deletes the resource group, so everything provisioning creates must be in it.
 outside=$(grep -E ' create | update | set ' "$state/calls" | grep -v -E -- '--resource-group rg-software-factory-workshop|--scope /subscriptions/[^ ]*/resourceGroups/rg-software-factory-workshop|^az group create --name rg-software-factory-workshop |^az acr login')
 [ -z "$outside" ] || fail "provision: commands that create or change something outside the resource group: $outside"
@@ -336,18 +346,15 @@ expect_line '^PROVISIONED' "provision a second time"
 [ "$(count_calls 'role assignment create')" = 4 ] ||
   fail "provision a second time: $(count_calls 'role assignment create') role assignments created, expected 4 over both runs"
 [ "$(grep -c -E "^($roles)\$" "$state/roles")" = 4 ] || fail "provision a second time: roles in the group: $(cat "$state/roles")"
-[ "$(count_calls 'app-insights component create')" = 1 ] ||
-  fail "provision a second time: Application Insights created $(count_calls 'app-insights component create') times over both runs"
-[ "$(count_calls 'containerapp update')" = 1 ] ||
-  fail "provision a second time: the known-good revision created $(count_calls 'containerapp update') times over both runs"
+[ "$(count_calls 'staticwebapp create')" = 2 ] ||
+  fail "provision a second time: the static web app was created $(count_calls 'staticwebapp create') times over both runs, expected 2"
 
 # Location, resource group and subscription can be chosen.
 fresh_state
 run "$provision" -- --location westeurope --resource-group rg-mine --subscription 33333333-3333-3333-3333-333333333333
 expect_code 0 "provision with options"
 expect_call 'group create .*--name rg-mine .*--location westeurope' "provision with options"
-expect_call 'acr build .*--resource-group rg-mine .*--subscription 33333333-3333-3333-3333-333333333333' "provision with options"
-expect_call 'containerapp ingress update .*--resource-group rg-mine .*--subscription 33333333-3333-3333-3333-333333333333' "provision with options"
+expect_call 'staticwebapp create .*--sku Free .*--resource-group rg-mine .*--subscription 33333333-3333-3333-3333-333333333333' "provision with options"
 
 # Signed in as a service principal, for example in CI: the rights go to that principal.
 fresh_state
@@ -367,25 +374,18 @@ run "$provision" STUB_ROLE_CREATE_FAILS=1
 expect_code 0 "provision without the right to grant roles"
 expect_line '^WARNING: .*Container Apps Contributor' "provision without the right to grant roles"
 
-# The alert can also send an email.
+# The smoke workflow is the alert. An email address does not create an action group.
 fresh_state
 run "$provision" -- --alert-email participant@example.com
 expect_code 0 "provision with --alert-email"
-expect_call 'monitor action-group create .*--action email participant participant@example\.com' "provision with --alert-email"
+grep -q 'action-group create' "$state/calls" && fail "provision with --alert-email: it created an action group"
 
-# The image of a revision cannot be built.
-fresh_state
-run "$provision" STUB_PUBLISH_FAILS=1
-expect_code 3 "provision with a failed image build"
-expect_line '^NOT PROVISIONED: .*checkout-2' "provision with a failed image build"
-[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "provision with a failed image build: the handler was not put back"
-
-# The Aspire deployment fails: ordering-api is not changed.
+# The static web app cannot be created: nothing after that step runs.
 fresh_state
 run "$provision" STUB_DEPLOY_FAILS=1
 expect_code 3 "provision with a failed deployment"
-expect_line '^NOT PROVISIONED: the shop image was not built' "provision with a failed deployment"
-grep -q 'set-mode' "$state/calls" && fail "provision with a failed deployment: it went on to change ordering-api"
+expect_line '^NOT PROVISIONED: the static web app was not created' "provision with a failed deployment"
+grep -q 'environment list' "$state/calls" && fail "provision with a failed deployment: it listed environments"
 
 # The checkout probe fails at the end.
 fresh_state

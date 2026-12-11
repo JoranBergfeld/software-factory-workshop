@@ -2,4 +2,9 @@
 // Opening the page with ?fault=checkout does the same thing without replacing this file.
 // See workshop/operate/README.md.
 
-export const visualFault = false;
+(function () {
+const visualFault = false;
+
+globalThis.Shop = globalThis.Shop || {};
+globalThis.Shop.visualFault = visualFault;
+})();

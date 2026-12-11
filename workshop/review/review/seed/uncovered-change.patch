@@ -1,12 +1,15 @@
 --- a/app/js/catalog.js	2026-12-11 15:38:25.842901777 +0000
 +++ b/app/js/catalog.js	2026-12-11 15:47:05.313847423 +0000
-@@ -52,3 +52,9 @@
-   }[character]));
+@@ -54,6 +54,12 @@
    return `Results for ${safe}`;
  }
-+
-+export function sortByName(items) {
+ 
++function sortByName(items) {
 +  const copy = items.slice();
 +  copy.sort((left, right) => left.name.localeCompare(right.name));
 +  return copy;
 +}
++
+ globalThis.Shop = globalThis.Shop || {};
+ globalThis.Shop.products = products;
+ globalThis.Shop.productById = productById;

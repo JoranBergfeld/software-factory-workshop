@@ -5,7 +5,7 @@
       "dimension": "security",
       "blocking": true,
       "file": "app/js/catalog.js",
-      "line": 53,
+      "line": 54,
       "message": "The name parameter is concatenated into HTML. A name such as <img src=x onerror=alert(1)> runs in the page. Keep the escaping in searchHeading."
     },
     {

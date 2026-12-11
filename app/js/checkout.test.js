@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deliveryFee, draftOrder, revision } from "./checkout.js";
+import "./checkout.js";
+
+const { deliveryFee, draftOrder, revision } = globalThis.Shop;
 
 const mug = { productId: 4, productName: "Cedar Camp Mug", unitPrice: 14, quantity: 1 };
 const boots = { productId: 2, productName: "Wanderer Black Hiking Boots", unitPrice: 88, quantity: 1 };

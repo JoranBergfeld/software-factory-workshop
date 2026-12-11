@@ -1,5 +1,5 @@
 // Playwright smoke check for a deployed shop.
-// It opens SHOP_URL (default http://127.0.0.1:5045/), adds two products and
+// It opens SHOP_URL (default http://localhost:5045/), adds two products and
 // checks that checkout rendered. A console error or a blank checkout panel fails.
 //
 // Needs the playwright package from `npm install` in the repository root.
@@ -7,7 +7,7 @@
 
 import process from "node:process";
 
-const base = process.env.SHOP_URL || "http://127.0.0.1:5045";
+const base = process.env.SHOP_URL || "http://localhost:5045";
 
 let chromium;
 try {

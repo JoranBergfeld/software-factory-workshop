@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Stand-in for the Playwright checkout smoke. The checkout file's revision wins.
+# checkout-3 blanks the panel. With no revision in the file, the served-faulty
+# marker from the local publish stand-in does.
+handler=${SHOP_CHECKOUT_PATH:-${ORDERING_HANDLER_PATH:-}}
+revision=""
+if [ -n "$handler" ] && [ -f "$handler" ]; then
+  revision=$(sed -n -E 's/.*const revision = "([^"]+)".*/\1/p' "$handler" | head -n 1)
+fi
+if [ -z "$revision" ]; then
+  revision=$(cat "$STUB_STATE/served-revision" 2> /dev/null)
+  if [ -e "$STUB_STATE/served-faulty" ]; then
+    echo "FAIL: checkout panel is blank; Pricing a basket with more than one product is not implemented."
+    exit 1
+  fi
+elif [ "$revision" = checkout-3 ]; then
+  echo "FAIL: checkout panel is blank; Pricing a basket with more than one product is not implemented."
+  exit 1
+fi
+echo "PASS: checkout rendered; revision ${revision}"
+exit 0

@@ -236,8 +236,8 @@ eshop vulnerable-change
 REVIEW_SCAN_COMMAND="bash $work/recorded-scan.sh $recorded/vulnerable-change.sarif" REVIEW_COVERAGE_COMMAND=true run_checks
 last_checks | grep -q -x -F "check security: failed" || fail "seeded vulnerable change: the scan passed on CodeQL's recorded output"
 case "$(tracker show 1)" in
-  *"app/js/catalog.js:53 js/xss (error)"*) ;;
-  *) fail "seeded vulnerable change: the ticket does not name the XSS on line 53" ;;
+  *"app/js/catalog.js:54 js/xss (error)"*) ;;
+  *) fail "seeded vulnerable change: the ticket does not name the XSS on line 54" ;;
 esac
 for name in clean-change uncovered-change; do
   eshop "$name"

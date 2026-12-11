@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createBasket } from "./basket.js";
+import "./basket.js";
+
+const { createBasket } = globalThis.Shop;
 
 const poster = { id: 5, name: "Summit Poster", price: 12, stock: 0 };
 

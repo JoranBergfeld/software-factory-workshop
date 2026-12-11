@@ -1,6 +1,7 @@
 // The basket lives in memory. An out-of-stock product can be added: stock is not checked.
 
-export function createBasket() {
+(function () {
+function createBasket() {
   const lines = [];
 
   return {
@@ -42,3 +43,7 @@ export function createBasket() {
     },
   };
 }
+
+globalThis.Shop = globalThis.Shop || {};
+globalThis.Shop.createBasket = createBasket;
+})();

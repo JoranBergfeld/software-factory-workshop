@@ -1,0 +1,27 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        { "name": "timestamp", "type": "datetime" },
+        { "name": "id", "type": "string" },
+        { "name": "operationId", "type": "string" },
+        { "name": "service", "type": "string" },
+        { "name": "revision", "type": "string" },
+        { "name": "endpoint", "type": "string" },
+        { "name": "resultCode", "type": "int" },
+        { "name": "durationMs", "type": "int" },
+        { "name": "basketItems", "type": "int" }
+      ],
+      "rows": [
+        ["2026-12-11T09:12:04.211Z", "5f1c0a9e2b7d4c01", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a401", "ordering-api", "checkout-2", "POST /api/orders/draft", 200, 41, null],
+        ["2026-12-11T09:18:37.904Z", "5f1c0a9e2b7d4c02", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a402", "ordering-api", "checkout-2", "POST /api/orders/draft", 200, 47, null],
+        ["2026-12-11T09:30:58.019Z", "5f1c0a9e2b7d4c05", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a405", "ordering-api", "checkout-3", "POST /api/orders/draft", 200, 52, null],
+        ["2026-12-11T09:38:09.330Z", "5f1c0a9e2b7d4c07", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a407", "ordering-api", "checkout-3", "POST /api/orders/draft", 500, 18, null],
+        ["2026-12-11T09:39:30.712Z", "5f1c0a9e2b7d4c08", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a408", "ordering-api", "checkout-3", "GET /health", 200, 3, null],
+        ["2026-12-11T09:40:02.145Z", "5f1c0a9e2b7d4c09", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a409", "ordering-api", "checkout-3", "POST /api/orders/draft", 500, 16, null],
+        ["2026-12-11T09:41:13.508Z", "5f1c0a9e2b7d4c0b", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a40b", "ordering-api", "checkout-3", "POST /api/orders/draft", 500, 17, null]
+      ]
+    }
+  ]
+}

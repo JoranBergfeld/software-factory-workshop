@@ -1,0 +1,32 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.AlertsManagement/alerts/0c8e1d52-6a3b-4f8e-9d17-2b5c3a9e4f10",
+      "name": "checkout-5xx",
+      "properties": {
+        "essentials": {
+          "severity": "Sev2",
+          "monitorCondition": "Fired",
+          "alertState": "New",
+          "targetResourceGroup": "rg-software-factory-workshop",
+          "alertRule": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/scheduledqueryrules/checkout-5xx",
+          "startDateTime": "2026-12-11T09:42:10.5521876Z"
+        }
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.AlertsManagement/alerts/6f0d9a7b-1e2c-4b3a-8d4e-5f6a7b8c9d01",
+      "name": "Failure Anomalies - appi-eshop",
+      "properties": {
+        "essentials": {
+          "severity": "Sev3",
+          "monitorCondition": "Fired",
+          "alertState": "New",
+          "targetResourceGroup": "rg-software-factory-workshop",
+          "alertRule": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.alertsmanagement/smartdetectoralertrules/failure anomalies - appi-eshop",
+          "startDateTime": "2026-12-11T09:44:00Z"
+        }
+      }
+    }
+  ]
+}

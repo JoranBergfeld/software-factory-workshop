@@ -2,7 +2,7 @@
 
 The labs move tickets through the software factory, and this tracker holds those tickets. Each ticket is one Markdown file in `workshop/tracker/tickets/`. It is the default tracker, and every lab runs on it. Read [A ticket](#a-ticket) to see what a ticket file holds, then use the [commands](#commands) to create tickets and change their labels. The labs tell you which command to run at each step.
 
-Every command has a bash version, `tracker.sh`, and a PowerShell 7 version, `tracker.ps1`. They take the same arguments, print the same lines and write the same ticket files, so use the one that matches your shell. On the Markdown tracker, `tracker.sh` needs Bash and `tracker.ps1` needs PowerShell 7, and neither needs anything else.
+The tracker has a bash version, `tracker.sh`, and a PowerShell 7 version, `tracker.ps1`. They take the same arguments, print the same lines and write the same ticket files, so use the one that matches your shell. On the Markdown tracker, `tracker.sh` needs Bash and `tracker.ps1` needs PowerShell 7, and neither needs anything else.
 
 ## A ticket
 

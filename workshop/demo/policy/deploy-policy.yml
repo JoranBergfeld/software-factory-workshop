@@ -1,0 +1,22 @@
+# The deploy policy of the instructor demonstration. A person owns this file: an agent
+# reads it and never edits it. The runner, workshop/demo/run-activity.sh, reads it.
+#
+# The categories of work whose tickets the demonstration rolls out by itself when they
+# get ready-for-deploy: Deployment's highest maturity step, automatic deployment for an
+# eligible category. One line per category, auto-deploy: <type>/<size>. A ticket outside
+# them stays on ready-for-deploy for a developer, as in the Deploy lab.
+auto-deploy: feature/medium
+
+# The standing grants of release control, passed to the rollout command as --auto.
+# widen and rollback are separate grants; the demonstration holds both, release
+# control's highest maturity step. Without a grant, the rollout command asks at a
+# terminal, which a workflow does not have, and holds.
+grants: widen, rollback
+
+# The traffic steps, in percent, rising.
+steps: 10, 50, 100
+
+# The release policy is the Deploy lab's sample,
+# workshop/deploy/release-control/samples/release-policy.sh, with its defaults: missing
+# or inconclusive evidence holds. The demonstration has no evidence that would earn
+# these grants, and a run of it makes none.

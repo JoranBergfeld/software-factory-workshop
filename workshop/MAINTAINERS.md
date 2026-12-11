@@ -80,6 +80,8 @@ Every lane folder has a `README.md` that says what the lane owns, lists its acti
 
 A folder that would be empty is left out, so a folder appears in the repository when the first file in it does.
 
+`demo/` does not follow the activity folder shape: it has no lab. It holds the instructor demonstration's prepared issue, its workflows, its policies, the runners the workflows call (`run-activity.sh` for the issue and pull request workflows, `run-operate.sh` for the Operate workflow), and the scripts that set up and reset its environment. The runners call the labs' own commands and add none of their own decisions. Three Deploy samples take settings only the demonstration uses: `DEPLOY_APP` and `DEPLOY_PROBE` choose another container app and probe in `deploy-revision.sh`, `collect-evidence.sh` and `rollout.sh`, and `deploy-revision.sh deploy` takes `--source` and `--project` to build another commit and project. Without them the samples behave as the Deploy lab describes.
+
 ### File names that git ignores
 
 eShop's `.gitignore` applies to the whole repository. Among other names, it ignores files named `*.log` or `.env` and folders named `log`, `logs`, `release`, `releases`, `debug`, `bin`, `obj`, `artifacts` or `node_modules`. A workshop file with one of those names, or inside a folder with one, is not committed. `workshop/deploy/release-control/` is not affected. `git check-ignore -v <path>` shows the rule that ignores a path.
@@ -167,3 +169,6 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |
 | Instructor demonstration: Intake runner and workflow lint | `bash workshop/demo/tests/demo-test.sh` |
 | Instructor demonstration: Specification, Build and Review runner, policies and workflows | `bash workshop/demo/tests/lanes-test.sh` |
+| Instructor demonstration: Deploy runner, catalog probe and deploy policy | `bash workshop/demo/tests/deploy-test.sh` |
+| Instructor demonstration: Operate runner and rollback policy | `bash workshop/demo/tests/operate-test.sh` |
+| Instructor demonstration: Azure connection, prepared fault, labels, Deploy and Operate workflows, README sections | `bash workshop/demo/tests/environment-test.sh` |

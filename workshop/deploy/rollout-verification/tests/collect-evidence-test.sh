@@ -78,7 +78,7 @@ exit 2
 STUB
 chmod +x "$stubs"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
-for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
+ws_shim "$stubs"
 
 run() {
   state="$work/state"

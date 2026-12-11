@@ -112,7 +112,7 @@ cp "$(dirname "$project")/Application/Commands/CreateOrderDraftCommandHandler.cs
 STUB
 chmod +x "$stubs"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
-for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
+ws_shim "$stubs"
 
 # The environment after provisioning: one revision, ordering-api--first, which
 # holds all traffic through the latest-revision rule Aspire leaves behind.

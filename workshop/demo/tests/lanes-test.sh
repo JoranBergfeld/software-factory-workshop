@@ -3,6 +3,7 @@
 # workshop/demo/run-activity.sh, on Specification, Build and Review, and the
 # demonstration's policies and workflows.
 # Run from anywhere: bash workshop/demo/tests/lanes-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test calls a model, GitHub or dotnet. A stand-in `gh` answers `gh issue view`,
@@ -14,6 +15,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -80,6 +82,7 @@ fi
 bash "$FAKE_AGENTS/$agent.sh"
 EOF
 chmod +x "$work/bin/gh" "$work/bin/copilot"
+ws_shim "$work/bin"
 export FAKE_AGENTS="$work/agents"
 
 # Writes a recorded issue as `gh issue view --json number,title,body,labels,comments`
@@ -110,7 +113,7 @@ run() {
   output=
   code=0
   for step in $steps; do
-    output+=$(PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" "$step" "$activity" "$number" 2>&1)$'\n'
+    output+=$(PATH="$work/bin:$PATH" ws_run "$demo/run-activity.sh" "$step" "$activity" "$number" 2>&1)$'\n'
     local status=$?
     [ "$status" = 0 ] || code=$status
   done
@@ -227,7 +230,7 @@ has "other category" "$calls" "grants no graduation to bug/medium"
 
 # The demonstration's graduation policy grants feature/medium and nothing else, and the
 # ledger is within its thresholds for that category.
-GRADUATION_POLICY=$demo/policy/graduation-policy.yml bash workshop/specification/spec-writing/checks/ledger.sh feature/medium > "$work/ledger.out" 2>&1 ||
+GRADUATION_POLICY=$demo/policy/graduation-policy.yml ws_run workshop/specification/spec-writing/checks/ledger.sh feature/medium > "$work/ledger.out" 2>&1 ||
   fail "graduation policy: feature/medium is outside the thresholds: $(cat "$work/ledger.out")"
 grep -q -x 'grant: yes' "$work/ledger.out" || fail "graduation policy: feature/medium is not granted"
 grants=$(tr -d '\r' < "$demo/policy/graduation-policy.yml" | grep -c -E '^[[:space:]]+grant: yes')
@@ -564,7 +567,7 @@ tr -d '\r' < "$demo/policy/build-policy.yml" | grep -q -x 'auto-trigger: feature
 for workflow in specification-spec-writing build-implementation review; do
   [ -f "$demo/workflows/$workflow.yml" ] || fail "workflows: there is no $workflow.yml"
 done
-lint=$(bash "$demo/workflow-lint.sh" "$demo"/workflows/*.yml 2>&1) || fail "lint: the demo workflows fail the lint: $lint"
+lint=$(ws_run "$demo/workflow-lint.sh" "$demo"/workflows/*.yml 2>&1) || fail "lint: the demo workflows fail the lint: $lint"
 review_workflow=$(tr -d '\r' < "$demo/workflows/review.yml" 2> /dev/null)
 has "review workflow" "$review_workflow" "pull_request:"
 has "review workflow" "$review_workflow" "pull_request_review:"

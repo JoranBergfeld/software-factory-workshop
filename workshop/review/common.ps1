@@ -36,11 +36,33 @@ function Invoke-Program {
     [string]$WorkingDirectory
   )
   # Find the program on the PATH as PowerShell does. Process.Start on Windows looks in
-  # the system folder first, where bash is WSL's and not Git's.
-  $found = Get-Command -Name $Program -CommandType Application -ErrorAction Ignore | Select-Object -First 1
-  if ($found) { $Program = $found.Source }
+  # the system folder first, where bash is WSL's and not Git's. On Windows a file runs
+  # only when its extension is in PATHEXT, so a file without one, such as a bash
+  # stand-in, is passed over, and a <name>.ps1 beside it runs with PowerShell 7.
+  $runnable = @($env:PATHEXT -split ';' | Where-Object { $_ })
+  $found = Get-Command -Name $Program -CommandType Application, ExternalScript -ErrorAction Ignore |
+    Where-Object { $_.CommandType -eq 'ExternalScript' -or -not $IsWindows -or [IO.Path]::GetExtension($_.Source) -in $runnable } |
+    Select-Object -First 1
+  $script = $null
+  if ($found.CommandType -eq 'ExternalScript') {
+    # pwsh -File would split an argument such as --allow-tool=shell(git:*) at its colon,
+    # so the script and its arguments travel in the environment and -Command runs it.
+    $script = $found.Source
+    $Program = (Get-Process -Id $PID).Path
+  } elseif ($found) {
+    $Program = $found.Source
+  }
   $start = [Diagnostics.ProcessStartInfo]::new($Program)
-  foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+  if ($script) {
+    $start.Environment['WORKSHOP_INVOKE_SCRIPT'] = $script
+    $start.Environment['WORKSHOP_INVOKE_ARGUMENTS'] = ConvertTo-Json -Compress -InputObject @($Arguments)
+    foreach ($argument in @('-NoLogo', '-NoProfile', '-Command',
+        '$a = @([string[]](ConvertFrom-Json -InputObject $env:WORKSHOP_INVOKE_ARGUMENTS) | Where-Object { $null -ne $_ }); & $env:WORKSHOP_INVOKE_SCRIPT @a; exit $LASTEXITCODE')) {
+      $start.ArgumentList.Add($argument)
+    }
+  } else {
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+  }
   $start.UseShellExecute = $false
   if ($WorkingDirectory) { $start.WorkingDirectory = $WorkingDirectory }
   $giveInput = $PSBoundParameters.ContainsKey('InputText')
@@ -57,7 +79,13 @@ function Invoke-Program {
     $start.StandardErrorEncoding = $script:Utf8
   }
   [Console]::Out.Flush()
-  $process = [Diagnostics.Process]::Start($start)
+  # A program that cannot start gets bash's exit code for a command it cannot run.
+  try {
+    $process = [Diagnostics.Process]::Start($start)
+  } catch {
+    [Console]::Error.Write("$Program`: cannot run: $($_.Exception.InnerException.Message ?? $_.Exception.Message)`n")
+    return [pscustomobject]@{ Code = 126; Output = '' }
+  }
   $errors = if ($NoErrors) { $process.StandardError.ReadToEndAsync() }
   $output = if ($Capture -or $Silent) { $process.StandardOutput.ReadToEndAsync() }
   if ($giveInput) {

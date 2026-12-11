@@ -11,8 +11,10 @@
 # ws_shim makes the stand-ins in a folder callable from PowerShell. pwsh on
 # Windows does not run an extensionless bash script, so for each stand-in
 # without an extension it writes <name>.ps1 beside it, which runs the stand-in
-# with bash and passes on its arguments, stdin and exit code. Call it after the
-# stand-ins are in the folder; the bash run is unchanged.
+# with bash and passes on its arguments, stdin and exit code. The arguments go to
+# bash in a temporary file, because Git Bash on Windows rewrites quotes, \ and *
+# on its command line. Call it after the stand-ins are in the folder; the bash run
+# is unchanged.
 #   ws_shim "$work/bin"
 
 ws_shell() { printf '%s\n' "${WORKSHOP_SHELL:-bash}"; }
@@ -35,11 +37,19 @@ ws_shim() {
     [ -f "$file" ] || continue
     name=${file##*/}
     case "$name" in *.*) continue ;; esac
-    cat > "$file.ps1" <<SHIM
-# Runs the bash stand-in $name from PowerShell. Written by ws_shim in workshop/test-helpers.sh.
-\$stand_in = (Join-Path \$PSScriptRoot '$name') -replace '\\\\', '/'
-if (\$MyInvocation.ExpectingInput) { \$input | & '$bash_path' \$stand_in @args } else { & '$bash_path' \$stand_in @args }
-exit \$LASTEXITCODE
+    sed -e "s|@NAME@|$name|g" -e "s|@BASH@|$bash_path|g" > "$file.ps1" <<'SHIM'
+# Runs the bash stand-in @NAME@ from PowerShell. Written by ws_shim in workshop/test-helpers.sh.
+# The arguments travel in a file: Git Bash on Windows rewrites quotes, \ and * on its command line.
+$stand_in = (Join-Path $PSScriptRoot '@NAME@') -replace '\\', '/'
+$file = (New-TemporaryFile).FullName
+[IO.File]::WriteAllText($file, -join ($args | ForEach-Object { "$_`0" }))
+$run = 'mapfile -d "" -t argv < "$1"; rm -f "$1"; exec bash "$2" "${argv[@]}"'
+if ($MyInvocation.ExpectingInput) {
+  $input | & '@BASH@' -c $run stand-in ($file -replace '\\', '/') $stand_in
+} else {
+  & '@BASH@' -c $run stand-in ($file -replace '\\', '/') $stand_in
+}
+exit $LASTEXITCODE
 SHIM
   done
 }

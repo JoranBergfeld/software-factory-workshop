@@ -12,9 +12,12 @@
 # lab answers as the revision with the traffic. A stand-in `gh` logs every call and
 # numbers the issues it creates from 21. A stand-in `copilot` runs the script of the
 # phase it was asked for, which does what the recorded agent did.
+# WORKSHOP_SHELL=pwsh runs the PowerShell version of the runner instead
+# (workshop/test-helpers.sh). The recorded agents stay bash: they play the agent.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -74,6 +77,7 @@ esac
 bash "$FAKE_AGENTS/$phase.sh"
 EOF
 chmod +x "$work/bin"/*
+ws_shim "$work/bin"
 export FAKE_AGENTS="$work/agents"
 
 # The recorded agent: the diagnosis of the Azure stand-in's incident, the rollback tool
@@ -118,7 +122,7 @@ run() {
   code=0
   for step in open "agent investigate" "apply investigate" "agent mitigate" "apply mitigate" "agent hand-off" "apply hand-off"; do
     # shellcheck disable=SC2086
-    output+=$(PATH="$work/bin:$PATH" bash "$demo/run-operate.sh" $step 2>&1)$'\n'
+    output+=$(PATH="$work/bin:$PATH" ws_run "$demo/run-operate.sh" $step 2>&1)$'\n'
     status=$?
     [ "$status" = 0 ] || code=$status
   done

@@ -150,6 +150,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
 | Review findings and the merge gate reading them | `bash workshop/review/review/tests/findings-test.sh` |
+| Risk assessment and the merge gate's auto-merge rules | `bash workshop/review/review/tests/risk-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Dev container definition and tools check | `bash workshop/preflight/tests/devcontainer-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |

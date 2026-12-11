@@ -15,6 +15,10 @@
 #     the policy requires review findings and none are recorded for the current
 #     revision, or approvals are missing: change nothing and say what is missing. Exit 3.
 #
+# The optional auto-merge rules let one category, <type>/<size>, merge without approval
+# when the risk the risk assessment recorded for the current revision is within
+# auto-merge-risk. A high-risk candidate never merges without approval.
+#
 # A failed check or a blocking finding never merges. The policy can add requirements
 # and cannot remove one, so this holds whatever the policy file contains.
 # See workshop/review/review/README.md.
@@ -64,6 +68,8 @@ fi
 required_checks=""
 approvals_needed=""
 review_required=""
+auto_category=""
+auto_risk=""
 problems=""
 while IFS= read -r rule; do
   key=$(printf '%s' "$rule" | sed -E 's/^[[:space:]]*([^:]*):?.*/\1/')
@@ -87,12 +93,34 @@ while IFS= read -r rule; do
 " ;;
       esac
       ;;
-    *) problems="${problems}'$key' is not a rule of the merge-gate policy: the rules are required-checks, review-findings and approvals
+    auto-merge)
+      if printf '%s' "$value" | grep -q -x -E '[a-z0-9-]+/[a-z0-9-]+'; then
+        auto_category=$value
+      else
+        problems="${problems}auto-merge is '$value': it names one category, <type>/<size>, such as bug/small
+"
+      fi
+      ;;
+    auto-merge-risk)
+      case "$value" in
+        low | medium) auto_risk=$value ;;
+        high) problems="${problems}auto-merge-risk is high: a high-risk candidate never merges without approval
+" ;;
+        *) problems="${problems}auto-merge-risk is '$value': it must be low or medium
+" ;;
+      esac
+      ;;
+    *) problems="${problems}'$key' is not a rule of the merge-gate policy: the rules are required-checks, review-findings, approvals, auto-merge and auto-merge-risk
 " ;;
   esac
 done <<< "$rules"
 [ -n "$approvals_needed" ] || [ -n "$problems" ] || problems="the policy has no approvals rule
 "
+if [ -n "$auto_risk" ] && [ -z "$auto_category" ] && [ -z "$problems" ]; then
+  problems="auto-merge-risk needs an auto-merge rule that names the category
+"
+fi
+[ -n "$auto_category" ] && [ -z "$auto_risk" ] && auto_risk=low
 if [ -n "$problems" ]; then
   echo "merge-gate: the policy $policy cannot be used, and nothing changed:" >&2
   printf '%s' "$problems" | sed 's/^/  /' >&2
@@ -204,6 +232,26 @@ fi
 approvers=$(printf '%s\n' "$all_comments" | awk -F '\t' -v line="Approved \`$branch\` at \`$revision\`." '$3 == line { print $2 }' | awk '!seen[$0]++')
 approver_list=$(printf '%s\n' "$approvers" | grep -v '^$' | paste -s -d ',' - | sed 's/,/, /g')
 
+# The risk: the last comment of the risk assessment, when it assessed the current
+# revision. It decides only whether the policy's auto-merge category may merge without
+# approval.
+risk_comment=$(printf '%s\n' "$all_comments" | awk -F '\t' '$2 == "risk-assessment" { last = $1 } END { print last + 0 }')
+risk_block=$(printf '%s\n' "$all_comments" | awk -F '\t' -v n="$risk_comment" '$1 == n { sub(/^[^\t]*\t[^\t]*\t/, ""); print }' |
+  awk '/^```risk$/ { inside = 1; next } inside && /^```$/ { exit } inside')
+risk="not assessed"
+if [ -n "$risk_block" ] && [ "$(printf '%s\n' "$risk_block" | sed -n 's/^revision: //p')" = "$revision" ]; then
+  case "$(printf '%s\n' "$risk_block" | sed -n 's/^risk: //p')" in
+    low) risk=low ;;
+    medium) risk=medium ;;
+    *) risk=high ;;
+  esac
+fi
+category=""
+type_label=$(printf '%s\n' "${before[@]}" | sed -n 's/^type://p' | head -1)
+size_label=$(printf '%s\n' "${before[@]}" | sed -n 's/^size://p' | head -1)
+[ -n "$type_label" ] && [ -n "$size_label" ] && category="$type_label/$size_label"
+auto_merge=""
+
 # The times the gate has returned the ticket to Build since it last escalated it.
 rounds=$(printf '%s\n' "$all_comments" | awk -F '\t' '
   $3 == "```provenance" { inside = 1; activity = ""; decision = ""; next }
@@ -232,6 +280,8 @@ provenance() {
     echo "checks: $checks_summary"
     echo "approvals: ${approver_list:-none}"
     echo "review: $review_summary"
+    echo "risk: $risk"
+    [ -n "$auto_merge" ] && echo "auto-merge: $auto_merge"
     echo "policy: $policy_digest"
     echo "round: $rounds of $limit"
     echo "labels-before: $(join "${before[@]}")"
@@ -296,9 +346,25 @@ fi
 
 approvals=$(printf '%s\n' "$approvers" | grep -c -v '^$')
 if [ "$approvals" -lt "$approvals_needed" ]; then
-  noun=approval
-  [ "$approvals_needed" -gt 1 ] && noun=approvals
-  held "every check passed, and the gate is waiting for $approvals_needed $noun of $branch at $short; it has $approvals. Approve with bash workshop/review/review/checks/approve.sh $ticket <your name>."
+  # The one category the policy lets merge without approval, when its risk is within
+  # the policy. High risk never merges without approval.
+  why_not=""
+  if [ -n "$auto_category" ]; then
+    if [ "$category" != "$auto_category" ]; then
+      why_not=" Only $auto_category merges without approval, and this ticket is ${category:-in no category}."
+    elif [ "$risk" = "not assessed" ]; then
+      why_not=" $auto_category merges without approval once its risk is assessed for $short: run bash workshop/review/review/checks/assess-risk.sh $ticket."
+    elif [ "$risk" = high ] || { [ "$risk" = medium ] && [ "$auto_risk" = low ]; }; then
+      why_not=" $auto_category merges without approval up to risk $auto_risk, and $branch at $short is risk $risk."
+    else
+      auto_merge="$auto_category, risk $risk"
+    fi
+  fi
+  if [ -z "$auto_merge" ]; then
+    noun=approval
+    [ "$approvals_needed" -gt 1 ] && noun=approvals
+    held "every check passed, and the gate is waiting for $approvals_needed $noun of $branch at $short; it has $approvals. Approve with bash workshop/review/review/checks/approve.sh $ticket <your name>.$why_not"
+  fi
 fi
 
 # Merge where the target branch is checked out, or in a temporary checkout of it.
@@ -323,4 +389,8 @@ merge=$(git -C "$tree" rev-parse HEAD)
 
 bash "$tracker" set-labels "$ticket" ready-for-deploy "${kept[@]}"
 provenance ready-for-deploy "$merge"
-echo "ticket $ticket: ready-for-review -> ready-for-deploy (merged $branch at $short into $target as ${merge:0:7})"
+if [ -n "$auto_merge" ]; then
+  echo "ticket $ticket: ready-for-review -> ready-for-deploy (merged $branch at $short into $target as ${merge:0:7}, without approval: $auto_merge)"
+else
+  echo "ticket $ticket: ready-for-review -> ready-for-deploy (merged $branch at $short into $target as ${merge:0:7})"
+fi

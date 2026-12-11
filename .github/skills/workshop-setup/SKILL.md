@@ -39,7 +39,13 @@ Run this from the repository root with the answers. Leave out an option to take 
 bash workshop/setup/setup.sh --tracker <tracker> --remote <remote> --lanes <lane>,<lane>
 ```
 
-Add the answers that say where the tickets are: `--repository <owner/name>` for `github`, `--organization <name> --project <name>` for `azure-devops`, and `--site <site> --project <KEY>` for `jira`. With every default accepted, run `bash workshop/setup/setup.sh` with no options.
+When the terminal is PowerShell, run the PowerShell version with the same options. It writes the same files and prints the same lines:
+
+```powershell
+pwsh workshop/setup/setup.ps1 --tracker <tracker> --remote <remote> --lanes <lane>,<lane>
+```
+
+Add the answers that say where the tickets are: `--repository <owner/name>` for `github`, `--organization <name> --project <name>` for `azure-devops`, and `--site <site> --project <KEY>` for `jira`. With every default accepted, run `bash workshop/setup/setup.sh` or `pwsh workshop/setup/setup.ps1` with no options.
 
 The script exits 2 and writes nothing when an answer cannot work, for example `hosted-review` without the `github` remote. Tell the participant what it printed and ask again.
 

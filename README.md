@@ -6,7 +6,15 @@ In this hands-on workshop you use GitHub Copilot to build a software factory: th
 
 1. Read [workshop/README.md](workshop/README.md). It says what the workshop is for, how to work through it, what to do before the first lab, and where each lab is.
 2. Open this repository in the dev container, or in Codespaces.
-3. Run `bash workshop/preflight/preflight.sh` to check that the container is ready for the labs.
+3. Check that the container is ready for the labs with preflight. Every workshop script has a Bash and a PowerShell 7 version: run the one for your shell.
+
+   ```bash
+   bash workshop/preflight/preflight.sh
+   ```
+
+   ```powershell
+   pwsh workshop/preflight/preflight.ps1
+   ```
 
 ## What is in this repository
 

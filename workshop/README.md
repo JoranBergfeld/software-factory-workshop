@@ -182,5 +182,6 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
+| Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
 | Slides | `bash workshop/slides/tests/slides-test.sh` |
 | Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |

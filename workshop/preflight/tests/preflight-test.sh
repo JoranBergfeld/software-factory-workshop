@@ -2,6 +2,7 @@
 # Tests preflight through its command line: the lines it prints and its exit code.
 # Run from anywhere: bash workshop/preflight/tests/preflight-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
+# With WORKSHOP_SHELL=pwsh it runs the PowerShell versions of the scripts.
 #
 # The tests need no .NET, Aspire or Docker. They put stand-ins for dotnet, aspire,
 # docker, curl and copilot first on the PATH, and each test sets the environment
@@ -10,6 +11,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -21,6 +23,16 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 stubs="$work/bin"
 mkdir -p "$stubs"
+
+# A script for preflight to run in place of a real one, written for the shell under
+# test: <path>.sh for bash and <path>.ps1 for PowerShell. Its arguments are the lines
+# of the script, which both shells read the same way.
+write_both() {
+  local path=$1
+  shift
+  printf '%s\n' "$@" > "$path.sh"
+  printf '%s\n' "$@" > "$path.ps1"
+}
 
 cat > "$stubs/dotnet" <<'STUB'
 #!/usr/bin/env bash
@@ -80,6 +92,7 @@ case "$1 ${2:-}" in
 esac
 STUB
 chmod +x "$stubs"/*
+ws_shim "$stubs"
 
 all_images="ankane/pgvector:latest rabbitmq:4.4 redis:8.10 mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview mcr.microsoft.com/azurelinux/base/core:3.0"
 
@@ -90,8 +103,11 @@ run_preflight() {
   rm -rf "$state"
   mkdir -p "$state"
   [ -n "${apphost_already_running:-}" ] && touch "$state/apphost-running"
-  output=$(env PATH="$stubs:$PATH" STUB_STATE="$state" STUB_DOCKER_IMAGES="$all_images" \
-    PREFLIGHT_DETAILS_DIR="$work/details" "$@" bash workshop/preflight/preflight.sh 2> /dev/null)
+  output=$(
+    export PATH="$stubs:$PATH" STUB_STATE="$state" STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details"
+    [ "$#" -eq 0 ] || export "$@"
+    ws_run workshop/preflight/preflight.sh 2> /dev/null
+  )
   code=$?
 }
 
@@ -160,14 +176,13 @@ mkdir -p "$copy/workshop" "$copy/.devcontainer"
 cp -r workshop/preflight "$copy/workshop/preflight"
 cp .devcontainer/eshop-images.txt "$copy/.devcontainer/"
 cp global.json "$copy/"
-printf '%s\n' 'echo "the Azure lane is off in workshop/config.yml"' 'exit 77' \
-  > "$copy/workshop/preflight/checks/60-azure.sh"
+write_both "$copy/workshop/preflight/checks/60-azure" 'echo "the Azure lane is off in workshop/config.yml"' 'exit 77'
 cd "$copy" && run_preflight
 cd "$OLDPWD" || exit 1
 [ "$code" -eq 0 ] || fail "skipped check: exit code $code, expected 0"
 echo "$output" | grep -q -x "SKIP azure: the Azure lane is off in workshop/config.yml" ||
   fail "skipped check: no SKIP line for azure, got: $output"
-printf '%s\n' 'echo "the tracker did not answer"' 'exit 1' > "$copy/workshop/preflight/checks/70-tracker.sh"
+write_both "$copy/workshop/preflight/checks/70-tracker" 'echo "the tracker did not answer"' 'exit 1'
 cd "$copy" && run_preflight
 cd "$OLDPWD" || exit 1
 [ "$code" -ne 0 ] || fail "added failing check: exit code 0, expected non-zero"
@@ -177,9 +192,12 @@ echo "$output" | grep -q -x "FAIL tracker: the tracker did not answer" ||
 # What a failing check writes to standard error is kept in a file, and the FAIL line says where.
 printf '%s\n' 'echo "connection refused on port 443" >&2' 'echo "the tracker did not answer"' 'exit 1' \
   > "$copy/workshop/preflight/checks/70-tracker.sh"
+printf '%s\n' '[Console]::Error.WriteLine("connection refused on port 443")' 'echo "the tracker did not answer"' 'exit 1' \
+  > "$copy/workshop/preflight/checks/70-tracker.ps1"
 cd "$copy" && run_preflight
 cd "$OLDPWD" || exit 1
-echo "$output" | grep -q -x -F "FAIL tracker: the tracker did not answer. Details: $work/details/tracker.txt" ||
+# PowerShell on Windows sees the folder as a Windows path, so only its end is compared.
+echo "$output" | grep -q -x -E "FAIL tracker: the tracker did not answer\. Details: .*details[/\\]tracker\.txt" ||
   fail "details: the FAIL line does not name the details file, got: $output"
 grep -q -F "connection refused on port 443" "$work/details/tracker.txt" 2> /dev/null ||
   fail "details: $work/details/tracker.txt does not hold what the check wrote to standard error"
@@ -188,17 +206,21 @@ grep -q -F "connection refused on port 443" "$work/details/tracker.txt" 2> /dev/
 # and fails with a named check when it cannot. It uses the tracker's stand-in gh.
 cp workshop/tracker/tests/stand-ins/gh "$stubs/gh"
 chmod +x "$stubs/gh"
+ws_shim "$stubs"
 mkdir -p "$work/github-setup"
-printf 'exit 0\n' > "$work/no-preflight.sh"
+write_both "$work/no-preflight" 'exit 0'
 SETUP_ROOT="$work/github-setup" SETUP_PREFLIGHT="$work/no-preflight.sh" \
-  bash workshop/setup/setup.sh --tracker github --repository contoso/eshop > /dev/null
+  ws_run workshop/setup/setup.sh --tracker github --repository contoso/eshop > /dev/null
 github_config="$work/github-setup/workshop/config.yml"
 issue='{"number": 3, "html_url": "https://github.com/contoso/eshop/issues/3", "labels": []}'
 run_tracker_check() {
   mkdir -p "$work/state/github"
   printf '%s\n' "$issue" > "$work/state/github/3.json"
-  output=$(env PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
-    WORKSHOP_CONFIG="$github_config" PREFLIGHT_REPO_ROOT="$PWD" "$@" bash workshop/preflight/checks/60-tracker.sh 2> /dev/null)
+  output=$(
+    export PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
+      WORKSHOP_CONFIG="$github_config" PREFLIGHT_REPO_ROOT="$PWD" "$@"
+    ws_run workshop/preflight/checks/60-tracker.sh 2> /dev/null
+  )
   code=$?
 }
 run_tracker_check GITHUB_MCP_TOKEN=right-token
@@ -218,9 +240,12 @@ case "$output" in
 esac
 # Through preflight, the failure is a FAIL line for the tracker check.
 mkdir -p "$work/state/github" && printf '%s\n' "$issue" > "$work/state/github/3.json"
-output=$(env PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
-  STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$github_config" \
-  GITHUB_MCP_TOKEN=wrong-token bash workshop/preflight/preflight.sh 2> /dev/null)
+output=$(
+  export PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
+    STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$github_config" \
+    GITHUB_MCP_TOKEN=wrong-token
+  ws_run workshop/preflight/preflight.sh 2> /dev/null
+)
 echo "$output" | grep -q "^FAIL tracker: " || fail "preflight with a wrong tracker token has no FAIL line for tracker, got: $output"
 
 # The optional lanes. With the defaults every lane is off, and each lane's check skips.
@@ -232,7 +257,7 @@ done
 # Workshop setup writes the configuration that turns the lanes on.
 mkdir -p "$work/lanes-setup"
 SETUP_ROOT="$work/lanes-setup" SETUP_PREFLIGHT="$work/no-preflight.sh" \
-  bash workshop/setup/setup.sh --remote github --lanes azure,playwright-mcp,hosted-review > /dev/null
+  ws_run workshop/setup/setup.sh --remote github --lanes azure,playwright-mcp,hosted-review > /dev/null
 lanes_config="$work/lanes-setup/workshop/config.yml"
 browsers="$work/browsers"
 mkdir -p "$browsers/chromium-1200/chrome-linux"
@@ -262,10 +287,17 @@ echo "$output" | grep "^FAIL scanner: " | grep -q -F "codeql/csharp-queries" ||
 # Hosted review: the CodeQL CLI is not on the PATH.
 nocodeql="$work/nocodeql"
 mkdir -p "$nocodeql"
-for tool in "$stubs"/*; do [ "$(basename "$tool")" = codeql ] || ln -s "$tool" "$nocodeql/"; done
-output=$(env PATH="$nocodeql:/usr/bin:/bin" STUB_STATE="$work/state" STUB_DOCKER_IMAGES="$all_images" STUB_AZ_SIGNED_IN=1 \
-  PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$lanes_config" PLAYWRIGHT_BROWSERS_PATH="$browsers" \
-  bash workshop/preflight/preflight.sh 2> /dev/null)
+for tool in "$stubs"/*; do
+  case "$(basename "$tool")" in codeql | codeql.ps1) ;; *) ln -s "$tool" "$nocodeql/" ;; esac
+done
+# The PowerShell run needs pwsh itself on the PATH.
+search_path="$nocodeql:/usr/bin:/bin"
+[ "$(ws_shell)" = pwsh ] && search_path="$search_path:$(dirname "$(command -v pwsh)")"
+output=$(
+  export PATH="$search_path" STUB_STATE="$work/state" STUB_DOCKER_IMAGES="$all_images" STUB_AZ_SIGNED_IN=1 \
+    PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$lanes_config" PLAYWRIGHT_BROWSERS_PATH="$browsers"
+  ws_run workshop/preflight/preflight.sh 2> /dev/null
+)
 echo "$output" | grep -q "^FAIL scanner: .*CodeQL" || fail "no CodeQL CLI: no FAIL line for scanner that names CodeQL, got: $output"
 
 # Playwright MCP: no Chromium in the browsers folder.

@@ -121,6 +121,30 @@ else
   fail "missing file: workshop/specification/README.md"
 fi
 
+# The Build lane README names the labels Build consumes and sets. The implementation lab
+# guide has one subsection per maturity step of Build's three, and its Playwright MCP
+# section is marked optional and names its prerequisite.
+if [ -f workshop/build/README.md ]; then
+  for label in ready-for-build ready-for-review 'escalate to human'; do
+    grep -q -F "\`$label\`" workshop/build/README.md || fail "workshop/build/README.md does not name the label $label"
+  done
+else
+  fail "missing file: workshop/build/README.md"
+fi
+guide=workshop/build/implementation/README.md
+if [ -f "$guide" ]; then
+  steps=$(tr -d '\r' < "$guide" | awk '/^## Maturity steps$/ { inside = 1; next } /^## / { inside = 0 } inside && /^### /' | wc -l)
+  [ "$steps" -eq 3 ] || fail "$guide has $steps maturity step subsections, expected 3"
+  lab_steps=$(tr -d '\r' < "$guide" | awk '/^## Lab$/ { inside = 1; next } /^## / { inside = 0 } inside && /^[0-9]+\. /' | wc -l)
+  [ "$lab_steps" -ge 4 ] || fail "$guide has $lab_steps numbered lab steps"
+  playwright=$(tr -d '\r' < "$guide" | awk '/^### .*Playwright MCP/ { inside = 1; print; next } /^##/ { inside = 0 } inside')
+  [ -n "$playwright" ] || fail "$guide has no Playwright MCP subsection"
+  printf '%s\n' "$playwright" | head -1 | grep -q -i 'optional' || fail "$guide does not mark the Playwright MCP section optional"
+  printf '%s\n' "$playwright" | grep -q -i 'prerequisite' || fail "$guide does not name the prerequisite of Playwright MCP"
+else
+  fail "missing file: $guide"
+fi
+
 # The workshop README names the one command that runs every test under workshop/.
 grep -q -F 'bash workshop/run-tests.sh' workshop/README.md || fail "workshop/README.md does not name bash workshop/run-tests.sh"
 [ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"

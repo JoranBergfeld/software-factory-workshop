@@ -40,7 +40,7 @@ A row gets a link to its lab guide when the guide is added.
 | Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
 | Intake | Classification | [workshop/intake/classification/](intake/classification/README.md) |
 | Specification | Spec writing | [workshop/specification/spec-writing/](specification/spec-writing/README.md) |
-| Build | Implementation | `workshop/build/implementation/` |
+| Build | Implementation | [workshop/build/implementation/](build/implementation/README.md) |
 | Review | Review | [workshop/review/review/](review/review/README.md) |
 | Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
 | Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
@@ -183,6 +183,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
+| Handoff, escalation and invocation of the implementation agent | `bash workshop/build/implementation/tests/implementation-test.sh` |
 | Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |

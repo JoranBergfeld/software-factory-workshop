@@ -7,7 +7,7 @@ name: Azure Static Web Apps
 # to main: production is the push to main. See workshop/azure/README.md.
 #
 # The repository secret AZURE_STATIC_WEB_APPS_API_TOKEN is the app's deployment
-# token. Without it the deploy jobs fail, and the local labs are unchanged.
+# token. Without it the deploy step is skipped. Local labs do not need it.
 
 on:
   push:
@@ -52,9 +52,10 @@ jobs:
           app_location: app
           output_location: ""
           skip_app_build: true
+          skip_deploy_on_missing_secrets: true
 
   smoke:
-    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && needs.deploy.outputs.url != ''
     name: Smoke the preview
     needs: deploy
     runs-on: ubuntu-latest

@@ -180,6 +180,7 @@ switch ($command) {
       Remove-Item -Force $archive
       if ($change) {
         Push-Location $sourceDir
+        git init -q
         git apply $change | Write-Through
         $applied = $LASTEXITCODE -eq 0
         Pop-Location

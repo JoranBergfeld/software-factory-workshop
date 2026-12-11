@@ -136,7 +136,7 @@ case "$command" in
       echo "NOT DEPLOYED: $source_revision is not a commit of $repository"
       exit 3
     fi
-    if [ -n "$change" ] && ! (cd "$source_dir" && git apply "$change"); then
+    if [ -n "$change" ] && ! (cd "$source_dir" && git init -q && git apply "$change"); then
       echo "NOT DEPLOYED: $(basename "$change") does not apply to the committed code"
       exit 3
     fi

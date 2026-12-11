@@ -42,14 +42,20 @@ if (Test-Tool shop-serve) {
     exit 1
   }
   $serve = Join-Path $env:PREFLIGHT_REPO_ROOT 'app/serve.mjs'
-  $process = Start-Process -FilePath node -ArgumentList $serve -PassThru -WindowStyle Hidden -RedirectStandardError (Join-Path ([IO.Path]::GetTempPath()) 'shop-serve.err')
+  $errFile = Join-Path ([IO.Path]::GetTempPath()) 'shop-serve.err'
+  # -WindowStyle exists only on Windows PowerShell. Linux and macOS reject it.
+  if ($IsWindows) {
+    $process = Start-Process -FilePath node -ArgumentList $serve -PassThru -WindowStyle Hidden -RedirectStandardError $errFile
+  } else {
+    $process = Start-Process -FilePath node -ArgumentList $serve -PassThru -RedirectStandardError $errFile
+  }
   $deadline = [DateTime]::UtcNow.AddSeconds($waitTimeout)
   $status = Get-Answer
   while ($status -ne '200' -and [DateTime]::UtcNow -lt $deadline) {
     Start-Sleep -Seconds 1
     $status = Get-Answer
   }
-  if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+  if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
 }
 
 if ($status -ne '200') {

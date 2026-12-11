@@ -1,6 +1,8 @@
 name: Workshop tests
 
 # Runs every test under workshop/ and the document tests. No test calls a model.
+# Each test file runs against the bash and the PowerShell version of every script:
+# both on Ubuntu, and the PowerShell versions again on Windows.
 # See "Checks and tests" in workshop/MAINTAINERS.md.
 
 on:
@@ -20,9 +22,9 @@ concurrency:
 
 jobs:
   tests:
-    name: Run the workshop tests
+    name: Run the workshop tests with bash and PowerShell on Ubuntu
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -32,8 +34,28 @@ jobs:
       - name: Install diff-cover, which the diff-coverage check runs
         run: pipx install diff-cover==12.0.0
 
-      - name: Run every test under workshop/
+      - name: Run every test under workshop/ with both shells
         run: bash workshop/run-tests.sh
 
       - name: Run the document tests
         run: bash docs/tests/docs-test.sh
+
+  powershell-on-windows:
+    name: Run the workshop tests with PowerShell on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        # Git Bash. The tests are Bash scripts that run the PowerShell versions.
+        shell: bash
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install diff-cover, which the diff-coverage check runs
+        run: pipx install diff-cover==12.0.0
+
+      - name: Run every test under workshop/ against the PowerShell versions
+        run: bash workshop/run-tests.sh pwsh

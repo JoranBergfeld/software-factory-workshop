@@ -37,13 +37,22 @@ The checkpoint also provides:
 | `samples/deploy-checkout.sh` | A working deploy command. Compare yours with it, or use it if you run out of time. |
 | `tests/deploy-command-test.sh` | Tests of the sample's exit codes, with stand-ins for `aspire` and `curl`. They run in CI inside the dev container. |
 
+For the optional Azure walkthrough in the [lane README](../README.md#azure-walkthrough), it also provides:
+
+| Path | What it is |
+| --- | --- |
+| `samples/deploy-revision.sh` | The starter deployment script. `deploy` builds the Ordering API from the committed code with a prepared change applied, pushes the image to the environment's registry and creates a revision with no traffic. `traffic` shares the traffic between that revision and the one that served before it. `rollback` gives the one before all the traffic and deactivates the new one. Every change goes through the Azure CLI. Use it as it is. |
+| `seed/1-free-delivery-note.md`, `seed/free-delivery-note.patch` | A work ticket and its accepted change, the same edit as this lab's step 3. Its revision is healthy. |
+| `seed/2-delivery-estimate.md`, `seed/delivery-estimate.patch` | A work ticket and its accepted change, which throws on every draft order. Its revision starts and fails the checkout probe. |
+| `tests/deploy-revision-test.sh` | Tests of the starter deployment script, with stand-ins for `az` and `dotnet`. |
+
 ## Maturity steps
 
 Deployment describes its curve in its own words.
 
 ### Baseline: a developer runs the command
 
-The developer runs the deploy command and checks the response it prints. The agent helps write the command and does not run it. The next step needs evidence that the agent reliably picks the accepted revision and the intended target. This lab builds the baseline.
+The developer runs the deploy command and checks the response it prints. In the Azure walkthrough, the developer runs the starter deployment script and checks the revision it created. The agent helps write the command and does not run it. The next step needs evidence that the agent reliably picks the accepted revision and the intended target. This lab builds the baseline.
 
 ### Agent execution on request
 
@@ -123,4 +132,4 @@ A developer asks the agent to deploy, and the agent runs the command and reports
 ## Optional
 
 - Turn watch mode on with `aspire config set features.defaultWatchEnabled true`, restart eShop with `aspire start`, and repeat steps 2 to 4. The edit now reaches the service without the deploy command. Set it back to `false` afterwards.
-- With the Azure lane on and the environment from [workshop/azure/](../../azure/README.md) provisioned, the Azure walkthrough deploys a prepared revision to Azure Container Apps and builds the rollout gate for rollout verification and release control.
+- With the Azure lane on and the environment from [workshop/azure/](../../azure/README.md) provisioned, the [Azure walkthrough](../README.md#azure-walkthrough) deploys a prepared revision to Azure Container Apps with `samples/deploy-revision.sh` and builds a rollout command for rollout verification and release control.

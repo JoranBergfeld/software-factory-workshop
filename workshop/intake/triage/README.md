@@ -35,7 +35,10 @@ Triage starts on `needs-triage`. Every new ticket has it.
 | [checks/triage-gate.sh](checks/triage-gate.sh) | The schema gate. It validates an output and then changes the labels. |
 | [seed/](seed/) | Three tickets: a clear small bug, a vague feature and a cross-cutting change |
 | [samples/triage.agent.md](samples/triage.agent.md) | A sample triage agent, written as a Copilot custom agent |
-| [tests/](tests/) | Recorded agent outputs and the test that runs the gate on them |
+| [checks/keyword-override.sh](checks/keyword-override.sh) and [checks/risk-words.txt](checks/risk-words.txt) | For the extra work: the keyword override and the list of risk words it reads, which a person owns |
+| [seed/extra-work/](seed/extra-work/) | For the extra work: a ticket that names a risk word, and a duplicate of the clear bug |
+| [samples/triage-duplicates.agent.md](samples/triage-duplicates.agent.md) | For the extra work: the triage agent with duplicate detection |
+| [tests/](tests/) | Recorded agent outputs, the test that runs the gate on them, and the test of the extra work |
 
 ### The output and the gate
 
@@ -190,8 +193,75 @@ Run every command from the repository root in the dev container. The lab works a
 ## Extra work
 
 - Write a fourth seeded ticket that sits on the line between two types, record the output you expect, and add a case for it to `tests/triage-test.sh`. Run `bash workshop/run-tests.sh` and see it pass.
-- Move to augmentation: give the agent the `execute` tool and tell it to run the gate itself on its output. Compare what you check before and after.
-- Add a deterministic keyword check that runs before the gate and forces `cross-cutting` when a ticket names a risk word such as `authentication`, `payment` or `migration`, whatever the agent says.
+- Move to augmentation: give the agent the `execute` tool and tell it to run the keyword override and the gate itself on its output. Compare what you check before and after.
+
+The two parts below start where the lab ends, with tickets 1 to 4 in the tracker. `tracker.sh import` prints the number of the ticket it creates, and the commands keep it in `$n`.
+
+### Keyword override
+
+Some words mark work the team never wants routed as a change to one service, whatever the agent thinks. The keyword override is a deterministic check that runs after the agent writes its output and before the gate moves any label. When the ticket's title or body names a risk word, the override sets `crossCutting` to `true` in the output. The gate then adds `cross-cutting`, and classification routes the ticket to `ready-for-spec`.
+
+The risk words are in [checks/risk-words.txt](checks/risk-words.txt): `auth`, `payment` and `schema migration` to start with. A person owns the file: an agent reads it and never edits it. Matching ignores case, and a word matches at the start of a longer word, so `auth` matches `authentication`. Words in comments do not count. The override changes nothing when no risk word appears or the output already says `true`, and it leaves output that is not a triage output for the gate to escalate.
+
+1. Import the seeded ticket about the order page. It names the payment status and changes only the web app.
+
+   ```bash
+   n=$(bash workshop/tracker/tracker.sh import workshop/intake/triage/seed/extra-work/payment-status-page.md); echo "$n"
+   ```
+
+   You should see `5`, and ticket 5 on `needs-triage` in `tracker.sh list`.
+
+2. Ask the `triage` agent: `Triage ticket 5.` To skip the agent, copy the recorded output: `cp workshop/intake/triage/tests/recorded/payment-status-page.json workshop/tracker/runs/$n-triage.json`.
+
+   You should see an output with `"type": "feature"` and, most likely, `"crossCutting": false`: only the web app changes.
+
+3. Run the keyword override on the output, then the gate.
+
+   ```bash
+   bash workshop/intake/triage/checks/keyword-override.sh $n workshop/tracker/runs/$n-triage.json
+   bash workshop/intake/triage/checks/triage-gate.sh $n workshop/tracker/runs/$n-triage.json
+   ```
+
+   You should see `ticket 5: keyword override: crossCutting false -> true (risk word: payment)` and then `ticket 5: needs-triage -> ready-for-classification (type:feature, cross-cutting)`. `tracker.sh show 5` has a comment from `keyword-override` that names `payment`, says the agent's output said `crossCutting: false`, and gives the SHA-256 digest of the output before the override. The gate's provenance comment follows it. If the agent already said `true`, the override prints that the output already says `crossCutting true` and changes nothing.
+
+4. Add a word your team treats as risky, such as `checkout`, on a line of its own in `risk-words.txt`. Run the override on ticket 1's output again: `bash workshop/intake/triage/checks/keyword-override.sh 1 workshop/tracker/runs/1-triage.json`.
+
+   You should see `ticket 1: no risk word; the output is unchanged`, because ticket 1 is about the catalog. A line with anything but lower-case letters, digits, spaces and hyphens makes the override exit 2 and change nothing.
+
+### Duplicate detection
+
+[samples/triage-duplicates.agent.md](samples/triage-duplicates.agent.md) is a version of the triage agent that compares the ticket with the open tickets in `workshop/tracker/tickets/` before it decides. When it finds a likely duplicate, it holds the ticket on `needs-info` and asks the reporter whether it is the same problem as the other ticket. The reporter decides. The agent closes and merges nothing, and the output format does not change.
+
+1. Activate the sample in place of your triage agent. Keep a copy of yours first: Copilot only discovers files that end in `.agent.md`.
+
+   ```bash
+   cp .github/agents/triage.agent.md .github/agents/triage.agent.md.mine
+   cp workshop/intake/triage/samples/triage-duplicates.agent.md .github/agents/triage.agent.md
+   ```
+
+   You should see one agent named `triage` in the agent picker, with the new description. Restart Copilot CLI if it was running.
+
+2. Import the seeded duplicate. It reports ticket 1's bug again from the web app: the previous-page link on the catalog page leads to `pageIndex=-1`, and the Catalog API answers 500.
+
+   ```bash
+   n=$(bash workshop/tracker/tracker.sh import workshop/intake/triage/seed/extra-work/duplicate-catalog-paging.md); echo "$n"
+   ```
+
+   You should see the next ticket number: `6` if you did the keyword override first.
+
+3. Ask the agent to triage the new ticket, and run the gate on its output. To skip the agent, copy `workshop/intake/triage/tests/recorded/duplicate-of-1.json` to `workshop/tracker/runs/$n-triage.json` first.
+
+   ```bash
+   bash workshop/intake/triage/checks/triage-gate.sh $n workshop/tracker/runs/$n-triage.json
+   ```
+
+   You should see `ticket 6: needs-triage -> needs-info`. `tracker.sh show $n` ends with a question for the reporter that names ticket 1 and asks whether this is the same problem, and a provenance comment whose rationale starts `Likely a duplicate of ticket 1:`. Ticket 1 keeps its labels.
+
+4. Ask the agent to triage ticket 5 again after setting it back with `bash workshop/tracker/tracker.sh set-labels 5 needs-triage`.
+
+   You should see an output whose rationale says no open ticket reports the same thing. Two tickets about the same service that ask for different changes are not duplicates.
+
+To go back to your own agent, run `mv .github/agents/triage.agent.md.mine .github/agents/triage.agent.md`.
 
 ## Optional
 

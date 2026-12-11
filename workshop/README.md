@@ -43,8 +43,8 @@ A row gets a link to its lab guide when the guide is added.
 | Build | Implementation | `workshop/build/implementation/` |
 | Review | Review | [workshop/review/review/](review/review/README.md) |
 | Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
-| Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
-| Deploy | Release control | `workshop/deploy/release-control/` |
+| Deploy | Rollout verification | [workshop/deploy/rollout-verification/](deploy/rollout-verification/README.md) |
+| Deploy | Release control | [workshop/deploy/release-control/](deploy/release-control/README.md) |
 | Operate | Investigation | [workshop/operate/investigation/](operate/investigation/README.md) |
 | Operate | Mitigation and recovery verification | [workshop/operate/mitigation/](operate/mitigation/README.md) |
 | Operate | Prevention handoff | [workshop/operate/prevention-handoff/](operate/prevention-handoff/README.md) |
@@ -180,6 +180,8 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
+| Triage extra work: keyword override and duplicate detection | `bash workshop/intake/triage/tests/extra-work-test.sh` |
+| Optional Foundry classifier tool | `bash workshop/intake/classification/tests/foundry-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
@@ -188,6 +190,10 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
+| Starter deployment script for Azure | `bash workshop/deploy/deployment/tests/deploy-revision-test.sh` |
+| Evidence collector | `bash workshop/deploy/rollout-verification/tests/collect-evidence-test.sh` |
+| Release policy | `bash workshop/deploy/release-control/tests/release-policy-test.sh` |
+| Rollout command and the recorded walkthrough runs | `bash workshop/deploy/release-control/tests/rollout-test.sh` |
 | Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
 | Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |
 | Operate: investigation | `bash workshop/operate/investigation/tests/investigation-test.sh` |

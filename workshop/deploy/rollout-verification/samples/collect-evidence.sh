@@ -33,12 +33,15 @@
 # A usage error exits 64.
 #
 # ROLLOUT_NOW (an ISO 8601 time in UTC) replaces the current time; the tests use it.
+# DEPLOY_APP names another container app (default ordering-api), and DEPLOY_PROBE
+# another probe with the checkout probe's options and exit codes. The instructor
+# demonstration uses them for the Catalog API (workshop/demo/README.md).
 # Needs jq.
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
-probe=workshop/azure/checkout-probe.sh
-app=ordering-api
+probe=${DEPLOY_PROBE:-workshop/azure/checkout-probe.sh}
+app=${DEPLOY_APP:-ordering-api}
 resource_group=${AZURE_RESOURCE_GROUP:-rg-software-factory-workshop}
 subscription=${AZURE_SUBSCRIPTION_ID:-}
 revision=""

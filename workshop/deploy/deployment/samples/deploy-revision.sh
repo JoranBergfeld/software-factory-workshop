@@ -8,6 +8,7 @@
 #
 # Usage:
 #   bash workshop/deploy/deployment/samples/deploy-revision.sh deploy --suffix <suffix> [--change <patch>] [--timeout <seconds>]
+#        [--source <git revision>] [--project <project file>]
 #   bash workshop/deploy/deployment/samples/deploy-revision.sh traffic --revision <name> --weight <0-100>
 #   bash workshop/deploy/deployment/samples/deploy-revision.sh rollback --revision <name>
 #
@@ -20,6 +21,12 @@
 #             before it the rest.
 #   rollback  gives the revision that served before <name> all the traffic and
 #             deactivates <name>.
+#
+# deploy builds the committed code at HEAD of this repository. --source <git revision>
+# builds another commit, read from $DEPLOY_REPOSITORY when it is set. --project names
+# the project to build (default src/Ordering.API/Ordering.API.csproj).
+# DEPLOY_APP names the container app (default ordering-api). The instructor
+# demonstration uses these three to roll out the Catalog API (workshop/demo/README.md).
 #
 # Every command also takes --resource-group <name> (default $AZURE_RESOURCE_GROUP,
 # else rg-software-factory-workshop) and --subscription <id> (default
@@ -34,9 +41,10 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
-repository=$(pwd)
-app=ordering-api
+repository=${DEPLOY_REPOSITORY:-$(pwd)}
+app=${DEPLOY_APP:-ordering-api}
 project=src/Ordering.API/Ordering.API.csproj
+source_revision=HEAD
 resource_group=${AZURE_RESOURCE_GROUP:-rg-software-factory-workshop}
 subscription=${AZURE_SUBSCRIPTION_ID:-}
 suffix=""
@@ -46,7 +54,7 @@ weight=""
 timeout=300
 
 usage() {
-  sed -n '9,12p' "$0" | sed 's/^# *//' >&2
+  sed -n '9,13p' "$0" | sed 's/^# *//' >&2
   exit 64
 }
 
@@ -60,6 +68,8 @@ while [ "$#" -gt 0 ]; do
     --revision) [ "$#" -ge 2 ] || usage; revision=$2; shift 2 ;;
     --weight) [ "$#" -ge 2 ] || usage; weight=$2; shift 2 ;;
     --timeout) [ "$#" -ge 2 ] || usage; timeout=$2; shift 2 ;;
+    --source) [ "$#" -ge 2 ] || usage; source_revision=$2; shift 2 ;;
+    --project) [ "$#" -ge 2 ] || usage; project=$2; shift 2 ;;
     --resource-group) [ "$#" -ge 2 ] || usage; resource_group=$2; shift 2 ;;
     --subscription) [ "$#" -ge 2 ] || usage; subscription=$2; shift 2 ;;
     *) usage ;;
@@ -115,10 +125,17 @@ case "$command" in
       exit 3
     fi
 
-    echo "2/4 building the Ordering API${change:+ with $(basename "$change")}"
+    if [ "$app" = ordering-api ] && [ "$source_revision" = HEAD ]; then
+      echo "2/4 building the Ordering API${change:+ with $(basename "$change")}"
+    else
+      echo "2/4 building $project at $source_revision${change:+ with $(basename "$change")}"
+    fi
     source_dir=$(mktemp -d)
     trap 'rm -rf "$source_dir"' EXIT
-    git -C "$repository" archive HEAD | tar -x -C "$source_dir"
+    if ! git -C "$repository" archive "$source_revision" | tar -x -C "$source_dir"; then
+      echo "NOT DEPLOYED: $source_revision is not a commit of $repository"
+      exit 3
+    fi
     if [ -n "$change" ] && ! (cd "$source_dir" && git apply "$change"); then
       echo "NOT DEPLOYED: $(basename "$change") does not apply to the committed code"
       exit 3

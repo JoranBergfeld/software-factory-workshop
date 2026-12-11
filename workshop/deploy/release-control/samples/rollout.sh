@@ -39,7 +39,8 @@
 #   NOT STARTED  the ticket is not on ready-for-deploy. Exit code 5.
 # A usage error exits 64.
 #
-# TRACKER_DIR and TRACKER_NOW pass through to the tracker. Needs jq.
+# TRACKER_DIR and TRACKER_NOW pass through to the tracker. DEPLOY_APP and DEPLOY_PROBE
+# pass through to the deployment script and the evidence collector. Needs jq.
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -49,7 +50,7 @@ policy=workshop/deploy/release-control/samples/release-policy.sh
 tracker=workshop/tracker/tracker.sh
 limit=workshop/escalation/limit.sh
 author=rollout
-app=ordering-api
+app=${DEPLOY_APP:-ordering-api}
 
 ticket=""
 revision=""

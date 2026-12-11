@@ -1,0 +1,79 @@
+# The Deploy lane for the instructor demonstration: deployment, rollout verification and
+# release control. Starts when an issue gets ready-for-deploy, which Review sets when it
+# merges the candidate.
+# Install it into the demo repository as .github/workflows/deploy-rollout.yml.
+# It is not active in the workshop repository. See workshop/demo/README.md.
+#
+# No agent runs. The runner builds the accepted revision that the merge gate named on the
+# issue, deploys it as a new revision of the Catalog API in the demo environment with no
+# traffic, and runs the Deploy lab's rollout command under the grants in
+# workshop/demo/policy/deploy-policy.yml. A verified rollout closes the issue with the
+# rollout evidence on it. Inconclusive evidence holds, and the issue stays open.
+#
+# Azure sign-in uses OpenID Connect with the app registration that
+# workshop/demo/connect-azure.sh creates: no Azure secret is stored. Values reach the
+# steps through env.
+
+name: "Deploy: rollout"
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: read
+  id-token: write
+
+concurrency:
+  group: factory-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  rollout:
+    if: github.event.label.name == 'ready-for-deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      GH_REPO: ${{ github.repository }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-software-factory-workshop' }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install .NET from global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Mirror the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash workshop/demo/run-activity.sh mirror deployment "$ISSUE"
+
+      - name: Deploy the accepted revision and roll it out
+        env:
+          # The comment, the labels and the close are made with this token.
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-activity.sh apply deployment "$ISSUE"
+
+      - name: Keep the rollout evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rollout-evidence
+          path: workshop/tracker/
+          if-no-files-found: ignore

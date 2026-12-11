@@ -8,6 +8,7 @@
 #
 # Usage:
 #   pwsh workshop/deploy/deployment/samples/deploy-revision.ps1 deploy --suffix <suffix> [--change <patch>] [--timeout <seconds>]
+#        [--source <git revision>] [--project <project file>]
 #   pwsh workshop/deploy/deployment/samples/deploy-revision.ps1 traffic --revision <name> --weight <0-100>
 #   pwsh workshop/deploy/deployment/samples/deploy-revision.ps1 rollback --revision <name>
 #
@@ -20,6 +21,12 @@
 #             before it the rest.
 #   rollback  gives the revision that served before <name> all the traffic and
 #             deactivates <name>.
+#
+# deploy builds the committed code at HEAD of this repository. --source <git revision>
+# builds another commit, read from $DEPLOY_REPOSITORY when it is set. --project names
+# the project to build (default src/Ordering.API/Ordering.API.csproj).
+# DEPLOY_APP names the container app (default ordering-api). The instructor
+# demonstration uses these three to roll out the Catalog API (workshop/demo/README.md).
 #
 # Every command also takes --resource-group <name> (default $AZURE_RESOURCE_GROUP,
 # else rg-software-factory-workshop) and --subscription <id> (default
@@ -45,8 +52,10 @@ function Write-ErrorLine([string]$Text = '') { [Console]::Error.Write("$Text`n")
 
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).ProviderPath
 Set-Location $repository
-$app = 'ordering-api'
+if ($env:DEPLOY_REPOSITORY) { $repository = $env:DEPLOY_REPOSITORY }
+$app = if ($env:DEPLOY_APP) { $env:DEPLOY_APP } else { 'ordering-api' }
 $project = 'src/Ordering.API/Ordering.API.csproj'
+$sourceRevision = 'HEAD'
 $resourceGroup = if ($env:AZURE_RESOURCE_GROUP) { $env:AZURE_RESOURCE_GROUP } else { 'rg-software-factory-workshop' }
 $subscription = if ($env:AZURE_SUBSCRIPTION_ID) { $env:AZURE_SUBSCRIPTION_ID } else { '' }
 $suffix = ''
@@ -56,7 +65,7 @@ $weight = ''
 $timeout = '300'
 
 function Show-Usage {
-  Get-Content $PSCommandPath | Select-Object -Skip 8 -First 4 | ForEach-Object { Write-ErrorLine ($_ -replace '^# *', '') }
+  Get-Content $PSCommandPath | Select-Object -Skip 8 -First 5 | ForEach-Object { Write-ErrorLine ($_ -replace '^# *', '') }
   exit 64
 }
 
@@ -65,7 +74,7 @@ $command = if ($rest.Count -gt 0) { $rest[0] } else { '' }
 $rest = @($rest | Select-Object -Skip 1)
 if ($command -cnotin 'deploy', 'traffic', 'rollback') { Show-Usage }
 while ($rest.Count -gt 0) {
-  if ($rest[0] -cnotin '--suffix', '--change', '--revision', '--weight', '--timeout', '--resource-group', '--subscription') { Show-Usage }
+  if ($rest[0] -cnotin '--suffix', '--change', '--revision', '--weight', '--timeout', '--source', '--project', '--resource-group', '--subscription') { Show-Usage }
   if ($rest.Count -lt 2) { Show-Usage }
   switch -CaseSensitive ($rest[0]) {
     '--suffix' { $suffix = $rest[1] }
@@ -73,6 +82,8 @@ while ($rest.Count -gt 0) {
     '--revision' { $revision = $rest[1] }
     '--weight' { $weight = $rest[1] }
     '--timeout' { $timeout = $rest[1] }
+    '--source' { $sourceRevision = $rest[1] }
+    '--project' { $project = $rest[1] }
     '--resource-group' { $resourceGroup = $rest[1] }
     '--subscription' { $subscription = $rest[1] }
   }
@@ -149,14 +160,22 @@ switch ($command) {
     }
 
     $changeName = if ($change) { Split-Path -Leaf $change } else { '' }
-    Write-Line "2/4 building the Ordering API$(if ($change) { " with $changeName" })"
+    if ($app -ceq 'ordering-api' -and $sourceRevision -ceq 'HEAD') {
+      Write-Line "2/4 building the Ordering API$(if ($change) { " with $changeName" })"
+    } else {
+      Write-Line "2/4 building $project at $sourceRevision$(if ($change) { " with $changeName" })"
+    }
     $sourceDir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory $sourceDir | Out-Null
     try {
       if (-not (Test-Tool git 'git')) { Write-Line 'NOT DEPLOYED: could not copy the committed code'; exit 3 }
       $archive = "$sourceDir.zip"
-      git -C $repository archive --format=zip --output $archive HEAD
-      if ($LASTEXITCODE -ne 0) { Write-Line 'NOT DEPLOYED: could not copy the committed code'; exit 3 }
+      git -C $repository archive --format=zip --output $archive $sourceRevision
+      if ($LASTEXITCODE -ne 0) {
+        if ($sourceRevision -ceq 'HEAD') { Write-Line 'NOT DEPLOYED: could not copy the committed code' }
+        else { Write-Line "NOT DEPLOYED: $sourceRevision is not a commit of $repository" }
+        exit 3
+      }
       [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sourceDir)
       Remove-Item -Force $archive
       if ($change) {

@@ -1,0 +1,7 @@
+{
+  "type": "feature",
+  "clarity": "clear",
+  "crossCutting": "no",
+  "priority": "high",
+  "rationale": "Sorting is a small feature."
+}

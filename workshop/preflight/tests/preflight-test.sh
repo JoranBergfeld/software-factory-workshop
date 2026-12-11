@@ -290,9 +290,10 @@ mkdir -p "$nocodeql"
 for tool in "$stubs"/*; do
   case "$(basename "$tool")" in codeql | codeql.ps1) ;; *) ln -s "$tool" "$nocodeql/" ;; esac
 done
-# The PowerShell run needs pwsh itself on the PATH.
+# The PowerShell run needs pwsh on the PATH. Its own folder is added, not the folder of a
+# link to it such as /usr/local/bin, which can hold the real codeql.
 search_path="$nocodeql:/usr/bin:/bin"
-[ "$(ws_shell)" = pwsh ] && search_path="$search_path:$(dirname "$(command -v pwsh)")"
+[ "$(ws_shell)" = pwsh ] && search_path="$search_path:$(dirname "$(readlink -f "$(command -v pwsh)")")"
 output=$(
   export PATH="$search_path" STUB_STATE="$work/state" STUB_DOCKER_IMAGES="$all_images" STUB_AZ_SIGNED_IN=1 \
     PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$lanes_config" PLAYWRIGHT_BROWSERS_PATH="$browsers"

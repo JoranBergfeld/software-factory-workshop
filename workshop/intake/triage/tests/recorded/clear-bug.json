@@ -1,0 +1,6 @@
+{
+  "type": "bug",
+  "clarity": "clear",
+  "crossCutting": false,
+  "rationale": "The ticket names the endpoint, the input, the actual and expected response, and the file. Only the Catalog API changes."
+}

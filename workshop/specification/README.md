@@ -12,9 +12,9 @@ Specification has one activity.
 
 ## State labels
 
-Specification consumes `ready-for-spec`, which Classification sets on everything that is not small and clear. It sets `ready-for-build`, the label Build starts on.
+Specification consumes `ready-for-spec`, which Classification sets on everything that is not small and clear. It sets `ready-for-build`, the label Build starts on. A person sets it by approving the spec, and approval sets it only when the build-ready check passes. Approval does not set priority.
 
-The lane can resize a ticket either way, by replacing its `size:` label, without sending it back to Intake. Every resize joins the predicted-versus-actual signal that Classification is measured on.
+The lane can resize a ticket either way, by replacing its `size:` label, without sending it back to Intake. A person resizes with [resize.sh](spec-writing/README.md#resizing), and every resize is appended to the [predicted-versus-actual log](../intake/classification/predicted-vs-actual.tsv) that Classification is measured on.
 
 When an agent in this lane cannot go on, it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes the work by replacing `escalate to human` with `ready-for-spec`. Every lane escalates this way: see [escalation](../escalation/README.md).
 

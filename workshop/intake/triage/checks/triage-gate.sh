@@ -11,7 +11,8 @@
 #   posted for the reporter. Exit 0.
 # Malformed: no state label advances. needs-triage is replaced by escalate to human,
 #   and a record says what happened, what was tried and the decision needed. Exit 1.
-# Every run leaves a provenance comment. Exit 2 is a usage error and changes nothing.
+# Every run leaves a provenance comment. Exit 2 is a usage error, or a ticket that is
+# not eligible for triage (see workshop/escalation/eligible.sh), and changes nothing.
 #
 # Needs jq. TRACKER_DIR and TRACKER_NOW pass through to the tracker.
 
@@ -36,9 +37,12 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
+bash "$tracker" path "$ticket" > /dev/null || exit 2
+# Triage runs only on a ticket that carries needs-triage and not escalate to human.
+reason=$(bash "$here/../../../escalation/eligible.sh" "$ticket" triage) ||
+  { echo "triage-gate: $reason" >&2; exit 2; }
 command -v jq > /dev/null || { echo "triage-gate: jq is not installed" >&2; exit 2; }
 
-bash "$tracker" path "$ticket" > /dev/null || exit 2
 before=()
 while IFS= read -r label; do before+=("$label"); done < <(bash "$tracker" labels "$ticket")
 

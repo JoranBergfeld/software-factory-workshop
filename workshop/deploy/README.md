@@ -12,7 +12,7 @@ Deploy has three activities, and each has its own maturity curve.
 | Rollout verification | Collects and evaluates health evidence for the deployed revision. | `rollout-verification/` |
 | Release control | Decides whether exposure widens, holds or rolls back, and applies it. | `release-control/` |
 
-The local lab covers Deployment. Rollout verification and release control are taught in the optional Azure walkthrough, which needs a provisioned environment where two revisions can split traffic.
+The local lab covers Deployment. Rollout verification and release control are taught in the optional Azure walkthrough, which needs a provisioned environment where two revisions can split traffic. [workshop/azure/](../azure/README.md) provisions it before the workshop and tears it down after.
 
 ## State labels
 

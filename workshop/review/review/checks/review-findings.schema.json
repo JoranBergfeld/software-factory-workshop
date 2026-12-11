@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "workshop/review/review/checks/review-findings.schema.json",
   "title": "Review findings",
-  "description": "What the review agent returns for one candidate. record-findings.sh checks an output against these rules before it records the findings on the ticket, and the merge gate reads only recorded findings.",
+  "description": "What the review agent returns for one candidate. record-findings.sh checks an output against these rules before it records the findings on the ticket, and the merge check reads only recorded findings.",
   "type": "object",
   "additionalProperties": false,
   "required": ["summary", "findings"],

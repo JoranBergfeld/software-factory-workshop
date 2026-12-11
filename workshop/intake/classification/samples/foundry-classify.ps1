@@ -216,5 +216,5 @@ if ($answer -is [Text.Json.Nodes.JsonObject] -and $null -ne $answer['size'] -and
 }
 
 [IO.File]::WriteAllText($out, "$content`n", $utf8)
-Write-ErrorLine "foundry-classify: the model's answer is not a decision. Wrote it as it is to $out for the schema gate."
+Write-ErrorLine "foundry-classify: the model's answer is not a decision. Wrote it as it is to $out for the schema check."
 exit 1

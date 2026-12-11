@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The keyword override. It runs after the triage agent writes its output and before
-# the schema gate moves any label. When the ticket's title or body names a risk word
+# the schema check moves any label. When the ticket's title or body names a risk word
 # from risk-words.txt, it sets crossCutting to true in the output, whatever the agent
 # said, and leaves a comment that keeps the agent's value.
 # See workshop/intake/triage/README.md, "Extra work".
@@ -8,7 +8,7 @@
 #   bash workshop/intake/triage/checks/keyword-override.sh <ticket number> <output file>
 #
 # Exit 0 when it ran, whether or not it changed the output. Output that is not a JSON
-# object with crossCutting is left as it is, for the schema gate to escalate.
+# object with crossCutting is left as it is, for the schema check to escalate.
 # Exit 2 is a usage error, a missing ticket, or a risk-word list it cannot read, and
 # changes nothing.
 #
@@ -68,7 +68,7 @@ if [ -z "$found" ]; then
 fi
 
 if ! jq -s -e 'length == 1 and (.[0] | type == "object" and has("crossCutting"))' "$output_file" > /dev/null 2>&1; then
-  echo "ticket $ticket: names the risk word $found, but the output is not a triage output; left for the schema gate"
+  echo "ticket $ticket: names the risk word $found, but the output is not a triage output; left for the schema check"
   exit 0
 fi
 
@@ -81,7 +81,7 @@ fi
 digest="sha256:$(sha256sum "$output_file" | cut -d ' ' -f 1)"
 jq '.crossCutting = true' "$output_file" > "$output_file.new" && mv "$output_file.new" "$output_file"
 {
-  echo "Keyword override: the ticket names \`$found\`, a risk word in \`$words_name\`. The agent's output said \`crossCutting: $was\`. The override set it to \`true\` before the schema gate ran."
+  echo "Keyword override: the ticket names \`$found\`, a risk word in \`$words_name\`. The agent's output said \`crossCutting: $was\`. The override set it to \`true\` before the schema check ran."
   echo
   echo "Agent output before the override: $digest"
 } | bash "$tracker" comment "$ticket" keyword-override

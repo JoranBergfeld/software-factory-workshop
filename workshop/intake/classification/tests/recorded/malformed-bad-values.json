@@ -1,6 +1,7 @@
 {
   "size": "extra-large",
   "route": "review",
+  "acceptanceCriteria": "vague",
   "priority": "high",
   "rationale": "The agent returned values the schema does not allow and a field it may not set."
 }

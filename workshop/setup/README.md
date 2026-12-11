@@ -140,6 +140,8 @@ labels:
 
 The state labels mean the same on every tracker. The workshop does not use a tracker's workflow states or board columns.
 
+Scripts read this file through one reader, `config.sh` in this folder, which a Bash script sources, and `config.ps1`, which a PowerShell script dot-sources. The tracker, preflight's tracker check and `workshop/preflight/lane-on.sh` use it, so they read the fields the same way. `tests/config-test.sh` tests it.
+
 The Markdown tracker reads and writes labels through `labels`. When a lab sets `ready-for-classification`, the tracker writes the value that `map` gives for it into the field that `field` names, and reading a ticket's labels turns the stored values back into state labels. A label that `map` does not name, such as `type:bug`, is stored as it is. To see the mapping work, change a value in `map`, create a ticket with `bash workshop/tracker/tracker.sh create bug "Test"` or `pwsh workshop/tracker/tracker.ps1 create bug "Test"`, and look at the ticket file. Setup writes the mapping again when it runs, so edit the file by hand only to try this.
 
 ## The MCP configuration

@@ -1,6 +1,8 @@
 # Mitigation and recovery verification
 
-This is the lab guide for the Mitigation and recovery verification activity of the [Operate lane](../README.md). After a person approves it, the incident-response agent restores the known-good revision with the rollback tool, then runs the same checkout probe that showed the failure and attaches the result to the incident. You work through it in steps 2 to 4 and steps 8 and 9 of the [Operate lab](../README.md#lab).
+In this activity you approve a rollback and watch the incident-response agent carry it out. The agent restores the known-good revision with the rollback tool, then runs the same checkout probe that showed the failure and attaches the result to the incident. A passing probe, not the agent's word, is what makes the incident recovered.
+
+To work through it, read the next three sections for what mitigation owns and what you are given, then do steps 2 to 4 and steps 8 and 9 of the [Operate lab](../README.md#lab) in order. Every step that runs a script shows the bash command and then the PowerShell 7 command. This page is the lab guide for the Mitigation and recovery verification activity of the [Operate lane](../README.md).
 
 ## What this activity owns
 

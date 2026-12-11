@@ -1,6 +1,6 @@
 #Requires -Version 7
 # The sample risk assessment. It reads the candidate's diff and records a risk level on
-# the ticket, where the merge gate reads it: low, medium or high.
+# the ticket, where the merge check reads it: low, medium or high.
 # The PowerShell version of assess-risk.sh, which describes the levels in full.
 #
 #   high    the candidate changes a file on a path in the risk-path list

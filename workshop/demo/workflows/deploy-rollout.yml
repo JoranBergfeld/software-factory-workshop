@@ -4,7 +4,7 @@
 # Install it into the demo repository as .github/workflows/deploy-rollout.yml.
 # It is not active in the workshop repository. See workshop/demo/README.md.
 #
-# No agent runs. The runner builds the accepted revision that the merge gate named on the
+# No agent runs. The runner builds the accepted revision that the merge check named on the
 # issue, deploys it as a new revision of the Catalog API in the demo environment with no
 # traffic, and runs the Deploy lab's rollout command under the grants in
 # workshop/demo/policy/deploy-policy.yml. A verified rollout closes the issue with the

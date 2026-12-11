@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # The findings check. It checks the review agent's output against
 # review-findings.schema.json and only then records the findings on the ticket, where
-# the merge gate reads them. See workshop/review/review/README.md.
+# the merge check reads them. See workshop/review/review/README.md.
 #
 #   bash workshop/review/review/checks/record-findings.sh <ticket number> <output file> [--agent <name>]
 #
 # Valid: adds a comment from review-findings with a fenced findings block for the
 #   candidate's current revision, and the findings under it. No label changes: the
-#   merge gate decides. Exit 0.
+#   merge check decides. Exit 0.
 # Malformed: no findings are recorded. ready-for-review is replaced by escalate to
 #   human, and a record says what happened, what was tried and the decision needed.
 #   Exit 1.
@@ -99,11 +99,8 @@ now=${TRACKER_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 problems=$(validate)
 
 if [ -n "$problems" ]; then
-  bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}"
   {
-    echo "Escalated to a human by the findings check."
-    echo
-    echo "What happened: the output of the review agent \`$agent\` in \`$output_file\`, for \`$branch\` at \`$short\`, does not match the findings schema. The merge gate did not read it."
+    echo "What happened: the output of the review agent \`$agent\` in \`$output_file\`, for \`$branch\` at \`$short\`, does not match the findings schema. The merge check did not read it."
     echo
     printf '%s\n' "$problems" | sed 's/^/- /'
     echo
@@ -123,7 +120,7 @@ if [ -n "$problems" ]; then
     echo "labels-after: $(join "escalate to human" "${kept[@]}")"
     echo "at: $now"
     echo '```'
-  } | bash "$tracker" comment "$ticket" review-findings
+  } | bash "$here/../../../escalation/escalate.sh" "$ticket" ready-for-review review-findings --by "the findings check" > /dev/null
   echo "ticket $ticket: ready-for-review -> escalate to human (the review findings do not match the schema)"
   printf '%s\n' "$problems" | sed 's/^/  /'
   exit 1

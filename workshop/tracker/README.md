@@ -91,7 +91,7 @@ The triage lab calls only these commands, so it runs the same way on every track
 
 The commands read labels and write them through the same label mapping. On Azure DevOps the labels are tags, and on Jira `escalate to human` is stored as `escalate-to-human`. The token comes from the environment variable that `tracker-token-variable` in `workshop/config.yml` names. `hosted/` holds the REST requests for each tracker, in a bash script that `tracker.sh` loads and a PowerShell script that `tracker.ps1` loads. `tracker.sh` needs `jq` and `tracker.ps1` does not. Both need `gh` for GitHub Issues and `curl` for Azure DevOps and Jira, and stop with a line that names the tool when it is missing. The pages in [workshop/setup/](../setup/README.md#tracker) describe each tracker.
 
-`tests/hosted-test.sh` runs the commands and the triage lab against stand-ins for `gh` and `curl`, kept in `tests/stand-ins/`. The stand-ins are bash scripts. For the PowerShell run, `ws_shim` in `workshop/test-helpers.sh` writes a `.ps1` beside each one, because PowerShell on Windows does not run a bash script that has no extension.
+`tests/hosted-test.sh` runs the commands and the triage lab against stand-ins for `gh` and `curl`, kept in `tests/stubs/`. The stand-ins are bash scripts. For the PowerShell run, `ws_shim` in `workshop/test-helpers.sh` writes a `.ps1` beside each one, because PowerShell on Windows does not run a bash script that has no extension.
 
 ## Issue forms
 

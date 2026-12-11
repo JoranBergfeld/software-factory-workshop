@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests the optional work of the Review lab: the sample risk assessment, which reads the
-# candidate's diff against the human-owned risk-path list, and the merge gate's
+# candidate's diff against the human-owned risk-path list, and the merge check's
 # auto-merge rules, which let one category merge without approval when its risk is
 # within the policy.
 # Run from anywhere: bash workshop/review/review/tests/risk-test.sh
@@ -138,7 +138,7 @@ assess
 [ "$code" = 2 ] && [ "$(tracker show 1)" = "$before" ] || fail "no list: exited $code, expected 2 and no change: $output"
 
 
-# The merge gate's auto-merge rules.
+# The merge check's auto-merge rules.
 policy="$work/policy.yml"
 printf 'required-checks: tests\nreview-findings: required\napprovals: 1\nauto-merge: bug/small\nauto-merge-risk: low\n' > "$policy"
 run_gate() {

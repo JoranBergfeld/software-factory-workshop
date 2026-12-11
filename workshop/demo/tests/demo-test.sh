@@ -118,7 +118,7 @@ run triage-clear triage "$recorded/triage.json"
 [ "$code" = 0 ] || fail "triage: a step exited $code: $output"
 has "triage" "$calls" "gh [issue] [edit] [7] [--add-label] [ready-for-classification] [--add-label] [type:feature] [--remove-label] [needs-triage]"
 has "triage" "$calls" "activity: triage"
-has "triage" "$calls" "schema-gate: passed"
+has "triage" "$calls" "schema-check: passed"
 has "triage" "$calls" "decision: ready-for-classification"
 [ "$(printf '%s\n' "$calls" | grep -n -F '[comment]' | head -1 | cut -d: -f1)" -lt \
   "$(printf '%s\n' "$calls" | grep -n -F '[edit]' | head -1 | cut -d: -f1)" ] ||
@@ -148,7 +148,7 @@ has "malformed" "$calls" "gh [issue] [edit] [7] [--add-label] [escalate to human
 lacks "malformed" "$calls" "[ready-for-classification]"
 has "malformed" "$calls" "What happened:"
 has "malformed" "$calls" "Decision needed:"
-has "malformed" "$calls" "schema-gate: failed"
+has "malformed" "$calls" "schema-check: failed"
 has "malformed" "$output" "escalate to human"
 
 # A malformed classification output escalates the same way.

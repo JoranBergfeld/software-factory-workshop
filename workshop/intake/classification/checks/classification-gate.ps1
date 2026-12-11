@@ -9,8 +9,10 @@
 # one with ready-for-classification and without escalate to human. On any other ticket,
 # such as one on needs-info, it changes nothing and exits 2.
 # Valid: ready-for-classification becomes size:<size> and one route label,
-#   ready-for-build for a small ticket that is not cross-cutting and ready-for-spec for
-#   everything else. The agent's prediction is posted as its comment. Exit 0.
+#   ready-for-build for a small ticket that is not cross-cutting and whose acceptance
+#   criteria are clear, and ready-for-spec for everything else. The output says the
+#   criteria are unclear with "acceptanceCriteria": "unclear"; without the field they are
+#   clear. The agent's prediction is posted as its comment. Exit 0.
 # Malformed, or a route that breaks the routing rule: no state label advances.
 #   ready-for-classification is replaced by escalate to human, and a record says what
 #   happened, what was tried and the decision needed. Exit 1.
@@ -24,6 +26,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $utf8
 $tracker = Join-Path $PSScriptRoot '../../../tracker/tracker.ps1'
 $eligible = Join-Path $PSScriptRoot '../../../escalation/eligible.ps1'
+$escalate = Join-Path $PSScriptRoot '../../../escalation/escalate.ps1'
 $schemaName = 'workshop/intake/classification/checks/classification-output.schema.json'
 
 function Write-Line([string]$Text) { [Console]::Out.Write("$Text`n") }
@@ -102,7 +105,7 @@ function Get-Value([string]$Name) {
   $text.Replace("`r", '').TrimEnd("`n")
 }
 
-function Add-Provenance([string]$Gate, [string]$Decision, [string]$Predicted, [string]$Rationale) {
+function Add-Provenance([string]$Result, [string]$Decision, [string]$Predicted, [string]$Rationale) {
   $digest = 'none'
   if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
     $digest = 'sha256:' + (Get-FileHash -LiteralPath $outputFile -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -115,7 +118,7 @@ function Add-Provenance([string]$Gate, [string]$Decision, [string]$Predicted, [s
     '```provenance'
     'activity: classification'
     "agent: $agent"
-    "schema-gate: $Gate"
+    "schema-check: $Result"
     "decision: $Decision"
     "size: $Predicted"
     "labels-before: $($before -join ', ')"
@@ -130,19 +133,19 @@ function Add-Provenance([string]$Gate, [string]$Decision, [string]$Predicted, [s
 $crossCutting = $before -ccontains 'cross-cutting'
 
 # Returns one line per rule the output breaks. Returns nothing for a valid output.
-# The routing rule is checked here too: small work that is not cross-cutting goes to
-# build, and everything else goes to spec.
+# The routing rule is checked here too: small work that is not cross-cutting and has
+# clear acceptance criteria goes to build, and everything else goes to spec.
 function Get-Problems {
   if (-not (Test-Path -LiteralPath $outputFile -PathType Leaf)) {
     return "the output file $outputFile does not exist"
   }
   $root = Read-Output
   if ($null -eq $root) {
-    return 'the output is not valid JSON: the gate expects exactly one JSON object'
+    return 'the output is not valid JSON: the schema check expects exactly one JSON object'
   }
   if ($root.ValueKind -ne 'Object') { return 'the output is not a JSON object' }
   $fields = Get-Fields $root
-  $known = @('size', 'route', 'examples', 'rationale')
+  $known = @('size', 'route', 'acceptanceCriteria', 'examples', 'rationale')
   foreach ($field in @('size', 'route', 'rationale')) {
     if (-not $fields.Contains($field)) { "$field is missing" }
   }
@@ -156,6 +159,9 @@ function Get-Problems {
   }
   if ($fields.Contains('route') -and -not (Test-OneOf $fields['route'] @('build', 'spec'))) {
     'route must be build or spec'
+  }
+  if ($fields.Contains('acceptanceCriteria') -and -not (Test-OneOf $fields['acceptanceCriteria'] @('clear', 'unclear'))) {
+    'acceptanceCriteria must be clear or unclear'
   }
   if ($fields.Contains('examples')) {
     $examples = $fields['examples']
@@ -171,27 +177,27 @@ function Get-Problems {
   $size = if ($fields.Contains('size') -and $fields['size'].ValueKind -eq 'String') { $fields['size'].GetString() } else { $null }
   if ($toBuild -and $crossCutting) { 'route must be spec for a cross-cutting ticket' }
   if ($toBuild -and $size -cin 'medium', 'large') { "route must be spec when the size is $size" }
-  if ($toSpec -and $size -ceq 'small' -and -not $crossCutting) { 'route must be build for a small ticket that is not cross-cutting' }
+  $unclear = $fields.Contains('acceptanceCriteria') -and (Test-OneOf $fields['acceptanceCriteria'] @('unclear'))
+  if ($toBuild -and $unclear) { 'route must be spec when the acceptance criteria are unclear' }
+  if ($toSpec -and $size -ceq 'small' -and -not $crossCutting -and -not $unclear) { 'route must be build for a small ticket that is not cross-cutting and has clear acceptance criteria' }
 }
 
 $problems = @(Get-Problems | ForEach-Object { $_.Replace("`r", '') -split "`n" })
 $kept = @($before | Where-Object { $_ -ne 'ready-for-classification' })
 
 if ($problems.Count -gt 0) {
-  [void](Invoke-Workshop $tracker (@('set-labels', $ticket, 'escalate to human') + $kept))
-  Add-Comment 'classification-gate' (@(
-      'Escalated to a human by the classification schema gate.'
-      ''
-      "What happened: the output of the agent ``$agent`` in ``$outputFile`` failed the schema gate."
+  $record = (@(
+      "What happened: the output of the agent ``$agent`` in ``$outputFile`` failed the schema check."
       ''
     ) + ($problems | ForEach-Object { "- $_" }) + @(
       ''
-      "What was tried: the gate checked the output against ``$schemaName`` and the routing rule. No state label advanced and no size label was set: ``ready-for-classification`` was replaced by ``escalate to human``."
+      "What was tried: the schema check checked the output against ``$schemaName`` and the routing rule. No state label advanced and no size label was set: ``ready-for-classification`` was replaced by ``escalate to human``."
       ''
       'Decision needed: set the size and the route by hand, or run the classification agent again. To run classification again, replace `escalate to human` with `ready-for-classification`.'
-    ))
+    )) -join "`n"
+  [void](Invoke-Workshop $escalate @($ticket, 'ready-for-classification', 'classification-gate', '--by', 'the classification schema check') -InputText "$record`n")
   Add-Provenance failed escalated none (($problems -join ';').Replace(';', '; '))
-  Write-Line "ticket ${ticket}: ready-for-classification -> escalate to human (schema gate failed)"
+  Write-Line "ticket ${ticket}: ready-for-classification -> escalate to human (schema check failed)"
   foreach ($problem in $problems) { Write-Line "  $problem" }
   exit 1
 }
@@ -203,6 +209,7 @@ $fields = Get-Fields (Read-Output)
 $examples = if ($fields.Contains('examples') -and $fields['examples'].ValueKind -eq 'Array') {
   (@($fields['examples'].EnumerateArray() | ForEach-Object { $_.GetString() }) -join ', ').Replace("`r", '').TrimEnd("`n")
 } else { '' }
+$criteria = if ($fields.Contains('acceptanceCriteria')) { Get-Value acceptanceCriteria } else { '' }
 $routeLabel = "ready-for-$route"
 
 [void](Invoke-Workshop $tracker (@('set-labels', $ticket, $routeLabel) + $kept + @("size:$size")))
@@ -211,6 +218,7 @@ Add-Comment $agent @(
   ''
   "Route: $route"
   ''
+  if ($criteria) { "Acceptance criteria: $criteria"; '' }
   "Examples: $(if ($examples) { $examples } else { 'none' })"
   ''
   "Rationale: $rationale"

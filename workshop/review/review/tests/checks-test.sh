@@ -51,7 +51,7 @@ done
 # A copy of the checkpoint with the sample checks active.
 active=$work/active
 mkdir -p "$active/workshop"
-cp -R workshop/tracker workshop/escalation workshop/review "$active/workshop/"
+cp -R workshop/tracker workshop/escalation workshop/review workshop/setup "$active/workshop/"
 cp "$review"/samples/required/*.sh "$review"/samples/required/*.ps1 "$active/$review/checks/required/"
 run_checks() {
   output=$(ws_run "$active/$review/checks/run-checks.sh" "${1:-1}" 2>&1)
@@ -146,7 +146,7 @@ esac
 approve
 run_gate
 [ "$code" = 1 ] && [ "$labels" = ready-for-build ] || fail "uncovered change: the gate exited $code with labels '$labels', expected 1 and ready-for-build"
-case "$ticket" in *"Returned to Build by the merge gate"*'The check `coverage` failed'*"Missing lines 4"*) ;; *) fail "uncovered change: the gate's findings do not name the coverage failure" ;; esac
+case "$ticket" in *"Returned to Build by the merge check"*'The check `coverage` failed'*"Missing lines 4"*) ;; *) fail "uncovered change: the gate's findings do not name the coverage failure" ;; esac
 
 # The vulnerable change fails the scan, which names the rule and the line.
 fresh vulnerable

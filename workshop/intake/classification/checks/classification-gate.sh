@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The classification schema gate. It checks a classification agent's output against
+# The classification schema check. It checks a classification agent's output against
 # classification-output.schema.json and only then changes the ticket's labels.
 # See workshop/intake/classification/README.md.
 #
@@ -9,8 +9,10 @@
 # one with ready-for-classification and without escalate to human. On any other ticket,
 # such as one on needs-info, it changes nothing and exits 2.
 # Valid: ready-for-classification becomes size:<size> and one route label,
-#   ready-for-build for a small ticket that is not cross-cutting and ready-for-spec for
-#   everything else. The agent's prediction is posted as its comment. Exit 0.
+#   ready-for-build for a small ticket that is not cross-cutting and whose acceptance
+#   criteria are clear, and ready-for-spec for everything else. The output says the
+#   criteria are unclear with "acceptanceCriteria": "unclear"; without the field they are
+#   clear. The agent's prediction is posted as its comment. Exit 0.
 # Malformed, or a route that breaks the routing rule: no state label advances.
 #   ready-for-classification is replaced by escalate to human, and a record says what
 #   happened, what was tried and the decision needed. Exit 1.
@@ -22,6 +24,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 tracker="$here/../../../tracker/tracker.sh"
+escalate="$here/../../../escalation/escalate.sh"
 schema_name=workshop/intake/classification/checks/classification-output.schema.json
 
 usage() {
@@ -61,7 +64,7 @@ value() {
 }
 
 provenance() {
-  local gate=$1 decision=$2 predicted=$3 rationale=$4 digest
+  local result=$1 decision=$2 predicted=$3 rationale=$4 digest
   digest="none"
   [ -f "$output_file" ] && digest="sha256:$(sha256sum "$output_file" | cut -d ' ' -f 1)"
   local after=()
@@ -72,7 +75,7 @@ provenance() {
     echo '```provenance'
     echo "activity: classification"
     echo "agent: $agent"
-    echo "schema-gate: $gate"
+    echo "schema-check: $result"
     echo "decision: $decision"
     echo "size: $predicted"
     echo "labels-before: $(join "${before[@]}")"
@@ -90,19 +93,19 @@ for label in "${before[@]}"; do
 done
 
 # Prints one line per rule the output breaks. Prints nothing for a valid output.
-# The routing rule is checked here too: small work that is not cross-cutting goes to
-# build, and everything else goes to spec.
+# The routing rule is checked here too: small work that is not cross-cutting and has
+# clear acceptance criteria goes to build, and everything else goes to spec.
 validate() {
   if [ ! -f "$output_file" ]; then
     echo "the output file $output_file does not exist"
     return
   fi
   if ! jq -s -e 'length == 1' "$output_file" > /dev/null 2>&1; then
-    echo "the output is not valid JSON: the gate expects exactly one JSON object"
+    echo "the output is not valid JSON: the schema check expects exactly one JSON object"
     return
   fi
   jq -r --argjson crossCutting "$cross_cutting" '
-    def fields: ["size", "route", "examples", "rationale"];
+    def fields: ["size", "route", "acceptanceCriteria", "examples", "rationale"];
     def text: type == "string" and length > 0;
     if type != "object" then "the output is not a JSON object"
     else
@@ -110,11 +113,13 @@ validate() {
       (keys[] | select(. as $key | fields | index($key) | not) | "\(.) is not a field of the classification output"),
       (select(has("size") and (.size | IN("small", "medium", "large") | not)) | "size must be one of small, medium, large"),
       (select(has("route") and (.route | IN("build", "spec") | not)) | "route must be build or spec"),
+      (select(has("acceptanceCriteria") and (.acceptanceCriteria | IN("clear", "unclear") | not)) | "acceptanceCriteria must be clear or unclear"),
       (select(has("examples") and ((.examples | type) != "array" or any(.examples[]; text | not))) | "examples must be a list of example ids"),
       (select(has("rationale") and (.rationale | text | not)) | "rationale must be a non-empty string"),
       (select(.route == "build" and $crossCutting) | "route must be spec for a cross-cutting ticket"),
       (select(.route == "build" and (.size | IN("medium", "large"))) | "route must be spec when the size is \(.size)"),
-      (select(.route == "spec" and .size == "small" and ($crossCutting | not)) | "route must be build for a small ticket that is not cross-cutting")
+      (select(.route == "build" and .acceptanceCriteria == "unclear") | "route must be spec when the acceptance criteria are unclear"),
+      (select(.route == "spec" and .size == "small" and ($crossCutting | not) and .acceptanceCriteria != "unclear") | "route must be build for a small ticket that is not cross-cutting and has clear acceptance criteria")
     end
   ' "$output_file" | tr -d '\r'
 }
@@ -127,20 +132,17 @@ for label in "${before[@]}"; do
 done
 
 if [ -n "$problems" ]; then
-  bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}"
   {
-    echo "Escalated to a human by the classification schema gate."
-    echo
-    echo "What happened: the output of the agent \`$agent\` in \`$output_file\` failed the schema gate."
+    echo "What happened: the output of the agent \`$agent\` in \`$output_file\` failed the schema check."
     echo
     printf '%s\n' "$problems" | sed 's/^/- /'
     echo
-    echo "What was tried: the gate checked the output against \`$schema_name\` and the routing rule. No state label advanced and no size label was set: \`ready-for-classification\` was replaced by \`escalate to human\`."
+    echo "What was tried: the schema check checked the output against \`$schema_name\` and the routing rule. No state label advanced and no size label was set: \`ready-for-classification\` was replaced by \`escalate to human\`."
     echo
     echo "Decision needed: set the size and the route by hand, or run the classification agent again. To run classification again, replace \`escalate to human\` with \`ready-for-classification\`."
-  } | bash "$tracker" comment "$ticket" classification-gate
+  } | bash "$escalate" "$ticket" ready-for-classification classification-gate --by "the classification schema check" > /dev/null
   provenance failed escalated none "$(printf '%s\n' "$problems" | paste -s -d ';' - | sed 's/;/; /g')"
-  echo "ticket $ticket: ready-for-classification -> escalate to human (schema gate failed)"
+  echo "ticket $ticket: ready-for-classification -> escalate to human (schema check failed)"
   printf '%s\n' "$problems" | sed 's/^/  /'
   exit 1
 fi
@@ -149,6 +151,7 @@ size=$(value .size)
 route=$(value .route)
 rationale=$(value .rationale)
 examples=$(value '(.examples // []) | join(", ")')
+criteria=$(value '.acceptanceCriteria // ""')
 route_label=ready-for-$route
 
 bash "$tracker" set-labels "$ticket" "$route_label" "${kept[@]}" "size:$size"
@@ -157,6 +160,10 @@ bash "$tracker" set-labels "$ticket" "$route_label" "${kept[@]}" "size:$size"
   echo
   echo "Route: $route"
   echo
+  if [ -n "$criteria" ]; then
+    echo "Acceptance criteria: $criteria"
+    echo
+  fi
   echo "Examples: ${examples:-none}"
   echo
   echo "Rationale: $rationale"

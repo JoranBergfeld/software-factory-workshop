@@ -90,7 +90,7 @@ foreach ($line in $ticketLines) {
   if ($line.StartsWith('### ')) { $gate = $line.StartsWith('### classification-gate, ') }
   if ($gate -and $line -ceq '```provenance') { $inside = $true; $passed = $false; $size = ''; continue }
   if ($inside -and $line -ceq '```') { $inside = $false; if ($passed) { $predicted = $size }; continue }
-  if ($inside -and $line -ceq 'schema-gate: passed') { $passed = $true }
+  if ($inside -and $line -cin 'schema-check: passed', 'schema-gate: passed') { $passed = $true }
   if ($inside -and $line.StartsWith('size: ')) { $size = $line.Substring(6) }
 }
 # A ticket classification did not size predicts what the first resize recorded, and

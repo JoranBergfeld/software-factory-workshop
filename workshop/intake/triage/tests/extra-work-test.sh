@@ -4,7 +4,7 @@
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test calls a model. Each test imports seeded tickets into an empty tracker,
-# runs the keyword override and the schema gate with a recorded output, and asserts
+# runs the keyword override and the schema check with a recorded output, and asserts
 # the labels and comments the ticket ends with.
 
 set -u
@@ -113,7 +113,7 @@ output=$(ws_run "$override" 1 "$work/already.json" 2>&1)
 cmp -s "$work/already.json" "$recorded/cross-cutting-change.json" || fail "already: the override changed the output"
 case "$output" in *"already says crossCutting true"*) ;; *) fail "already: the override printed '$output'" ;; esac
 
-# Malformed output is left for the schema gate, which escalates it.
+# Malformed output is left for the schema check, which escalates it.
 fresh malformed "$extra/payment-status-page.md"
 cp "$recorded/malformed-prose.txt" "$work/prose.txt"
 ws_run "$override" 1 "$work/prose.txt" > /dev/null 2>&1 || fail "malformed: the override failed on prose"

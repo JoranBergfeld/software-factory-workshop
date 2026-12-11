@@ -1,7 +1,7 @@
 #Requires -Version 7
 # The findings check. It checks the review agent's output against
 # review-findings.schema.json and only then records the findings on the ticket, where
-# the merge gate reads them. See workshop/review/review/README.md.
+# the merge check reads them. See workshop/review/review/README.md.
 # The PowerShell version of record-findings.sh. It reads JSON with ConvertFrom-Json and
 # needs no jq.
 #
@@ -9,7 +9,7 @@
 #
 # Valid: adds a comment from review-findings with a fenced findings block for the
 #   candidate's current revision, and the findings under it. No label changes: the
-#   merge gate decides. Exit 0.
+#   merge check decides. Exit 0.
 # Malformed: no findings are recorded. ready-for-review is replaced by escalate to
 #   human, and a record says what happened, what was tried and the decision needed.
 #   Exit 1.
@@ -107,11 +107,8 @@ $script:review = $null
 $problems = @(Get-Problems | ForEach-Object { $_.Replace("`r", '') })
 
 if ($problems.Count -gt 0) {
-  $null = Invoke-Workshop $tracker (@('set-labels', $ticket, 'escalate to human') + $kept)
   $lines = @(
-    'Escalated to a human by the findings check.'
-    ''
-    "What happened: the output of the review agent ``$agent`` in ``$outputFile``, for ``$branch`` at ``$short``, does not match the findings schema. The merge gate did not read it."
+    "What happened: the output of the review agent ``$agent`` in ``$outputFile``, for ``$branch`` at ``$short``, does not match the findings schema. The merge check did not read it."
     ''
     $problems | ForEach-Object { "- $_" }
     ''
@@ -132,7 +129,7 @@ if ($problems.Count -gt 0) {
     "at: $now"
     '```'
   )
-  $null = Invoke-Workshop $tracker @('comment', $ticket, 'review-findings') -InputText (($lines -join "`n") + "`n")
+  $null = Invoke-Workshop (Join-Path $PSScriptRoot ../../../escalation/escalate.ps1) @($ticket, 'ready-for-review', 'review-findings', '--by', 'the findings check') -InputText (($lines -join "`n") + "`n") -Silent
   Write-Line "ticket ${ticket}: ready-for-review -> escalate to human (the review findings do not match the schema)"
   foreach ($problem in $problems) { Write-Line "  $problem" }
   exit 1

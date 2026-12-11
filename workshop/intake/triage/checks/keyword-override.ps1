@@ -101,7 +101,7 @@ if ($found -eq '') {
 $output = $null
 try { $output = [Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText($outputFile)) } catch { }
 if ($output -isnot [Text.Json.Nodes.JsonObject] -or -not $output.ContainsKey('crossCutting')) {
-  Write-Line "ticket ${ticket}: names the risk word $found, but the output is not a triage output; left for the schema gate"
+  Write-Line "ticket ${ticket}: names the risk word $found, but the output is not a triage output; left for the schema check"
   exit 0
 }
 
@@ -119,7 +119,7 @@ $options.WriteIndented = $true
 $options.Encoder = [Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
 [IO.File]::WriteAllText($outputFile, $output.ToJsonString($options).Replace("`r`n", "`n") + "`n", $utf8)
 $comment = @(
-  "Keyword override: the ticket names ``$found``, a risk word in ``$wordsName``. The agent's output said ``crossCutting: $was``. The override set it to ``true`` before the schema gate ran."
+  "Keyword override: the ticket names ``$found``, a risk word in ``$wordsName``. The agent's output said ``crossCutting: $was``. The override set it to ``true`` before the schema check ran."
   ''
   "Agent output before the override: $digest"
 ) -join "`n"

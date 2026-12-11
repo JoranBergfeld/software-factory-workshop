@@ -35,7 +35,7 @@ A row gets a link to its lab guide when the guide is added.
 | --- | --- | --- |
 | | Workshop setup | `workshop/setup/` |
 | | Preflight | [workshop/preflight/](preflight/README.md) |
-| | Greenfield introduction | `workshop/greenfield/` |
+| | Greenfield introduction | [workshop/greenfield/](greenfield/README.md) |
 | Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
 | Intake | Classification | `workshop/intake/classification/` |
 | Specification | Spec writing | `workshop/specification/spec-writing/` |
@@ -183,3 +183,4 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
 | Slides | `bash workshop/slides/tests/slides-test.sh` |
+| Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |

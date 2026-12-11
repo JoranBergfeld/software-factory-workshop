@@ -10,6 +10,8 @@
 #   bash workshop/tracker/tracker.sh labels <number>                      one label per line
 #   bash workshop/tracker/tracker.sh set-labels <number> [<label>...]     replaces every label
 #   bash workshop/tracker/tracker.sh comment <number> <author>            reads the comment from stdin
+#   bash workshop/tracker/tracker.sh state <number>                       prints open or closed
+#   bash workshop/tracker/tracker.sh close <number>                       closes the ticket
 #
 # TRACKER_DIR overrides the tickets folder. TRACKER_NOW overrides the time stamped on comments.
 
@@ -138,8 +140,24 @@ case "$command" in
       printf '\n### %s, %s\n\n%s\n' "$2" "$now" "$text"
     } >> "$path"
     ;;
+  state)
+    path=$(ticket_path "${1:-}") || exit 2
+    state=$(field "$path" state)
+    echo "${state:-open}"
+    ;;
+  close)
+    path=$(ticket_path "${1:-}") || exit 2
+    # A closed ticket has the line state: closed after its labels.
+    awk '
+      NR == 1 && $0 == "---" { inside = 1; print; next }
+      inside && index($0, "state:") == 1 { next }
+      inside && $0 == "---" { if (!written) print "state: closed"; inside = 0; print; next }
+      { print }
+      inside && ($0 == "labels:" || index($0, "labels: ") == 1) { print "state: closed"; written = 1 }
+    ' "$path" > "$path.new" && mv "$path.new" "$path"
+    ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     [ -z "$command" ] || exit 2
     ;;
 esac

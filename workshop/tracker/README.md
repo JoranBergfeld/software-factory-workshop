@@ -41,8 +41,10 @@ Run them from the repository root.
 | `bash workshop/tracker/tracker.sh labels <number>` | Prints the ticket's labels, one per line. |
 | `bash workshop/tracker/tracker.sh set-labels <number> <label>...` | Replaces every label on the ticket with the ones given. Quote a label with a space in it. |
 | `echo "<text>" \| bash workshop/tracker/tracker.sh comment <number> <author>` | Adds a comment, stamped with the author and the time in UTC. |
+| `bash workshop/tracker/tracker.sh state <number>` | Prints `open` or `closed`. |
+| `bash workshop/tracker/tracker.sh close <number>` | Closes the ticket. It keeps its labels and comments. |
 
-A new ticket, created or imported, starts with `needs-triage` and no other label.
+A new ticket, created or imported, starts with `needs-triage` and no other label. It is open until it is closed. A closed ticket has the line `state: closed` in its front matter, under the labels. Deploy closes a ticket when its rollout finishes.
 
 `TRACKER_DIR` points the commands at another tickets folder. The tests use it so that they never touch `tickets/`.
 

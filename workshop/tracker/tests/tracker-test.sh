@@ -75,8 +75,21 @@ case "$list" in
   *) fail "list does not show ticket 4: $list" ;;
 esac
 
+# A ticket is open until it is closed. Closing keeps its labels and comments.
+[ "$(tracker state 4)" = open ] || fail "a new ticket has state '$(tracker state 4)', expected open"
+tracker set-labels 4 ready-for-deploy
+echo "Rolled out." | tracker comment 4 rollout-gate
+tracker close 4 || fail "close exited non-zero"
+[ "$(tracker state 4)" = closed ] || fail "a closed ticket has state '$(tracker state 4)', expected closed"
+[ "$(tracker labels 4)" = ready-for-deploy ] || fail "close changed the labels to '$(tracker labels 4)'"
+grep -q -F 'Rolled out.' "$TRACKER_DIR"/4-*.md || fail "close lost the comments"
+tracker close 4 || fail "closing a closed ticket exited non-zero"
+[ "$(grep -c '^state:' "$TRACKER_DIR"/4-*.md)" = 1 ] || fail "closing twice wrote the state twice"
+[ "$(tracker state 3)" = open ] || fail "closing ticket 4 closed ticket 3"
+
 # An unknown ticket is an error.
 tracker labels 99 > /dev/null 2>&1 && fail "labels accepted an unknown ticket"
+tracker close 99 > /dev/null 2>&1 && fail "close accepted an unknown ticket"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

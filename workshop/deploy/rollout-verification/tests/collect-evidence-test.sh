@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the sample evidence collector of the Azure walkthrough through its command
 # line: the evidence file it writes, the line it prints and its exit code. The
-# evidence is then handed to the sample release policy, as the rollout gate does.
+# evidence is then handed to the sample release policy, as the rollout command does.
 # Run from anywhere: bash workshop/deploy/rollout-verification/tests/collect-evidence-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #

@@ -42,8 +42,8 @@ A row gets a link to its lab guide when the guide is added.
 | Build | Implementation | `workshop/build/implementation/` |
 | Review | Review | `workshop/review/review/` |
 | Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
-| Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
-| Deploy | Release control | `workshop/deploy/release-control/` |
+| Deploy | Rollout verification | [workshop/deploy/rollout-verification/](deploy/rollout-verification/README.md) |
+| Deploy | Release control | [workshop/deploy/release-control/](deploy/release-control/README.md) |
 | Operate | Investigation | `workshop/operate/investigation/` |
 | Operate | Mitigation | `workshop/operate/mitigation/` |
 | Operate | Prevention handoff | `workshop/operate/prevention-handoff/` |
@@ -182,6 +182,10 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
+| Starter deployment script for Azure | `bash workshop/deploy/deployment/tests/deploy-revision-test.sh` |
+| Evidence collector | `bash workshop/deploy/rollout-verification/tests/collect-evidence-test.sh` |
+| Release policy | `bash workshop/deploy/release-control/tests/release-policy-test.sh` |
+| Rollout command and the recorded walkthrough runs | `bash workshop/deploy/release-control/tests/rollout-test.sh` |
 | Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
 | Slides | `bash workshop/slides/tests/slides-test.sh` |
 | Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |

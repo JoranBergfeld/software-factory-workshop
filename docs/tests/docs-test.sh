@@ -114,6 +114,17 @@ if [ -f workshop/deploy/README.md ]; then
     grep -q -E "^\| $activity \| " workshop/deploy/README.md ||
       fail "workshop/deploy/README.md has no table row for $activity"
   done
+  # The Azure walkthrough has numbered steps, and the guided checkpoint links to
+  # the recorded output of both runs.
+  for heading in '## Azure walkthrough' '## Guided checkpoint' '## Optional'; do
+    grep -q -x -F "$heading" workshop/deploy/README.md || fail "workshop/deploy/README.md has no section: $heading"
+  done
+  tr -d '\r' < workshop/deploy/README.md | awk '/^## Azure walkthrough$/ { inside = 1; next } /^## / { inside = 0 } inside && /^[0-9]+\. /' |
+    grep -q . || fail "workshop/deploy/README.md has no numbered steps in the Azure walkthrough"
+  for run in healthy-run.txt failing-run.txt; do
+    grep -q -F "](release-control/tests/recorded/$run)" workshop/deploy/README.md ||
+      fail "the guided checkpoint in workshop/deploy/README.md does not link to $run"
+  done
 else
   fail "missing file: workshop/deploy/README.md"
 fi
@@ -132,7 +143,7 @@ else
 fi
 
 # Every lab guide has the sections of the lab guide layout, in order.
-for guide in workshop/deploy/deployment/README.md; do
+for guide in workshop/deploy/deployment/README.md workshop/deploy/rollout-verification/README.md workshop/deploy/release-control/README.md; do
   if [ ! -f "$guide" ]; then
     fail "missing file: $guide"
     continue

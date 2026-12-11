@@ -41,7 +41,17 @@ The round limit is the `review` entry in [limits.yml](../../escalation/limits.ym
 | [samples/merge-policy.yml](samples/merge-policy.yml) | A complete merge-gate policy, to compare yours with |
 | [seed/clean-change.md](seed/clean-change.md) | The ticket of the clean seeded change: Catalog API answers 500 for a negative page index |
 | [seed/clean-change.patch](seed/clean-change.patch) | The clean change: a 400 for a negative page index in `src/Catalog.API`, with a functional test |
+| [samples/required/coverage.sh](samples/required/coverage.sh) | The diff-coverage check, which you add to the runner in the lab |
+| [samples/required/security.sh](samples/required/security.sh) | The security scan, which you add to the runner in the lab |
+| [../coverage.yml](../coverage.yml) | The diff-coverage threshold, 100. A person owns it. |
+| [seed/uncovered-change.md](seed/uncovered-change.md) | The ticket of the change with uncovered lines: a batch request may ask for any number of items |
+| [seed/uncovered-change.patch](seed/uncovered-change.patch) | The change with uncovered lines: a 400 for more than 50 ids, with no test for the 400 |
+| [seed/vulnerable-change.md](seed/vulnerable-change.md) | The ticket of the vulnerable change: there is no name search that ignores case |
+| [seed/vulnerable-change.patch](seed/vulnerable-change.patch) | The vulnerable change: a search endpoint that builds SQL from the request, with a functional test |
 | [tests/review-test.sh](tests/review-test.sh) | The test of the runner and the gate. It uses a throwaway repository and runs no dotnet. |
+| [tests/checks-test.sh](tests/checks-test.sh) | The test of the two sample checks. It runs diff-cover, and reads CodeQL's output from [tests/recorded/](tests/recorded/) instead of running CodeQL. |
+
+The coverage run, the scan and the seeded changes use eShop's Catalog API, the service the lab works on. The Catalog functional tests reference `Microsoft.Testing.Extensions.CodeCoverage`, the test platform's coverage extension, so that the coverage check can ask them for Cobertura.
 
 ### The checks runner
 
@@ -89,6 +99,32 @@ The gate refuses a policy with any other rule, such as `waive: tests`, and chang
 
 It merges in the folder where `main` is checked out, or in a temporary checkout of `main` when no folder has it. Every decision leaves a provenance comment from `merge-gate` with the decision, the candidate and revision, the check results, the approvers, the SHA-256 digest of the policy, the round, the labels before and after and, on a merge, the merge commit.
 
+### The diff-coverage check
+
+`samples/required/coverage.sh` runs the Catalog functional tests with the test platform's built-in coverage, `dotnet test --project tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj --coverage --coverage-output-format cobertura`, and gives the Cobertura files to [diff-cover](https://github.com/Bachmann1234/diff_cover). diff-cover compares the candidate's revision with its base and counts the changed and added lines that a test exercised. Lines in files the coverage run does not measure, such as the tests themselves, are left out. The check fails when the share is below the threshold, and its output names the uncovered lines of each file, in the form `<file> (<share>%): Missing lines <numbers>`.
+
+The base is a commit in the local repository, so the check needs no git remote. diff-cover 12.0.0 was run on a repository with no remote, with the base given as a commit and as `main`, and it reported the uncovered lines in both cases.
+
+The threshold is `diff-coverage: 100` in [workshop/review/coverage.yml](../coverage.yml): every changed or added line must be exercised by a test. A person owns that file and changes it with a commit to `main`. No agent edits it. The check reads the threshold from the candidate's base, the `main` side, so a candidate cannot change the threshold it is measured against. A candidate that changes the file fails the check, whatever the new number. Build's implementation agent has no permission to edit it: [its instructions](../../build/implementation/samples/implementation.agent.md) forbid it whatever its limits say, and Build's [handoff command](../../build/implementation/checks/handoff.sh) refuses a candidate that changes it. When you write the agent's limits in the Build lab, leave the file out of the paths it may touch.
+
+`REVIEW_COVERAGE_COMMAND` replaces the coverage run. It runs with `COVERAGE_DIR` set and must write `*.cobertura.xml` files under that folder. The check needs `diff-cover` on the PATH.
+
+The coverage run runs the Catalog functional tests a second time, after the tests check. A runner that ran one dotnet test for both would save those minutes. The checkpoint keeps the two checks apart, so that each fails on its own.
+
+### The security scan
+
+`samples/required/security.sh` runs the CodeQL CLI on the candidate's revision while `dotnet build` builds the Catalog API, runs the default C# queries, `codeql/csharp-queries`, and reads the results from SARIF. A candidate whose Catalog API does not build fails the scan. It fails when a result is on a line the candidate added or changed, and prints the file, line, rule and message of each one. A result on a line the candidate did not touch was already on `main`: the check counts it and does not fail for it. The [lane README](../README.md#the-security-scanner) records why the scanner is CodeQL, how long the scan takes, and a gap: CodeQL does not treat the parameters of a handler written as a named method, such as `GetAllItems`, as user input.
+
+CodeQL's licence lets you analyse eShop, an open-source codebase. It does not let you analyse your own private code unless your organization has GitHub Advanced Security. For private code, use a licence-free scanner:
+
+| Scanner | What it finds | Command |
+| --- | --- | --- |
+| [Semgrep](https://semgrep.dev/) Community Edition | Patterns in source code, one file at a time | `semgrep scan --config <rules folder> --metrics=off --sarif --output "$SCAN_OUTPUT"` |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Secrets committed to the repository | `gitleaks dir . --report-format sarif --report-path "$SCAN_OUTPUT"` |
+| [osv-scanner](https://google.github.io/osv-scanner/) | Packages with known vulnerabilities | `osv-scanner scan source -r . --format sarif --output "$SCAN_OUTPUT"` |
+
+`REVIEW_SCAN_COMMAND` replaces the scan. It runs with `SCAN_OUTPUT` set and must write one SARIF file there, so any of these fits. `CODEQL` names the CodeQL CLI when it is not `codeql` on the PATH.
+
 ### Approval
 
 `bash workshop/review/review/checks/approve.sh <n> <your name>` adds a comment from you that approves the candidate's current revision by its commit. A new commit on the candidate needs a new approval.
@@ -123,7 +159,7 @@ Progression criteria: graduation is the last step. An escaped problem demotes th
 
 ## Lab
 
-Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests. This lab works at the baseline step: the checks runner runs the tests, and you approve.
+Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests. From step 8 the checks also need `diff-cover` and the CodeQL CLI on the PATH. This lab works at the baseline step: the checks runner runs the tests, and you approve.
 
 1. Load the clean change's ticket and hand it to Review as Build would.
 
@@ -191,7 +227,17 @@ Run every command from the repository root in the dev container, on `main` with 
 
    You should see `ready-for-review -> ready-for-build (round 2 of 3)` again: every check the runner ran must pass, whatever the policy names. Put `tests` back in your policy. A line such as `waive: tests` makes the gate refuse the policy and change nothing.
 
-8. Hand the candidate back, run the real checks and let the gate merge.
+8. Add the diff-coverage check and the security scan to the runner. Copy the two sample checks into `checks/required/`:
+
+   ```bash
+   cp workshop/review/review/samples/required/coverage.sh workshop/review/review/samples/required/security.sh workshop/review/review/checks/required/
+   ```
+
+   Then name them in your policy, so that the gate holds a merge when either of them did not run: `required-checks: tests, coverage, security`. Read the threshold in `workshop/review/coverage.yml`. You own that file, and the coverage check reads it from `main`.
+
+   You should see `ls workshop/review/review/checks/required` list `coverage.sh`, `security.sh` and `tests.sh`. The runner now runs three checks, in that order.
+
+9. Hand the clean candidate back, run the checks and let the gate merge.
 
    ```bash
    bash workshop/tracker/tracker.sh set-labels 5 ready-for-review
@@ -199,13 +245,40 @@ Run every command from the repository root in the dev container, on `main` with 
    bash workshop/review/review/checks/merge-gate.sh 5
    ```
 
-   You should see `tests: passed`, then `ticket 5: ready-for-review -> ready-for-deploy (merged candidate/5 at <commit> into main as <commit>)`. Your approval from step 6 still counts, because the revision has not changed. `git log --oneline -2 main` shows the merge commit, and the ticket ends with a provenance block with `decision: ready-for-deploy`. Deploy starts on that label.
+   You should see `coverage: passed`, `security: passed` and `tests: passed`. The run takes longer than in step 3: the coverage check runs the tests again, and the scan takes the time the [lane README](../README.md#the-security-scanner) gives. Then you should see `ticket 5: ready-for-review -> ready-for-deploy (merged candidate/5 at <commit> into main as <commit>)`. Your approval from step 6 still counts, because the revision has not changed. `git log --oneline -2 main` shows the merge commit, and the ticket ends with a provenance block with `decision: ready-for-deploy`. Deploy starts on that label.
+
+10. Play the trigger on the change with uncovered lines.
+
+    ```bash
+    bash workshop/tracker/tracker.sh import workshop/review/review/seed/uncovered-change.md
+    bash workshop/tracker/tracker.sh set-labels 6 ready-for-review
+    bash workshop/review/candidate.sh create 6 workshop/review/review/seed/uncovered-change.patch
+    bash workshop/review/review/checks/run-checks.sh 6
+    bash workshop/review/review/checks/approve.sh 6 "$(git config user.name)"
+    bash workshop/review/review/checks/merge-gate.sh 6; echo "exit code $?"
+    ```
+
+    Use the number the import prints in place of `6`. You should see `coverage: failed`, `security: passed` and `tests: passed`: the tests pass, and none of them sends more than 50 ids. Then `ticket 6: ready-for-review -> ready-for-build (round 1 of 3)` and `exit code 1`, even with your approval. The ticket's `Returned to Build` comment lists the failed check, and the diff-cover output under it names `src/Catalog.API/Apis/CatalogApi.cs` and the lines of the 400 response.
+
+11. Play the trigger on the vulnerable change.
+
+    ```bash
+    bash workshop/tracker/tracker.sh import workshop/review/review/seed/vulnerable-change.md
+    bash workshop/tracker/tracker.sh set-labels 7 ready-for-review
+    bash workshop/review/candidate.sh create 7 workshop/review/review/seed/vulnerable-change.patch
+    bash workshop/review/review/checks/run-checks.sh 7
+    bash workshop/review/review/checks/merge-gate.sh 7; echo "exit code $?"
+    ```
+
+    You should see `coverage: passed`, `security: failed` and `tests: passed`: the new test passes and covers every changed line, and the name goes into the SQL text. The scan's output on the ticket names `src/Catalog.API/Apis/CatalogApi.cs`, the line with `FromSqlRaw`, and the rule `cs/sql-injection`. The gate sets `ready-for-build` and `exit code 1`.
 
 ## Extra work
 
 - Reach the round limit. Use a second seeded ticket and a candidate whose test command always fails, and run the runner and the gate four times, setting `ready-for-review` before each run. You should see the fourth run set `escalate to human` with the three-part record. Resume it by replacing `escalate to human` with `ready-for-review`.
 - Set `approvals: 2` and see the gate wait for a second person.
-- Add a second check to `checks/required/`, for example one that runs `dotnet build` on the solution, and name it in `required-checks`.
+- Add a third check to `checks/required/`, for example one that runs `dotnet build` on the solution, and name it in `required-checks`.
+- Fix the two bad changes on their candidate branches, as Build would: a test that sends 51 ids for ticket 6, and `EF.Functions.ILike` in place of `FromSqlRaw` for ticket 7. Set `ready-for-review` and run the checks again.
+- Move the injection of ticket 7 into `GetAllItems`, a named method, and see the scan pass it. Then replace the scan with Semgrep through `REVIEW_SCAN_COMMAND` and see whether Semgrep finds it.
 
 ## Optional
 

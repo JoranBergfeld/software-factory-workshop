@@ -66,6 +66,8 @@ The commit is dated 2026-11-30. The copy does not follow upstream. Every file is
 
 Two eShop files are changed for the Deployment lab. `aspire.config.json` turns Aspire's watch mode off, and `src/Ordering.API/Apis/OrdersApi.cs` lets `POST /api/orders/draft` answer without a sign-in. The [lab guide](deploy/deployment/README.md#what-the-checkpoint-provides) says why.
 
+Two eShop files are changed for the Review lab. `Directory.Packages.props` and `tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj` add `Microsoft.Testing.Extensions.CodeCoverage` 18.12.0 to the Catalog functional tests, so that the diff-coverage check can ask them for Cobertura. The [lab guide](review/review/README.md#the-diff-coverage-check) describes the check.
+
 [LICENSE](../LICENSE) is eShop's MIT licence and covers the snapshot.
 
 eShop pins the .NET SDK in `global.json` (11.0.100, rolling forward to the newest 11.0 feature band) and Aspire 17.0.0 in `aspire.config.json`. The dev container installs both. The host needs a container runtime and an editor that opens dev containers.
@@ -164,6 +166,8 @@ Every activity's `README.md` is its lab guide. It has these sections, in this or
 
 Deterministic checks and their tests are Bash scripts, and every later lab uses Bash for them too. The dev container has Bash, `jq`, `git` and `curl`, and it has no Python and no Node.js, so a check written in Bash runs with nothing added. Checks that read JSON, such as agent output, use `jq`.
 
+Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The test of those checks runs diff-cover and not CodeQL, so CI installs diff-cover with `pipx` before it runs the tests.
+
 A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output, kept next to the test in `tests/recorded/`.
 
 One command runs every test under `workshop/`:
@@ -189,6 +193,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
 | Handoff, escalation and invocation of the implementation agent | `bash workshop/build/implementation/tests/implementation-test.sh` |
 | Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
+| Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |

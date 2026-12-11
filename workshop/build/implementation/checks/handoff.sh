@@ -8,7 +8,8 @@
 # Candidate found: ready-for-build becomes ready-for-review, the other labels stay, and
 #   a comment records the candidate, its revision and its base. Exit 0.
 # Refused, and nothing changed: the ticket has no candidate (no branch candidate/<n>),
-#   the candidate has no commit of its own, or it changes no file under tests/. Exit 1.
+#   the candidate has no commit of its own, it changes no file under tests/, or it
+#   changes workshop/review/coverage.yml, the diff-coverage threshold. Exit 1.
 # Exit 2 is a usage error, or a ticket that is not eligible for implementation (see
 #   workshop/escalation/eligible.sh), and changes nothing.
 #
@@ -53,6 +54,10 @@ base=$(printf '%s\n' "$shown" | sed -n 's/^base: //p')
 [ "$revision" != "$base" ] || refuse "$branch has no commit of its own."
 git -C "$repo" diff --name-only "$base" "$revision" | grep -q '^tests/' ||
   refuse "$branch changes no file under tests/. Build hands over a change with its tests."
+# The diff-coverage threshold belongs to a person. Review's coverage check fails a
+# candidate that changes it too.
+git -C "$repo" diff --name-only "$base" "$revision" | grep -q -x -F workshop/review/coverage.yml &&
+  refuse "$branch changes workshop/review/coverage.yml, the diff-coverage threshold. A person owns that file: write the missing tests instead."
 
 join() {
   local IFS=,

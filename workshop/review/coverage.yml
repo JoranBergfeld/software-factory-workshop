@@ -1,0 +1,9 @@
+# The diff-coverage threshold. A person owns this file: an agent reads it and never
+# edits it. See workshop/review/review/README.md.
+#
+# The coverage check reads this file from the target branch, main, and not from the
+# candidate. A candidate that changes this file fails the coverage check, so the
+# threshold changes only when a person commits to main.
+
+# The share of changed and added lines that a test must exercise, in percent.
+diff-coverage: 100

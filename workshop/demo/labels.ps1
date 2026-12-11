@@ -1,5 +1,6 @@
 #Requires -Version 7
-# Creates the labels the Intake workflows read and set in the demo repository.
+# Creates the labels the demonstration's workflows read and set in the demo repository:
+# the state labels of the work issue, and the incident labels of Operate's incident issue.
 # The PowerShell version of labels.sh. Run it once from the demo repository's checkout:
 #   pwsh workshop/demo/labels.ps1
 # It uses gh, so GH_REPO or the checkout's remote decides the repository. A label that
@@ -29,6 +30,13 @@ $labels = @(
   'type:bug|d73a4a|Type set by triage'
   'type:feature|a2eeef|Type set by triage'
   'type:chore|cfd3d7|Type set by triage'
+  'incident|b60205|An incident Operate opened from an alert'
+  'ready-for-investigation|fef2c0|Incident: starts investigation'
+  'rollback-proposed|fef2c0|Incident: the diagnosis check proposes a rollback'
+  'rollback-approved|fef2c0|Incident: starts mitigation'
+  'rolled-back|fef2c0|Incident: starts the recovery check'
+  'recovered|fef2c0|Incident: the probe passed; starts the prevention handoff'
+  'follow-up-filed|fef2c0|Incident: the prevention issue is filed'
 )
 
 $failed = 0

@@ -3,6 +3,7 @@
 # workshop/demo/run-activity.sh, on the deployment activity, the catalog probe and the
 # demonstration's deploy policy.
 # Run from anywhere: bash workshop/demo/tests/deploy-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test calls GitHub, Azure or dotnet. A stand-in `gh` answers `gh issue view` with a
@@ -15,6 +16,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -172,6 +174,7 @@ printf '%s' "$body"
 exit 0
 EOF
 chmod +x "$work/bin"/*
+ws_shim "$work/bin"
 
 # A throwaway repository whose main holds the accepted revision.
 repo="$work/repo"
@@ -221,7 +224,7 @@ run() {
   output=
   code=0
   for step in mirror apply; do
-    output+=$(PATH="$work/bin:$PATH" bash "$demo/run-activity.sh" "$step" deployment 7 2>&1)$'\n'
+    output+=$(PATH="$work/bin:$PATH" ws_run "$demo/run-activity.sh" "$step" deployment 7 2>&1)$'\n'
     local status=$?
     [ "$status" = 0 ] || code=$status
   done
@@ -378,15 +381,15 @@ done
 
 export STUB_STATE="$work/state-probe"
 mkdir -p "$STUB_STATE"
-probe_output=$(PATH="$work/bin:$PATH" bash "$demo/catalog-probe.sh" --url https://catalog-api--new.example.swedencentral.azurecontainerapps.io --timeout 0)
+probe_output=$(PATH="$work/bin:$PATH" ws_run "$demo/catalog-probe.sh" --url https://catalog-api--new.example.swedencentral.azurecontainerapps.io --timeout 0)
 [ $? = 0 ] || fail "probe: did not pass on sorted items: $probe_output"
 has "probe" "$probe_output" "PASS: "
 has "probe" "$probe_output" "prices 8.5, 12, 19.5"
-probe_output=$(STUB_UNSORTED_REVISIONS=catalog-api--old PATH="$work/bin:$PATH" bash "$demo/catalog-probe.sh" --url https://catalog-api--old.example.swedencentral.azurecontainerapps.io --timeout 0)
+probe_output=$(STUB_UNSORTED_REVISIONS=catalog-api--old PATH="$work/bin:$PATH" ws_run "$demo/catalog-probe.sh" --url https://catalog-api--old.example.swedencentral.azurecontainerapps.io --timeout 0)
 [ $? = 1 ] || fail "probe: did not fail on unsorted items: $probe_output"
 has "probe" "$probe_output" "FAIL: "
 printf 'catalog-api--old 100 active\n' > "$STUB_STATE/revisions"
-probe_output=$(PATH="$work/bin:$PATH" bash "$demo/catalog-probe.sh" --revision catalog-api--old --print-url)
+probe_output=$(PATH="$work/bin:$PATH" ws_run "$demo/catalog-probe.sh" --revision catalog-api--old --print-url)
 has "probe address" "$probe_output" "https://catalog-api--old.example.swedencentral.azurecontainerapps.io"
 
 # ---------------------------------------------------------------------------

@@ -204,7 +204,7 @@ switch ($command) {
       }
       $built = $false
       if (Test-Tool dotnet 'the .NET SDK') {
-        dotnet publish (Join-Path $sourceDir $project) -c Release -t:PublishContainer `
+        dotnet publish "$sourceDir/$project" -c Release -t:PublishContainer `
           "-p:ContainerRegistry=$server" "-p:ContainerRepository=$app" "-p:ContainerImageTag=$suffix" | Write-Through
         $built = $LASTEXITCODE -eq 0
       }

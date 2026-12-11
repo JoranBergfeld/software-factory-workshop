@@ -1,0 +1,10 @@
+{
+  "conclusive": true,
+  "service": "ordering-api",
+  "endpoint": "POST /api/orders/draft",
+  "activeRevision": "checkout-3",
+  "knownGoodRevision": "checkout-2",
+  "failingRequests": ["req-9d04", "req-9d05", "req-9d07"],
+  "exceptions": [],
+  "rationale": "The 503 responses started after checkout-3 went live."
+}

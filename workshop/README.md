@@ -45,9 +45,9 @@ A row gets a link to its lab guide when the guide is added.
 | Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
 | Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
 | Deploy | Release control | `workshop/deploy/release-control/` |
-| Operate | Investigation | `workshop/operate/investigation/` |
-| Operate | Mitigation | `workshop/operate/mitigation/` |
-| Operate | Prevention handoff | `workshop/operate/prevention-handoff/` |
+| Operate | Investigation | [workshop/operate/investigation/](operate/investigation/README.md) |
+| Operate | Mitigation and recovery verification | [workshop/operate/mitigation/](operate/mitigation/README.md) |
+| Operate | Prevention handoff | [workshop/operate/prevention-handoff/](operate/prevention-handoff/README.md) |
 | | Escalation | [workshop/escalation/](escalation/README.md) |
 
 ## The eShop snapshot
@@ -189,3 +189,6 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
 | Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
 | Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |
+| Operate: investigation | `bash workshop/operate/investigation/tests/investigation-test.sh` |
+| Operate: mitigation | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
+| Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |

@@ -75,7 +75,7 @@ A person resumes escalated work by replacing `escalate to human` with the trigge
 | Review | Review | `ready-for-review` |
 | Deploy | Deployment | `ready-for-deploy` |
 
-Operate's activities start on an alert, not a state label. Their lab guides say how an escalated incident resumes.
+Operate's activities start on an alert, not a state label on a ticket. An incident record carries Operate's own labels, and the [Operate lane README](../operate/README.md#state-labels) lists the label each of its activities resumes on.
 
 On the Markdown tracker the relabel is an edit to the labels field of the ticket file. Edit the file by hand, or run:
 

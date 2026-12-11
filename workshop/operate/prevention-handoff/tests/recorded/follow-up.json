@@ -1,0 +1,5 @@
+{
+  "title": "Checkout fails with 500 for a basket with more than one product on checkout-3",
+  "summary": "Revision checkout-3 of the Ordering API threw System.NotImplementedException in CreateOrderDraftCommandHandler.Handle for every basket with two or more products, so POST /api/orders/draft answered 500. The deploy command passed because its own request has one product. checkout-2 was restored and the checkout probe passed.",
+  "preventionCriterion": "Before exposure widens on any future revision of the Ordering API, `bash workshop/operate/mitigation/checks/checkout-probe.sh` passes against that revision."
+}

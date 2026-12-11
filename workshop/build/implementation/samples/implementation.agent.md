@@ -54,7 +54,7 @@ The command replaces `ready-for-build` with `escalate to human` and puts the rec
    ```
 
    When the branch exists, Review has sent the ticket back. Switch to it, read the findings on the ticket and add commits to it.
-2. Make the change inside the paths your limits allow.
+2. Make the change inside the paths your limits allow. Never edit `workshop/review/coverage.yml`, the diff-coverage threshold, whatever your limits say: a person owns it. When the coverage check fails, write the missing tests. The handoff command refuses a candidate that changes the threshold.
 3. Write tests for the unit you change: unit tests and integration tests, and contract tests where the change touches an API or an event that another service uses. Put them where the service context says the service's tests live.
 4. Run every check in the Checks section of your configuration. When one fails, read its output, fix the cause and run all the checks again. Count each new run after the first as a retry. When the checks still fail after the last retry, stop and escalate.
 5. Commit the change and its tests to `candidate/<n>` with a message that starts `Ticket <n>:`. Add new commits. Never amend a commit and never skip a hook.

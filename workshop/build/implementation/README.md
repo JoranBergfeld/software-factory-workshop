@@ -48,7 +48,7 @@ The agent reads its retry limit with `bash workshop/escalation/limit.sh build`. 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Handed over: `ready-for-build` became `ready-for-review`, and a `handoff` comment names the candidate's branch, revision and base |
-| 1 | Refused, and nothing changed: there is no branch `candidate/<n>`, the branch has no commit of its own, or it changes no file under `tests/` |
+| 1 | Refused, and nothing changed: there is no branch `candidate/<n>`, the branch has no commit of its own, it changes no file under `tests/`, or it changes `workshop/review/coverage.yml`, the diff-coverage threshold that a person owns |
 | 2 | Nothing changed: a wrong command, or a ticket that is not eligible for implementation |
 
 `--agent <name>` names the author of the comment. The default is `implementation`. `REVIEW_REPO` and `REVIEW_TARGET` name another repository and target branch, as they do for `candidate.sh`.

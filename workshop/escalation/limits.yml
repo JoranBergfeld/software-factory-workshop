@@ -1,0 +1,28 @@
+# Retry and round limits, one per lane. A person owns this file: an agent reads it
+# and never edits it. See workshop/escalation/README.md.
+#
+# Each number is how many times the lane may try again before it applies
+# `escalate to human`. 0 means it escalates on the first failure.
+#
+#   bash workshop/escalation/limit.sh <lane>    prints the lane's limit
+
+# Retries. The schema gate cannot run the agent again, so malformed output escalates at once.
+intake: 0
+
+# Rounds between the spec drafter and spec-critic before the spec escalates.
+specification: 2
+
+# Retries the implementation agent gets to make a failed check pass.
+build: 3
+
+# Retries of a failing test run. No lab uses this lane in the first iteration.
+test: 3
+
+# Rounds a change may go from Review back to Build with findings.
+review: 3
+
+# Retries of the deploy command when the live response is stale or the app is not ready.
+deploy: 1
+
+# Recovery actions after the first one. The probe still failing after a rollback escalates.
+operate: 0

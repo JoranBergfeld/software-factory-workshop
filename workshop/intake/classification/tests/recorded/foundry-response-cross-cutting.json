@@ -1,0 +1,16 @@
+{
+  "id": "chatcmpl-recorded-3",
+  "object": "chat.completion",
+  "created": 1796979600,
+  "model": "gpt-4.1-mini",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"size\":\"large\",\"examples\":[\"PP-08\",\"PP-10\"],\"rationale\":\"Six services, the event bus and ServiceDefaults change together, like PP-08 and PP-10, which the team sized large.\"}"
+      }
+    }
+  ]
+}

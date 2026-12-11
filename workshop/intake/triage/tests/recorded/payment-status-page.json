@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "clarity": "clear",
+  "crossCutting": false,
+  "rationale": "The ticket names the page, the three statuses and how to check them. Only the web app changes."
+}

@@ -1,6 +1,6 @@
 $ bash workshop/deploy/deployment/samples/deploy-revision.sh deploy --suffix estimate --change workshop/deploy/deployment/seed/delivery-estimate.patch
 1/4 ordering-api--note keeps 100% of the traffic while ordering-api--estimate starts
-2/4 building the Ordering API with delivery-estimate.patch
+2/4 packing the shop with delivery-estimate.patch
 3/4 creating ordering-api--estimate from workshopacr.azurecr.io/ordering-api:estimate
 4/4 waiting for ordering-api--estimate to run (at most 300 s)
 DEPLOYED: ordering-api--estimate, image workshopacr.azurecr.io/ordering-api:estimate, 0% of traffic; ordering-api--note keeps 100%

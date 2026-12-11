@@ -127,7 +127,7 @@ case "$ticket" in
   *"Returned to Build by the merge gate, round 1 of 3."*'The review agent `candidate-review` raised a blocking security finding'*'`app/js/catalog.js` line 53'*) ;;
   *) fail "blocking finding: the gate's comment does not attach the blocking finding" ;;
 esac
-case "$ticket" in *"Returned to Build"*"Findings that do not block:"*"tests/Catalog.FunctionalTests/CatalogApiTests.cs"*) ;; *) fail "blocking finding: the gate's comment does not list the finding that does not block" ;; esac
+case "$ticket" in *"Returned to Build"*"Findings that do not block:"*"app/js/catalog.test.js"*) ;; *) fail "blocking finding: the gate's comment does not list the finding that does not block" ;; esac
 block=$(last_provenance)
 for line in "decision: ready-for-build" "review: 2 findings, 1 blocking"; do
   printf '%s\n' "$block" | grep -q -x -F "$line" || fail "blocking finding: the provenance has no line '$line'"

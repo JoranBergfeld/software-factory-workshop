@@ -159,7 +159,7 @@ grep -q '^latest ' "$state/revisions" && fail "deploy: traffic still follows the
 grep -q -F 'note: "Free delivery on this order"' "$state/built-checkout.js" 2> /dev/null ||
   fail "deploy: the image was not built with the change in free-delivery-note.patch"
 [ "$(cat "$state/image" 2> /dev/null)" = workshopacr.azurecr.io/ordering-api:note ] || fail "deploy: the new revision does not run the new image"
-git diff --quiet -- "$handler" || fail "deploy: the change was applied to the working tree"
+git diff --quiet -- app/js/checkout.js || fail "deploy: the change was applied to the working tree"
 
 # --source builds another commit, from DEPLOY_REPOSITORY, and --project another project.
 # The instructor demonstration deploys its accepted revision this way.

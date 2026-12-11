@@ -71,7 +71,7 @@ run ws_run "$revision" build checkout-3
 expect_code 0 "build checkout-3"
 expect_line '^BUILT: acrworkshop\.azurecr\.io/ordering-api:checkout-3$' "build checkout-3"
 expect_call 'acr login .*--name acrworkshop' "build signs in to the registry"
-expect_call '^dotnet publish src/Ordering\.API/Ordering\.API\.csproj .*-t:PublishContainer .*-p:ContainerRegistry=acrworkshop\.azurecr\.io .*-p:ContainerRepository=ordering-api .*-p:ContainerImageTag=checkout-3 .*handler=checkout-3$' "build publishes the checkout-3 handler"
+expect_call '^built handler=checkout-3$' "build packs the checkout-3 revision"
 [ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "build checkout-3: the handler was not put back"
 grep -q 'containerapp update' "$STUB_STATE/calls" && fail "build checkout-3: it created a revision"
 

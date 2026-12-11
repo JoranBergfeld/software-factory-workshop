@@ -163,20 +163,13 @@ hold() {
 
 escalate() {
   local happened=$1 tried=$2
-  local kept=()
-  while IFS= read -r label; do
-    [ "$label" = ready-for-deploy ] || kept+=("$label")
-  done < <(bash "$tracker" labels "$ticket")
-  bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}"
   {
-    echo "Escalated to a human by the rollout command."
-    echo
     echo "What happened: $happened"
     echo
     echo "What was tried: $tried"
     echo
     echo "Decision needed: check the traffic of $app with \`az containerapp ingress traffic show --name $app\` and set it by hand, or fix the cause. To run the rollout command again, replace \`escalate to human\` with \`ready-for-deploy\`."
-  } | bash "$tracker" comment "$ticket" "$author"
+  } | bash workshop/escalation/escalate.sh "$ticket" ready-for-deploy "$author" --by "the rollout command" > /dev/null
   echo "ESCALATED: $happened Ticket $ticket is on escalate to human."
   exit 3
 }

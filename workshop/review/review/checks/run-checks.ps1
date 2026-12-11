@@ -1,7 +1,7 @@
 #Requires -Version 7
 # The checks runner. It stands in for a hosted CI run: it starts on ready-for-review,
 # runs every check in checks/required/ on the candidate's revision and writes each
-# check's result to the ticket. It changes no label: the merge gate reads the results.
+# check's result to the ticket. It changes no label: the merge check reads the results.
 # See workshop/review/review/README.md. The PowerShell version of run-checks.sh.
 #
 #   pwsh workshop/review/review/checks/run-checks.ps1 <ticket number>

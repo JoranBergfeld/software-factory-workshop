@@ -42,42 +42,11 @@ reason=$(bash "$here/../../../escalation/eligible.sh" "$ticket" implementation) 
   { echo "escalate: $reason" >&2; exit 2; }
 [ -f "$record" ] || { echo "escalate: there is no record file $record" >&2; exit 2; }
 
-# The parts the record lacks, one per line, or nothing when it has all three in order.
-problems=$(tr -d '\r' < "$record" | awk '
-  BEGIN { split("What happened|What was tried|Decision needed", names, "|") }
-  {
-    for (i = 1; i <= 3; i++) {
-      prefix = names[i] ":"
-      if (index($0, prefix) == 1) {
-        text = substr($0, length(prefix) + 1)
-        gsub(/[[:space:]]/, "", text)
-        if (text != "") { line[i] = NR }
-      }
-    }
-  }
-  END {
-    for (i = 1; i <= 3; i++) {
-      if (!line[i]) print "the line \"" names[i] ":\" is missing or has no text"
-      else if (i > 1 && line[i - 1] && line[i] < line[i - 1]) print "\"" names[i] ":\" comes before \"" names[i - 1] ":\""
-    }
-  }')
-if [ -n "$problems" ]; then
-  echo "escalate: the record $record does not have the three parts; nothing changed" >&2
-  printf '%s\n' "$problems" | sed 's/^/- /' >&2
-  exit 2
-fi
-
-kept=()
-while IFS= read -r label; do
-  [ "$label" = ready-for-build ] || kept+=("$label")
-done < <(bash "$tracker" labels "$ticket")
-bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}" || exit 2
-
+# The shared escalation command checks the three parts, replaces ready-for-build with
+# escalate to human and posts the record. Each line of the record is its own paragraph.
 {
-  echo "Escalated to a human by the implementation agent."
-  echo
   tr -d '\r' < "$record" | awk 'NF { print; print "" }'
   echo "To resume, replace \`escalate to human\` with \`ready-for-build\`."
-} | bash "$tracker" comment "$ticket" "$agent"
+} | bash "$here/../../../escalation/escalate.sh" "$ticket" ready-for-build "$agent" --by "the implementation agent" > /dev/null || exit 2
 
 echo "ticket $ticket: ready-for-build -> escalate to human (record from $record)"

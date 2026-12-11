@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "workshop/intake/classification/checks/classification-output.schema.json",
   "title": "Classification output",
-  "description": "What the classification agent returns for one ticket. classification-gate.sh checks an output against these rules, and against the routing rule, before it changes any label. The routing rule: a small ticket that is not cross-cutting goes to build, and every other ticket goes to spec. Whether the ticket is cross-cutting comes from its cross-cutting label, which triage set.",
+  "description": "What the classification agent returns for one ticket. classification-gate.sh checks an output against these rules, and against the routing rule, before it changes any label. The routing rule: a small ticket that is not cross-cutting and whose acceptance criteria are clear goes to build, and every other ticket goes to spec. Whether the ticket is cross-cutting comes from its cross-cutting label, which triage set.",
   "type": "object",
   "additionalProperties": false,
   "required": ["size", "route", "rationale"],
@@ -14,6 +14,10 @@
     "route": {
       "description": "build sends the ticket to ready-for-build, spec to ready-for-spec.",
       "enum": ["build", "spec"]
+    },
+    "acceptanceCriteria": {
+      "description": "Whether the ticket's acceptance criteria are clear enough to build from. unclear sends small work to spec, where the criteria are written into the ticket. Leave it out when they are clear.",
+      "enum": ["clear", "unclear"]
     },
     "examples": {
       "description": "The ids of the planning-poker examples, such as PP-03, that the prediction leans on.",

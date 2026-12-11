@@ -1,6 +1,8 @@
 # Prevention handoff
 
-This is the lab guide for the Prevention handoff activity of the [Operate lane](../README.md). After verified recovery, the incident-response agent drafts one follow-up ticket, and the tracker write action files it with `needs-triage`. Intake picks it up like any other ticket, and the factory becomes a loop. You work through it in steps 10 and 11 of the [Operate lab](../README.md#lab).
+In this activity you let the incident-response agent turn a recovered incident into one follow-up ticket. The agent drafts the ticket, and the tracker write action files it with `needs-triage`, so Intake picks it up like any other ticket. You then ask for a second follow-up and see that nothing is filed.
+
+To work through it, read the next three sections for what the handoff owns and what you are given, then do steps 10 and 11 of the [Operate lab](../README.md#lab) in order. Every step that runs a script shows the bash command and then the PowerShell 7 command. This page is the lab guide for the Prevention handoff activity of the [Operate lane](../README.md).
 
 ## What this activity owns
 

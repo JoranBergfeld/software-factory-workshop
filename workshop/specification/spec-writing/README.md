@@ -36,10 +36,11 @@ Spec writing starts on `ready-for-spec`.
 | Resized | `ready-for-spec`, with the new `size:` label | the resize |
 | Build-ready, in a graduated category | `ready-for-build`, which replaces `ready-for-spec`, with no approval | the critique, the graduation |
 | Mapped, for large or cross-cutting work | `ready-for-spec`, unchanged. Each decision ticket is on `wayfinder:decision`. | none |
+| More drafts than Specification's round limit | `escalate to human`, which replaces `ready-for-spec` | the escalation record |
 
 `spec-critic`, `to-spec`, `wayfinder` and `grilling` change no label. A person approves a spec with the approval command, and it sets `ready-for-build` only when the build-ready check passes. For a category a person has graduated, the [graduation command](#graduation) sets `ready-for-build` without the approval. A large or cross-cutting ticket is never approved and never graduates: it gets a Wayfinder map. The `size:` and `type:` labels stay as they are, unless the person resizes the ticket.
 
-The build-ready check changes nothing either. It prints its result and exits 0 or 1. From augmentation on, an agent that cannot get a spec past it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes by replacing `escalate to human` with `ready-for-spec`, as the [escalation contract](../../escalation/README.md) says.
+The build-ready check changes nothing either. It prints its result and exits 0 or 1. From augmentation on, the drafter and `spec-critic` get a limited number of rounds. Past Specification's limit, the command the drafter writes with replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed: see [Writing a spec into a ticket](#writing-a-spec-into-a-ticket). A person resumes by replacing `escalate to human` with `ready-for-spec`, as the [escalation contract](../../escalation/README.md) says.
 
 ## What the checkpoint provides
 
@@ -104,6 +105,8 @@ Get-Content -Raw <file with the spec> | pwsh workshop/specification/spec-writing
 ```
 
 It reads a `## Spec` section from stdin and puts it into the ticket's body: in place of the ticket's spec when it has one, otherwise before `## Comments`, or at the end. It changes no label and prints `ticket <number>: spec written`. It changes nothing and exits 2 when the ticket is not on `ready-for-spec` or the input does not start with `## Spec`. The sample `to-spec` writes its draft with this command and no other.
+
+The command also keeps the drafter and `spec-critic` from going round forever. Each comment from `spec-critic` on the ticket counts as one round. When the ticket has had more rounds than Specification's limit in [limits.yml](../../escalation/limits.yml), which is 2, the command writes nothing and escalates through the [shared escalation command](../../escalation/README.md#the-escalation-command): `escalate to human` replaces `ready-for-spec`, the record says how many drafts the critic saw, and the command prints `ticket <number>: ready-for-spec -> escalate to human (round limit 2 reached)` and exits 1. With the limit at 2, the first draft and two redrafts are written, and the third redraft escalates. Rounds before the last escalation do not count, so a person who replaces `escalate to human` with `ready-for-spec` gives the drafter a fresh count.
 
 ### Approval
 

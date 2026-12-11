@@ -1,4 +1,4 @@
-# The merge-gate policy of the instructor demonstration. The format is the Review lab's:
+# The merge policy of the instructor demonstration. The format is the Review lab's:
 # workshop/review/review/samples/merge-policy.yml. The runner,
 # workshop/demo/run-activity.sh, gives this file to merge-gate.sh in place of the lab's
 # policy. A person owns it: an agent reads it and never edits it.

@@ -18,7 +18,12 @@
 #   NOT READY     the health endpoint did not answer 200 within the timeout. Exit code 3.
 # A usage error exits 64. A missing curl or aspire prints "<tool>: command not found" and exits 127.
 #
+# A stale response or a service that is not ready is retried: the command rebuilds
+# again, up to Deploy's retry limit in workshop/escalation/limits.yml, and prints a
+# "retrying" line before each retry. A failed rebuild is not retried.
+#
 # ORDERING_API_URL changes the address of the Ordering API (default http://localhost:5224).
+# LIMITS_FILE passes through to workshop/escalation/limit.ps1.
 #
 # The PowerShell version of deploy-checkout.sh: same arguments, output and exit codes.
 
@@ -74,27 +79,53 @@ function Get-Checkout {
 
 Write-Line "before: $(Get-Checkout)"
 
-Write-Line "rebuilding $resource"
-aspire resource $resource rebuild --non-interactive | ForEach-Object { Write-Line $_ }
-if ($LASTEXITCODE -ne 0) {
-  Write-Line "NOT DEPLOYED: 'aspire resource $resource rebuild' failed. The running service was not changed."
-  exit 2
-}
+$limitOutput = (& ([Environment]::ProcessPath) -NoLogo -NoProfile -File (Join-Path $PSScriptRoot '../../../escalation/limit.ps1') deploy) -join "`n"
+if ($LASTEXITCODE -ne 0) { exit 2 }
+$retries = [int]$limitOutput
+$tries = 0
 
-Write-Line "waiting for $health_url to answer 200 (at most $timeout s)"
-$clock = [Diagnostics.Stopwatch]::StartNew()
-while (((curl --silent --output $null_device --max-time 5 --write-out '%{http_code}' $health_url) -join '') -ne '200') {
-  if ($clock.Elapsed.TotalSeconds -ge $timeout) {
-    Write-Line "NOT READY: $resource did not answer 200 at $health_url within $timeout s"
-    exit 3
+# Rebuilds, waits for the health endpoint and asks the checkout endpoint once. Leaves
+# the result line in $script:result and the reason, the text after the result's name,
+# in $script:reason, and returns the result's exit code.
+function Invoke-DeployOnce {
+  Write-Line "rebuilding $resource"
+  aspire resource $resource rebuild --non-interactive | ForEach-Object { Write-Line $_ }
+  if ($LASTEXITCODE -ne 0) {
+    $script:reason = "'aspire resource $resource rebuild' failed. The running service was not changed."
+    $script:result = "NOT DEPLOYED: $script:reason"
+    return 2
   }
-  Start-Sleep -Seconds 1
+
+  Write-Line "waiting for $health_url to answer 200 (at most $timeout s)"
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while (((curl --silent --output $null_device --max-time 5 --write-out '%{http_code}' $health_url) -join '') -ne '200') {
+    if ($clock.Elapsed.TotalSeconds -ge $timeout) {
+      $script:reason = "$resource did not answer 200 at $health_url within $timeout s"
+      $script:result = "NOT READY: $script:reason"
+      return 3
+    }
+    Start-Sleep -Seconds 1
+  }
+
+  $response = Get-Checkout
+  if ($response.Contains($expect)) {
+    $script:reason = $response
+    $script:result = "DEPLOYED: $response"
+    return 0
+  }
+  $script:reason = "the response does not contain ${expect}: $response"
+  $script:result = "STALE: $script:reason"
+  return 1
 }
 
-$response = Get-Checkout
-if ($response.Contains($expect)) {
-  Write-Line "DEPLOYED: $response"
-  exit 0
+while ($true) {
+  $code = Invoke-DeployOnce
+  # A stale response or a service that is not ready gets another rebuild while retries are left.
+  if ($code -in 1, 3 -and $tries -lt $retries) {
+    $tries++
+    Write-Line "retrying ($tries of $retries): $script:reason"
+    continue
+  }
+  Write-Line $script:result
+  exit $code
 }
-Write-Line "STALE: the response does not contain ${expect}: $response"
-exit 1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the triage schema gate on the seeded tickets with recorded agent output.
+# Tests the triage schema check on the seeded tickets with recorded agent output.
 # Run from anywhere: bash workshop/intake/triage/tests/triage-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
@@ -44,7 +44,7 @@ assert_provenance() {
   case "$ticket" in *'```provenance'*) ;; *) fail "$name: no provenance comment"; return ;; esac
   local block
   block=$(printf '%s\n' "$ticket" | awk '/^```provenance$/ { inside = 1; next } inside && /^```$/ { exit } inside')
-  for line in "activity: triage" "agent: triage" "schema-gate: $gate" "decision: $decision" \
+  for line in "activity: triage" "agent: triage" "schema-check: $gate" "decision: $decision" \
     "labels-before: needs-triage" "labels-after: $after" "at: 2026-12-11T09:00:00Z"; do
     printf '%s\n' "$block" | grep -q -x -F "$line" || fail "$name: provenance has no line '$line'"
   done

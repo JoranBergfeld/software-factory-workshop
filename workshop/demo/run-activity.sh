@@ -23,10 +23,10 @@
 # checks  review only: runs the checks runner on the candidate. It runs the candidate's
 #         code, so its workflow step gets no secret.
 # apply   puts the mirrored ticket back as it was before the agents ran and lets the
-#         lab's own commands decide on what the agents left: the schema gate, the
+#         lab's own commands decide on what the agents left: the schema check, the
 #         build-ready check and graduation, the handoff command, the findings check,
-#         the risk assessment and the merge gate. For deployment it runs no agent: it
-#         builds the accepted revision that the merge gate named, deploys it as a new
+#         the risk assessment and the merge check. For deployment it runs no agent: it
+#         builds the accepted revision that the merge check named, deploys it as a new
 #         revision of the Catalog API and runs the Deploy lab's rollout command under the
 #         grants in policy/deploy-policy.yml. Then it brings GitHub in line, in this
 #         order: the commit status of each check, the merge of the pull request, the
@@ -326,13 +326,10 @@ ticket_path() {
 # Replaces the trigger label with escalate to human and writes the three-part record.
 # Usage: escalate <author> <trigger label> <what happened> <what was tried> <decision needed>
 escalate() {
-  local author=$1 trigger=$2 kept=() label
-  while IFS= read -r label; do
-    [ "$label" = "$trigger" ] || kept+=("$label")
-  done < <(bash "$tracker" labels "$issue")
-  bash "$tracker" set-labels "$issue" "escalate to human" "${kept[@]}"
-  printf 'Escalated to a human by the %s workflow of the demonstration.\n\nWhat happened: %s\n\nWhat was tried: %s\n\nDecision needed: %s\n' \
-    "$activity" "$3" "$4" "$5" | bash "$tracker" comment "$issue" "$author"
+  local author=$1 trigger=$2
+  printf 'What happened: %s\n\nWhat was tried: %s\n\nDecision needed: %s\n' "$3" "$4" "$5" |
+    bash "$root/workshop/escalation/escalate.sh" "$issue" "$trigger" "$author" \
+      --by "the $activity workflow of the demonstration" > /dev/null
   echo "issue $issue: $trigger -> escalate to human"
 }
 
@@ -349,8 +346,15 @@ decide_spec() {
     escalate spec-writing ready-for-spec "to-spec wrote no spec into the ticket." "$tried" "$decision"
     return 0
   fi
-  local written
-  if ! written=$(printf '%s\n' "$spec" | bash "$spec_checks/write-spec.sh" "$issue" 2>&1); then
+  local written status
+  written=$(printf '%s\n' "$spec" | bash "$spec_checks/write-spec.sh" "$issue" 2>&1)
+  status=$?
+  # Exit 1: the round limit was reached, and the command escalated the ticket itself.
+  if [ "$status" = 1 ]; then
+    printf '%s\n' "$written"
+    return 0
+  fi
+  if [ "$status" != 0 ]; then
     escalate spec-writing ready-for-spec "the spec could not be written into the ticket: $written" "$tried" "$decision"
     return 0
   fi
@@ -412,8 +416,8 @@ decide_build() {
   return 0
 }
 
-# Review: the findings check, the risk assessment and the merge gate with the
-# demonstration's policy. A merge the gate decides is made on GitHub.
+# Review: the findings check, the risk assessment and the merge check with the
+# demonstration's policy. A merge the merge check decides is made on GitHub.
 decide_review() {
   local status
   bash "$review_checks/record-findings.sh" "$issue" "$runs/$issue-review.json"
@@ -433,12 +437,12 @@ decide_review() {
         bash "$tracker" comment "$issue" demo-runner
       ;;
     1 | 3) ;;
-    *) echo "run-activity: the merge gate changed nothing" >&2; return 1 ;;
+    *) echo "run-activity: the merge check changed nothing" >&2; return 1 ;;
   esac
   return 0
 }
 
-# Deploy: the accepted revision is the one in the merge gate's last provenance block
+# Deploy: the accepted revision is the one in the merge check's last provenance block
 # with decision: ready-for-deploy. It is built and deployed as a new revision of the
 # Catalog API with no traffic, and the rollout command takes it through the steps in
 # the deploy policy, under the grants there. A revision that exists is not deployed
@@ -549,7 +553,7 @@ apply() {
       status=$?
       printf '%s\n' "$gate_output"
       if [ "$status" = 2 ]; then
-        echo "run-activity: the gate changed nothing" >&2
+        echo "run-activity: the schema check changed nothing" >&2
         return 1
       fi
       ;;

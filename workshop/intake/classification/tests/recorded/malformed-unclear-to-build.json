@@ -1,0 +1,7 @@
+{
+  "size": "small",
+  "route": "build",
+  "acceptanceCriteria": "unclear",
+  "examples": ["PP-03"],
+  "rationale": "Small, with acceptance criteria the ticket leaves open, sent to build anyway."
+}

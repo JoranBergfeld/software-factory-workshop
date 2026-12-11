@@ -4,7 +4,7 @@
 # WORKSHOP_SHELL=pwsh runs the PowerShell version, tracker.ps1, instead.
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test reaches a real tracker. Stand-ins for gh and curl, in stand-ins/, go first on the
+# No test reaches a real tracker. Stand-ins for gh and curl, in stubs/, go first on the
 # PATH and keep each tracker's tickets in a folder the way its REST API returns them.
 # The configuration comes from workshop setup, run into an empty folder for each tracker.
 
@@ -22,7 +22,7 @@ fail() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
-cp workshop/tracker/tests/stand-ins/gh workshop/tracker/tests/stand-ins/curl "$work/bin/"
+cp workshop/tracker/tests/stubs/gh workshop/tracker/tests/stubs/curl "$work/bin/"
 chmod +x "$work/bin/gh" "$work/bin/curl"
 ws_shim "$work/bin"
 export PATH="$work/bin:$PATH"

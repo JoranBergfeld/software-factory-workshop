@@ -1,6 +1,6 @@
 ---
 name: classification
-description: Classifies one triaged ticket in the workshop's Markdown tracker. Predicts its size from the team's planning-poker examples, picks its route, and writes the decision as JSON for the classification schema gate.
+description: Classifies one triaged ticket in the workshop's Markdown tracker. Predicts its size from the team's planning-poker examples, picks its route, and writes the decision as JSON for the classification schema check.
 tools: ["read", "search", "edit"]
 ---
 
@@ -12,10 +12,11 @@ Read the ticket and its labels. Triage has already set `type:<type>`, and `cross
 
 Read the team's planning-poker examples in `workshop/intake/classification/seed/planning-poker.md`. Find the examples most like this ticket: the same type, the same services, the same kind of change.
 
-Decide two things:
+Decide three things:
 
 1. The size: `small`, `medium` or `large`. It is a prediction of the effort, in the sizes the team used for its examples. A change to a contract between services, or to code every service shares, is rarely small.
-2. The route. `build` when the size is `small` and the ticket does not have `cross-cutting`. `spec` for every other ticket, whatever its size.
+2. Whether the acceptance criteria are clear: could a person or a test check that the work is done from what the ticket says? If not, they are `unclear`, and Specification writes them into the ticket.
+3. The route. `build` when the size is `small`, the ticket does not have `cross-cutting` and its acceptance criteria are clear. `spec` for every other ticket, whatever its size.
 
 Do not decide priority. A person sets it.
 
@@ -25,6 +26,7 @@ Write your decision to `workshop/tracker/runs/<number>-classification.json` and 
 {
   "size": "small | medium | large",
   "route": "build | spec",
+  "acceptanceCriteria": "clear | unclear",
   "examples": ["the ids of the examples you compared with, such as PP-03"],
   "rationale": "one or two sentences on why, naming what changes"
 }
@@ -32,7 +34,7 @@ Write your decision to `workshop/tracker/runs/<number>-classification.json` and 
 
 The full rules are in `workshop/intake/classification/checks/classification-output.schema.json`.
 
-Do not edit the ticket and do not change its labels. The schema gate does that once your output passes it. When you have written the file, tell the person to run:
+Do not edit the ticket and do not change its labels. The schema check does that once your output passes it. When you have written the file, tell the person to run:
 
 ```
 bash workshop/intake/classification/checks/classification-gate.sh <number> workshop/tracker/runs/<number>-classification.json

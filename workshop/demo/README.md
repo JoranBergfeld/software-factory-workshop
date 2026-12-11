@@ -291,7 +291,7 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
 
 3. Go back to the issue when the run finishes, after one to three minutes.
 
-   The issue has a comment from the schema check with a provenance block (`schema-gate: passed`, `decision: ready-for-classification`) and the labels `ready-for-classification` and `type:feature`. `needs-triage` is gone.
+   The issue has a comment from the schema check with a provenance block (`schema-check: passed`, `decision: ready-for-classification`) and the labels `ready-for-classification` and `type:feature`. `needs-triage` is gone.
 
 4. Open the Actions tab again. `Intake: classification` started when `ready-for-classification` appeared.
 

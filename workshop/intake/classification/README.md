@@ -9,11 +9,11 @@ To work through it, read the next three sections for what classification decides
 Classification decides two things about a triaged ticket:
 
 - its size: small, medium or large
-- its route: build, for small work that is not cross-cutting, or spec, for every other ticket
+- its route: build, for small work that is not cross-cutting and has clear acceptance criteria, or spec, for every other ticket
 
 The size is a prediction. People do not confirm each one. A person who later finds the size wrong replaces the size label, and that size override goes into the predicted-versus-actual log next to the agent's prediction.
 
-Classification only labels and routes. A large or cross-cutting ticket goes to `ready-for-spec` like any other ticket that is not small. Intake never opens a Wayfinder map.
+Classification only labels and routes. A large or cross-cutting ticket goes to `ready-for-spec` like any other ticket that is not small. Intake never opens a Wayfinder map. Small work whose acceptance criteria are unclear also goes to `ready-for-spec`, where Specification writes the criteria into the ticket.
 
 ## State labels
 
@@ -21,8 +21,8 @@ Classification starts on `ready-for-classification`, which triage sets on a clea
 
 | Outcome | Labels the ticket ends with | Comments added |
 | --- | --- | --- |
-| Small and not cross-cutting | `ready-for-build` and `size:small`, with the labels triage set | the agent's prediction, provenance |
-| Any other size, or cross-cutting | `ready-for-spec` and `size:<size>`, with the labels triage set | the agent's prediction, provenance |
+| Small, not cross-cutting, with clear acceptance criteria | `ready-for-build` and `size:small`, with the labels triage set | the agent's prediction, provenance |
+| Any other size, cross-cutting, or unclear acceptance criteria | `ready-for-spec` and `size:<size>`, with the labels triage set | the agent's prediction, provenance |
 | Malformed agent output | `escalate to human`, which replaces `ready-for-classification`, with the labels triage set | the escalation record, provenance |
 
 `size:small`, `size:medium` and `size:large` record the size. They do not start an activity.
@@ -59,15 +59,15 @@ The agent writes one JSON object to `workshop/tracker/runs/<number>-classificati
 }
 ```
 
-`size` and `route` are the decision, and `rationale` is required. `examples` is optional and lists the planning-poker examples the prediction leans on. Any other field fails the schema check.
+`size` and `route` are the decision, and `rationale` is required. `examples` is optional and lists the planning-poker examples the prediction leans on. `acceptanceCriteria` is optional: `unclear` says the ticket does not yet say how to check the work is done, and leaving it out, or `clear`, says it does. Any other field fails the schema check.
 
-The schema check also applies the routing rule. `route` must be `build` when `size` is `small` and the ticket has no `cross-cutting` label, and `spec` otherwise. An output that breaks the rule escalates like any other malformed output, so a cross-cutting ticket reaches `ready-for-spec` whatever its size.
+The schema check also applies the routing rule. `route` must be `build` when `size` is `small`, the ticket has no `cross-cutting` label and `acceptanceCriteria` is not `unclear`, and `spec` otherwise. Triage has already held a ticket it could not understand on `needs-info`, so the clarity that matters here is that of the acceptance criteria, which the classification agent judges. An output that breaks the rule escalates like any other malformed output, so a cross-cutting ticket reaches `ready-for-spec` whatever its size.
 
 The schema check is run as `bash workshop/intake/classification/checks/classification-gate.sh <number> <output file>`, or `pwsh workshop/intake/classification/checks/classification-gate.ps1 <number> <output file>` in PowerShell. It exits 0 when it moved the ticket, 1 when it escalated it, and 2 when the command was wrong or the ticket is not eligible for classification: it does not carry `ready-for-classification`, or it carries `escalate to human`. On exit 2 it changes nothing. `--agent <name>` names the agent. The default is `classification`.
 
 ### The prediction and the provenance comment
 
-When the output passes, the schema check posts the agent's prediction as a comment in the agent's name: the size, the route, the examples and the rationale. It then adds a provenance comment, written by `classification-gate`, as triage does. The fields are triage's, with one more: `size`, the predicted size, or `none` when the output failed.
+When the output passes, the schema check posts the agent's prediction as a comment in the agent's name: the size, the route, the line `Acceptance criteria: unclear` when the output says so, the examples and the rationale. It then adds a provenance comment, written by `classification-gate`, as triage does. The fields are triage's, with one more: `size`, the predicted size, or `none` when the output failed.
 
 Neither comment changes afterwards. A size override adds its own comment and leaves these two as they were, so the ticket keeps what the agent predicted.
 
@@ -207,7 +207,7 @@ Run every command from the repository root in the dev container. Each step shows
    pwsh workshop/tracker/tracker.ps1 show 1
    ```
 
-   You should see ticket 1 on `ready-for-build, type:bug, size:small`, ticket 2 on `needs-info`, and ticket 3 on `ready-for-spec, type:chore, cross-cutting` and a size label. Ticket 1 ends with a comment from `classification` that starts `Size prediction: small`, then a provenance block with `schema-gate: passed`, `decision: ready-for-build` and `size: small`.
+   You should see ticket 1 on `ready-for-build, type:bug, size:small`, ticket 2 on `needs-info`, and ticket 3 on `ready-for-spec, type:chore, cross-cutting` and a size label. Ticket 1 ends with a comment from `classification` that starts `Size prediction: small`, then a provenance block with `schema-check: passed`, `decision: ready-for-build` and `size: small`.
 
 9. Override a size as the developer who picked up ticket 1 and found the fix also needs a change to the web app's paging.
 
@@ -239,7 +239,7 @@ Run every command from the repository root in the dev container. Each step shows
     "exit code $LASTEXITCODE"
     ```
 
-    You should see `ticket 4: ready-for-classification -> escalate to human (schema gate failed)`, the line `route must be spec for a cross-cutting ticket`, and `exit code 1`. `tracker.sh labels 4` prints `escalate to human`, `type:chore` and `cross-cutting`, and no size label. The ticket has a comment with `What happened:`, `What was tried:` and `Decision needed:`.
+    You should see `ticket 4: ready-for-classification -> escalate to human (schema check failed)`, the line `route must be spec for a cross-cutting ticket`, and `exit code 1`. `tracker.sh labels 4` prints `escalate to human`, `type:chore` and `cross-cutting`, and no size label. The ticket has a comment with `What happened:`, `What was tried:` and `Decision needed:`.
 
 11. Resume the escalated ticket by replacing `escalate to human` with `ready-for-classification`, and classify it again.
 

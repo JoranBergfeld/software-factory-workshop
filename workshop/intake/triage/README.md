@@ -69,7 +69,7 @@ Every run of the schema check adds a provenance comment, written by `triage-gate
 | --- | --- |
 | `activity` | `triage` |
 | `agent` | The agent whose output was checked |
-| `schema-gate` | `passed` or `failed` |
+| `schema-check` | `passed` or `failed` |
 | `decision` | `ready-for-classification`, `needs-info` or `escalated` |
 | `labels-before` | The ticket's labels before the schema check ran |
 | `labels-after` | The ticket's labels after it ran |
@@ -184,7 +184,7 @@ Run every command from the repository root in the dev container. Each step shows
    pwsh workshop/tracker/tracker.ps1 show 1
    ```
 
-   You should see ticket 1 on `ready-for-classification, type:bug`, ticket 2 on `needs-info`, and ticket 3 on `ready-for-classification, type:chore, cross-cutting`. Ticket 1 ends with a provenance block that has `schema-gate: passed` and `decision: ready-for-classification`.
+   You should see ticket 1 on `ready-for-classification, type:bug`, ticket 2 on `needs-info`, and ticket 3 on `ready-for-classification, type:chore, cross-cutting`. Ticket 1 ends with a provenance block that has `schema-check: passed` and `decision: ready-for-classification`.
 
 9. Feed the schema check a malformed output. Create a fourth ticket and run the schema check with a recorded output that has a wrong type, a wrong flag and a priority.
 
@@ -200,7 +200,7 @@ Run every command from the repository root in the dev container. Each step shows
    "exit code $LASTEXITCODE"
    ```
 
-   You should see `ticket 4: needs-triage -> escalate to human (schema gate failed)`, three lines naming the broken rules, and `exit code 1`. `tracker.sh labels 4` prints `escalate to human` alone. The ticket has a comment with `What happened:`, `What was tried:` and `Decision needed:`, and a provenance block with `schema-gate: failed`.
+   You should see `ticket 4: needs-triage -> escalate to human (schema check failed)`, three lines naming the broken rules, and `exit code 1`. `tracker.sh labels 4` prints `escalate to human` alone. The ticket has a comment with `What happened:`, `What was tried:` and `Decision needed:`, and a provenance block with `schema-check: failed`.
 
 10. Resume the escalated ticket as the human who owns it, by replacing `escalate to human` with `needs-triage`.
 

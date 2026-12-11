@@ -212,7 +212,7 @@ The invocation was composed from Copilot CLI's documented flags and has not been
 
 Playwright MCP gives the agent a browser, so that it can look at the local Catalog page of the web app after a change. Scripted browser tests are not part of the lab.
 
-The prerequisite is the `playwright-mcp` optional lane, chosen in workshop setup: run `bash workshop/setup/setup.sh --lanes playwright-mcp` with your other answers too, such as `--tracker`, because setup writes every field again, or ask Copilot to run workshop setup again and turn the lane on. Setup adds the `playwright` server to `.github/mcp.json`. The server starts with `npx`, and the dev container does not install Node.js yet, as the [setup guide](../../setup/README.md#not-verified) says. eShop must be running: `aspire start`, with the web app at `http://localhost:5045`.
+The prerequisite is the `playwright-mcp` optional lane, chosen in workshop setup: run `bash workshop/setup/setup.sh --lanes playwright-mcp` with your other answers too, such as `--tracker`, because setup writes every field again, or ask Copilot to run workshop setup again and turn the lane on. Setup adds the `playwright` server to `.github/mcp.json`. The server is the `playwright-mcp` command in the dev container image, and it runs the image's Chromium headless. eShop must be running: `aspire start`, with the web app at `http://localhost:5045`.
 
 1. Add the server's tools to the agent. In `.github/agents/implementation.agent.md`, add `"playwright/*"` to `tools`.
 2. Allow the tool in the invocation: add `playwright` to the `allow` list of `implement.sh`.

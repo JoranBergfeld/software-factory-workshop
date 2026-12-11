@@ -22,7 +22,7 @@ The core is 150 minutes, with an optional 30 minutes after it. The table is a pl
 
 ## Before the first lab
 
-1. Open the repository in the dev container. The definition is in `.devcontainer/`. Creating the container pulls eShop's container images into the Docker daemon that runs inside the container.
+1. Open the repository in the dev container, or in Codespaces. The definition is in `.devcontainer/` and pulls a prebuilt image that has every tool the labs use. Creating the container loads eShop's container images into the Docker daemon that runs inside the container. [workshop/preflight/README.md](preflight/README.md#before-the-workshop) lists what to do before the day.
 2. Run workshop setup: ask Copilot to run workshop setup. The `workshop-setup` skill asks for your tracker, your git remote and your optional lanes, writes `workshop/config.yml` and runs preflight. To accept every default without Copilot, run `bash workshop/setup/setup.sh`. [workshop/setup/README.md](setup/README.md) describes each question and each field of the configuration.
 3. Run preflight again whenever you want to check the container: `bash workshop/preflight/preflight.sh`. It prints one line per check and exits 0 when the container is fit for the labs. [workshop/preflight/README.md](preflight/README.md) describes each check and how to read a failure.
 
@@ -164,9 +164,9 @@ Every activity's `README.md` is its lab guide. It has these sections, in this or
 
 ## Checks and tests
 
-Deterministic checks and their tests are Bash scripts, and every later lab uses Bash for them too. The dev container has Bash, `jq`, `git` and `curl`, and it has no Python and no Node.js, so a check written in Bash runs with nothing added. Checks that read JSON, such as agent output, use `jq`.
+Deterministic checks and their tests are Bash scripts, and every later lab uses Bash for them too. The dev container has Bash, `jq`, `git` and `curl`, so a check written in Bash runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. Checks that read JSON, such as agent output, use `jq`.
 
-Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The test of those checks runs diff-cover and not CodeQL, so CI installs diff-cover with `pipx` before it runs the tests.
+Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The dev container image has both. The test of those checks runs diff-cover and not CodeQL. CI runs the tests on a runner, outside the image, so it installs diff-cover with `pipx` first.
 
 A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output, kept next to the test in `tests/recorded/`.
 
@@ -195,6 +195,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
+| Dev container definition and tools check | `bash workshop/preflight/tests/devcontainer-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |

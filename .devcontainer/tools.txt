@@ -1,0 +1,18 @@
+# The commands the dev container image installs, one per line, each with the
+# arguments that make it print its version. .devcontainer/check-tools.sh runs every
+# line inside the image. The local MCP servers that workshop setup writes to
+# .github/mcp.json start from playwright-mcp, azmcp and mcp-server-azuredevops.
+dotnet --version
+aspire --version
+docker --version
+gh --version
+az --version
+diff-cover --version
+codeql version --format=terse
+jq --version
+node --version
+npm --version
+playwright-mcp --version
+azmcp --version
+mcp-server-azuredevops --version
+copilot --version

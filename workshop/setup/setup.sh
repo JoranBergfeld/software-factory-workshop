@@ -179,16 +179,16 @@ mcp_servers() {
       echo '    "github-issues": { "type": "http", "url": "https://api.githubcopilot.com/mcp/", "headers": { "Authorization": "Bearer ${GITHUB_MCP_TOKEN}" }, "tools": ["*"] }'
       ;;
     azure-devops)
-      echo "    \"azure-devops\": { \"type\": \"local\", \"command\": \"npx\", \"args\": [\"-y\", \"@azure-devops/mcp\", \"$organization\", \"-a\", \"pat\", \"-d\", \"core\", \"work\", \"work-items\"], \"env\": { \"PERSONAL_ACCESS_TOKEN\": \"\${ADO_MCP_PAT}\" }, \"tools\": [\"*\"] }"
+      echo "    \"azure-devops\": { \"type\": \"local\", \"command\": \"mcp-server-azuredevops\", \"args\": [\"$organization\", \"-a\", \"pat\", \"-d\", \"core\", \"work\", \"work-items\"], \"env\": { \"PERSONAL_ACCESS_TOKEN\": \"\${ADO_MCP_PAT}\" }, \"tools\": [\"*\"] }"
       ;;
     jira)
       echo '    "jira": { "type": "http", "url": "https://mcp.atlassian.com/v2/mcp", "headers": { "Authorization": "Basic ${JIRA_MCP_AUTH}" }, "tools": ["*"] }'
       ;;
   esac
   [ "$azure" = true ] &&
-    echo '    "azure": { "type": "local", "command": "npx", "args": ["-y", "@azure/mcp@latest", "server", "start"], "env": { "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential" }, "tools": ["*"] }'
+    echo '    "azure": { "type": "local", "command": "azmcp", "args": ["server", "start"], "env": { "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential" }, "tools": ["*"] }'
   [ "$playwright" = true ] &&
-    echo '    "playwright": { "type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@latest", "--headless", "--isolated"], "tools": ["*"] }'
+    echo '    "playwright": { "type": "local", "command": "playwright-mcp", "args": ["--headless", "--isolated", "--browser", "chromium"], "tools": ["*"] }'
   return 0
 }
 

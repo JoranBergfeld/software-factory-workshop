@@ -159,7 +159,7 @@ Progression criteria: graduation is the last step. An escaped problem demotes th
 
 ## Lab
 
-Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests. From step 8 the checks also need `diff-cover` and the CodeQL CLI on the PATH. This lab works at the baseline step: the checks runner runs the tests, and you approve.
+Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests. From step 8 the checks also run `diff-cover` and the CodeQL CLI, which the dev container image has. This lab works at the baseline step: the checks runner runs the tests, and you approve.
 
 1. Load the clean change's ticket and hand it to Review as Build would.
 

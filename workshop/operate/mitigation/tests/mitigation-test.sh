@@ -21,7 +21,8 @@ fail() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export TRACKER_NOW=2026-12-11T09:50:00Z
-export PATH="$PWD/workshop/operate/mitigation/tests/stubs:$PATH"
+mkdir -p "$work/bin" && cp workshop/operate/mitigation/tests/stubs/* "$work/bin/" && chmod +x "$work/bin"/*
+export PATH="$work/bin:$PATH"
 export STUB_STATE="$work/state"
 export ORDERING_HANDLER_PATH="$work/CreateOrderDraftCommandHandler.cs"
 mitigation=workshop/operate/mitigation/checks

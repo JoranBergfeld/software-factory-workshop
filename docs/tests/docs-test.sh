@@ -118,8 +118,24 @@ else
   fail "missing file: workshop/deploy/README.md"
 fi
 
+# The Operate lane README has the maturity table of its three activities and numbered lab steps.
+if [ -f workshop/operate/README.md ]; then
+  operate=$(tr -d '\r' < workshop/operate/README.md)
+  printf '%s\n' "$operate" | grep -q -x -F '| Activity | Baseline and supervised use | Evidence for greater autonomy |' ||
+    fail "workshop/operate/README.md has no maturity table"
+  for activity in Investigation 'Mitigation and recovery verification' 'Prevention handoff'; do
+    printf '%s\n' "$operate" | grep -q -E "^\| $activity \| .*\| .*\|$" ||
+      fail "workshop/operate/README.md has no maturity table row for $activity"
+  done
+  lab_steps=$(printf '%s\n' "$operate" | awk '/^## Lab$/ { inside = 1; next } /^## / { inside = 0 } inside && /^[0-9]+\. /' | wc -l)
+  [ "$lab_steps" -ge 10 ] || fail "workshop/operate/README.md has $lab_steps numbered lab steps"
+else
+  fail "missing file: workshop/operate/README.md"
+fi
+
 # Every lab guide has the sections of the lab guide layout, in order.
-for guide in workshop/deploy/deployment/README.md; do
+for guide in workshop/deploy/deployment/README.md workshop/operate/investigation/README.md \
+  workshop/operate/mitigation/README.md workshop/operate/prevention-handoff/README.md; do
   if [ ! -f "$guide" ]; then
     fail "missing file: $guide"
     continue

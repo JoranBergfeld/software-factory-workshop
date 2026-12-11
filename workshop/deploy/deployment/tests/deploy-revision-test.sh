@@ -162,6 +162,37 @@ grep -q -F 'public string Note { get; init; } = "Free delivery on this order";' 
 [ "$(cat "$state/image" 2> /dev/null)" = workshopacr.azurecr.io/ordering-api:note ] || fail "deploy: the new revision does not run the new image"
 git diff --quiet -- "$handler" || fail "deploy: the change was applied to the working tree"
 
+# --source builds another commit, from DEPLOY_REPOSITORY, and --project another project.
+# The instructor demonstration deploys its accepted revision this way.
+source_repo="$work/source"
+mkdir -p "$source_repo/src/Other.API/Application/Commands"
+git -C "$source_repo" init -q
+git -C "$source_repo" config core.autocrlf false
+echo '// the accepted revision' > "$source_repo/src/Other.API/Application/Commands/CreateOrderDraftCommandHandler.cs"
+echo '<Project />' > "$source_repo/src/Other.API/Other.API.csproj"
+git -C "$source_repo" add -A
+git -C "$source_repo" -c user.name=test -c user.email=test@example.com commit -q -m accepted
+accepted=$(git -C "$source_repo" rev-parse HEAD)
+echo '// a later commit' > "$source_repo/src/Other.API/Application/Commands/CreateOrderDraftCommandHandler.cs"
+git -C "$source_repo" -c user.name=test -c user.email=test@example.com commit -q -a -m later
+repo_setting=$source_repo
+command -v cygpath > /dev/null 2>&1 && repo_setting=$(cygpath -m "$source_repo")
+fresh_state
+run DEPLOY_REPOSITORY="$repo_setting" -- deploy --suffix accepted --source "$accepted" --project src/Other.API/Other.API.csproj
+expect_code 0 "deploy from another commit"
+printf '%s\n' "$output" | grep -q -x -F "2/4 building src/Other.API/Other.API.csproj at $accepted" ||
+  fail "deploy from another commit: no build line for the project and commit. Output: $output"
+grep -q -x -F '// the accepted revision' "$state/built-handler.cs" 2> /dev/null ||
+  fail "deploy from another commit: the build did not have the accepted revision's code"
+grep -q -E 'src[/\\]Other\.API[/\\]Other\.API\.csproj' "$state/calls" || fail "deploy from another commit: dotnet did not build src/Other.API/Other.API.csproj"
+expect_last '^DEPLOYED: ordering-api--accepted, ' "deploy from another commit"
+
+fresh_state
+run DEPLOY_REPOSITORY="$repo_setting" -- deploy --suffix missing --source 0000000000000000000000000000000000000000
+expect_code 3 "deploy from a commit that does not exist"
+expect_last '^NOT DEPLOYED: 0000000000000000000000000000000000000000 is not a commit of ' "deploy from a commit that does not exist"
+grep -q 'containerapp update' "$state/calls" && fail "deploy from a commit that does not exist: a revision was created"
+
 # Without --change the script builds the committed code.
 fresh_state
 run -- deploy --suffix again

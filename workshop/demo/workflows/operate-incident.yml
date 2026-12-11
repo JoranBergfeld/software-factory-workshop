@@ -1,0 +1,115 @@
+# The Operate lane for the instructor demonstration. Starts when the checkout-5xx alert
+# fires in Azure Monitor: its action group calls a Logic App, which sends the
+# repository_dispatch event checkout-5xx to the demo repository
+# (workshop/demo/connect-azure.sh sets that up). It can also be started by hand from the
+# Actions tab, which a rehearsal uses.
+# Install it into the demo repository as .github/workflows/operate-incident.yml.
+# It is not active in the workshop repository. See workshop/demo/README.md.
+#
+# The dispatch carries no data the workflow uses. The runner reads the alert and the
+# telemetry from Azure itself, opens an incident issue, and runs the Operate lab's
+# incident-response agent three times: to investigate, to mitigate and to hand off
+# prevention. After each run the lab's commands decide. A rollback is approved under
+# workshop/demo/policy/rollback-policy.yml. The prevention issue is created with
+# needs-triage, which starts Intake on it.
+
+name: "Operate: incident"
+
+on:
+  repository_dispatch:
+    types: [checkout-5xx]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: operate-incident
+  cancel-in-progress: false
+
+jobs:
+  incident:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_REPO: ${{ github.repository }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-software-factory-workshop' }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Install Copilot CLI
+        env:
+          COPILOT_CLI_VERSION: ${{ vars.COPILOT_CLI_VERSION || 'latest' }}
+        run: |
+          npm install --global "@github/copilot@$COPILOT_CLI_VERSION"
+          copilot --version
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the alert and open the incident
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh open
+
+      - name: Investigate with the incident-response agent
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh agent investigate
+
+      - name: Undo the agent's changes to the repository
+        run: |
+          git checkout -- .
+          git status --short
+
+      - name: Check the diagnosis and apply the rollback policy
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh apply investigate
+
+      - name: Mitigate with the incident-response agent
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh agent mitigate
+
+      - name: Record the rollback and the recovery check
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh apply mitigate
+
+      - name: Draft the prevention issue with the incident-response agent
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh agent hand-off
+
+      - name: Undo the agent's changes to the repository
+        run: |
+          git checkout -- .
+          git status --short
+
+      - name: File the prevention issue
+        env:
+          # The prevention issue created with this token starts Intake.
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: bash workshop/demo/run-operate.sh apply hand-off
+
+      - name: Keep the incident evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: incident-evidence
+          path: |
+            workshop/operate/incidents/
+            workshop/operate/runs/
+            workshop/tracker/tickets/
+          if-no-files-found: ignore

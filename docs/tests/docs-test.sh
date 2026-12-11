@@ -90,6 +90,9 @@ else
   fail "missing file: workshop/MAINTAINERS.md"
 fi
 grep -q -F '](workshop/README.md)' README.md 2> /dev/null || fail "README.md does not link to workshop/README.md"
+# The root README is for participants: its first section says where to start.
+first_heading=$(tr -d '\r' < README.md 2> /dev/null | grep -m 1 -E '^## ')
+[ "$first_heading" = '## Where to start' ] || fail "README.md does not open with the section: ## Where to start"
 [ -f workshop/preflight/README.md ] || fail "missing file: workshop/preflight/README.md"
 
 # Every activity's lab guide has the sections of the lab guide layout, in that order,

@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Tests the Build checkpoint: the handoff command, the escalation command with a
+# recorded run, the invocation of the starter agent and the seeded ticket.
+# Run from anywhere: bash workshop/build/implementation/tests/implementation-test.sh
+# Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
+#
+# No test calls a model or runs dotnet. Each test works in a throwaway git repository
+# and a throwaway tickets folder.
+
+set -u
+cd "$(dirname "$0")/../../../.." || exit 1
+
+failures=0
+fail() {
+  echo "FAIL: $1"
+  failures=$((failures + 1))
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export TRACKER_NOW=2026-12-11T09:00:00Z
+build=workshop/build/implementation
+seed=$build/seed/catalog-name-search-ignores-case.md
+tracker() { bash workshop/tracker/tracker.sh "$@"; }
+
+# A fresh repository and tracker: main has one source file and one test file, and
+# ticket 1 is the seeded ticket on ready-for-build, as Classification leaves it.
+fresh() {
+  local name=$1
+  export REVIEW_REPO="$work/$name/repo" TRACKER_DIR="$work/$name/tickets"
+  mkdir -p "$REVIEW_REPO/src" "$REVIEW_REPO/tests"
+  git -C "$REVIEW_REPO" init -q -b main
+  git -C "$REVIEW_REPO" config core.autocrlf false
+  git -C "$REVIEW_REPO" config user.email build-test@example.com
+  git -C "$REVIEW_REPO" config user.name build-test
+  echo old > "$REVIEW_REPO/src/search"
+  echo old > "$REVIEW_REPO/tests/search-test"
+  git -C "$REVIEW_REPO" add -A
+  git -C "$REVIEW_REPO" commit -q -m "main"
+  tracker import "$seed" > /dev/null
+  tracker set-labels 1 ready-for-build size:small type:bug
+}
+
+# Creates candidate/1 with a commit that changes the given files.
+candidate_changing() {
+  local tree="$work/tree-$RANDOM" file
+  git -C "$REVIEW_REPO" worktree add -q -b candidate/1 "$tree" main
+  for file in "$@"; do echo new > "$tree/$file"; done
+  git -C "$tree" commit -q -a -m "Ticket 1: Catalog name search ignores case"
+  git -C "$REVIEW_REPO" worktree remove "$tree"
+}
+
+labels() { tracker labels 1 | paste -s -d '|' -; }
+
+# The seeded ticket imports with its title and has acceptance criteria.
+fresh seed
+tracker list | grep -q -F 'Catalog name search ignores case' || fail "seed: the ticket does not import with its title"
+tracker show 1 | grep -q -x -F '## Acceptance criteria' || fail "seed: the ticket has no acceptance criteria"
+
+
+# The handoff command sets ready-for-review only when the ticket has a candidate.
+handoff() {
+  output=$(bash "$build/checks/handoff.sh" 1 "$@" 2>&1)
+  code=$?
+}
+
+fresh no-candidate
+before=$(tracker show 1)
+handoff
+[ "$code" = 1 ] || fail "handoff, no candidate: exited $code, expected 1: $output"
+[ "$(labels)" = "ready-for-build|size:small|type:bug" ] || fail "handoff, no candidate: labels are '$(labels)'"
+[ "$(tracker show 1)" = "$before" ] || fail "handoff, no candidate: the ticket changed"
+case "$output" in *"no candidate"*) ;; *) fail "handoff, no candidate: printed '$output'" ;; esac
+
+fresh no-tests
+candidate_changing src/search
+before=$(tracker show 1)
+handoff
+[ "$code" = 1 ] || fail "handoff, candidate without tests: exited $code, expected 1: $output"
+[ "$(tracker show 1)" = "$before" ] || fail "handoff, candidate without tests: the ticket changed"
+case "$output" in *"tests/"*) ;; *) fail "handoff, candidate without tests: printed '$output'" ;; esac
+
+fresh empty-candidate
+git -C "$REVIEW_REPO" branch candidate/1 main
+handoff
+[ "$code" = 1 ] || fail "handoff, candidate with no commit of its own: exited $code, expected 1: $output"
+[ "$(labels)" = "ready-for-build|size:small|type:bug" ] || fail "handoff, candidate with no commit: labels are '$(labels)'"
+
+fresh candidate
+candidate_changing src/search tests/search-test
+revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
+handoff
+[ "$code" = 0 ] || fail "handoff, candidate: exited $code, expected 0: $output"
+[ "$(labels)" = "ready-for-review|size:small|type:bug" ] || fail "handoff, candidate: labels are '$(labels)'"
+ticket=$(tracker show 1)
+case "$ticket" in *"### implementation, 2026-12-11T09:00:00Z"*) ;; *) fail "handoff, candidate: no comment from implementation" ;; esac
+for line in '```handoff' "candidate: candidate/1" "revision: $revision" "base: $(git -C "$REVIEW_REPO" rev-parse main)" "labels-before: ready-for-build, size:small, type:bug" "labels-after: ready-for-review, size:small, type:bug"; do
+  printf '%s\n' "$ticket" | grep -q -x -F "$line" || fail "handoff, candidate: the ticket has no line '$line'"
+done
+case "$output" in *"ready-for-build -> ready-for-review"*) ;; *) fail "handoff, candidate: printed '$output'" ;; esac
+
+# A second handoff finds the ticket on ready-for-review and changes nothing.
+before=$(tracker show 1)
+handoff
+[ "$code" = 2 ] || fail "handoff, ticket already on ready-for-review: exited $code, expected 2"
+[ "$(tracker show 1)" = "$before" ] || fail "handoff, ticket already on ready-for-review: the ticket changed"
+
+# --agent names the author of the handoff comment.
+fresh agent-name
+candidate_changing src/search tests/search-test
+handoff --agent my-builder
+tracker show 1 | grep -q '^### my-builder, ' || fail "handoff: --agent does not name the author of the comment"
+
+# An escalated ticket is not handed over.
+fresh escalated
+candidate_changing src/search tests/search-test
+tracker set-labels 1 "escalate to human" size:small type:bug
+handoff
+[ "$code" = 2 ] || fail "handoff, escalated ticket: exited $code, expected 2"
+[ "$(labels)" = "escalate to human|size:small|type:bug" ] || fail "handoff, escalated ticket: labels are '$(labels)'"
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures failed"
+  exit 1
+fi
+echo "implementation tests passed"

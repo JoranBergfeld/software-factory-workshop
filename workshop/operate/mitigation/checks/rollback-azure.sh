@@ -53,10 +53,11 @@ if [ "$service" != ordering-api ]; then
   exit 1
 fi
 
-if [ -z "$revision" ] || ! az containerapp revision show --name "$service" --revision "$name" "${scope[@]}" --query name --output none > /dev/null 2>&1; then
+root=$(cd "$operate/../.." && pwd)
+if [ -z "$revision" ] || [ ! -f "$root/workshop/operate/revisions/$revision.js" ]; then
   incident escalate "$number" rollback rollback-approved \
-    "the rollback was approved, but the known-good revision recorded on the incident, '$revision', is not a revision of $service in $resource_group: Azure has no $name." \
-    "the Azure rollback tool looked up \`$name\` with \`az containerapp revision show\` and moved no traffic." \
+    "the rollback was approved, but the known-good revision recorded on the incident, '$revision', is not a file in workshop/operate/revisions: there is no $revision.js." \
+    "the Azure rollback tool looked for \`$revision.js\` and copied nothing." \
     "choose the revision to restore. Set the known-good-revision field of the incident and replace \`escalate to human\` with \`rollback-approved\`, or with \`ready-for-investigation\` to investigate again."
   echo "incident $number: rollback-approved -> escalate to human (no revision $name)"
   exit 1
@@ -84,7 +85,7 @@ done < <(incident labels "$number")
 incident set-labels "$number" rolled-back "${kept[@]}"
 incident set-field "$number" active-revision "$revision"
 {
-  echo "Restored $revision on $service in Azure Container Apps: $name takes all traffic again."
+  echo "Restored $revision on $service. The checkout file is that revision."
   echo
   echo '```'
   echo "$result"

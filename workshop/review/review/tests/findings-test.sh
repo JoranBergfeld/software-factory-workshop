@@ -83,7 +83,7 @@ block=$(printf '%s\n' "$ticket" | awk '/^```findings$/ { inside = 1; next } insi
 for line in "candidate: candidate/1" "revision: $revision" "agent: candidate-review" "findings: 2" "blocking: 1" "at: 2026-12-11T09:00:00Z"; do
   printf '%s\n' "$block" | grep -q -x -F "$line" || fail "valid findings: the findings block has no line '$line'"
 done
-case "$ticket" in *'- Blocking, security: `src/Catalog.API/Apis/CatalogApi.cs` line 102: The name parameter'*) ;; *) fail "valid findings: the blocking finding is not on the ticket" ;; esac
+case "$ticket" in *'- Blocking, security: `app/js/catalog.js` line 54: The name parameter'*) ;; *) fail "valid findings: the blocking finding is not on the ticket" ;; esac
 case "$output" in *"2 findings recorded, 1 blocking"*) ;; *) fail "valid findings: printed '$output'" ;; esac
 for name in clean-change uncovered-change; do
   fresh "valid-$name"
@@ -124,10 +124,10 @@ run_gate --policy "$policy"
 [ "$labels" = ready-for-build ] || fail "blocking finding: labels are '$labels', expected ready-for-build"
 [ "$(git -C "$REVIEW_REPO" rev-parse main)" = "$main_before" ] || fail "blocking finding: main moved"
 case "$ticket" in
-  *"Returned to Build by the merge check, round 1 of 3."*'The review agent `candidate-review` raised a blocking security finding'*'`src/Catalog.API/Apis/CatalogApi.cs` line 102'*) ;;
+  *"Returned to Build by the merge check, round 1 of 3."*'The review agent `candidate-review` raised a blocking security finding'*'`app/js/catalog.js` line 54'*) ;;
   *) fail "blocking finding: the gate's comment does not attach the blocking finding" ;;
 esac
-case "$ticket" in *"Returned to Build"*"Findings that do not block:"*"tests/Catalog.FunctionalTests/CatalogApiTests.cs"*) ;; *) fail "blocking finding: the gate's comment does not list the finding that does not block" ;; esac
+case "$ticket" in *"Returned to Build"*"Findings that do not block:"*"app/js/catalog.test.js"*) ;; *) fail "blocking finding: the gate's comment does not list the finding that does not block" ;; esac
 block=$(last_provenance)
 for line in "decision: ready-for-build" "review: 2 findings, 1 blocking"; do
   printf '%s\n' "$block" | grep -q -x -F "$line" || fail "blocking finding: the provenance has no line '$line'"

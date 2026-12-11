@@ -1,27 +1,15 @@
-diff --git a/src/Catalog.API/Apis/CatalogApi.cs b/src/Catalog.API/Apis/CatalogApi.cs
-index 9f6589a..2474ed2 100644
---- a/src/Catalog.API/Apis/CatalogApi.cs
-+++ b/src/Catalog.API/Apis/CatalogApi.cs
-@@ -204,11 +204,21 @@ public static class CatalogApi
-             typeCounts.Sum(t => t.Count)));
-     }
+--- a/app/js/catalog.js	2026-12-11 15:38:25.842901777 +0000
++++ b/app/js/catalog.js	2026-12-11 15:47:05.313847423 +0000
+@@ -54,6 +54,12 @@
+   return `Results for ${safe}`;
+ }
  
-+    private const int MaxItemsPerBatch = 50;
++function sortByName(items) {
++  const copy = items.slice();
++  copy.sort((left, right) => left.name.localeCompare(right.name));
++  return copy;
++}
 +
-     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
--    public static async Task<Ok<List<CatalogItem>>> GetItemsByIds(
-+    public static async Task<Results<Ok<List<CatalogItem>>, BadRequest<ProblemDetails>>> GetItemsByIds(
-         [AsParameters] CatalogServices services,
-         [Description("List of ids for catalog items to return")] int[] ids)
-     {
-+        if (ids.Length > MaxItemsPerBatch)
-+        {
-+            return TypedResults.BadRequest<ProblemDetails>(new()
-+            {
-+                Detail = $"A batch can ask for at most {MaxItemsPerBatch} items."
-+            });
-+        }
-+
-         var items = await services.Context.CatalogItems.Where(item => ids.Contains(item.Id)).ToListAsync();
-         return TypedResults.Ok(items);
-     }
+ globalThis.Shop = globalThis.Shop || {};
+ globalThis.Shop.products = products;
+ globalThis.Shop.productById = productById;

@@ -67,6 +67,11 @@ case "$1 ${2:-} ${3:-}" in
   "containerapp revision list")
     effective | awk '$3 == "active" { print $1 "\t" $2 }'
     ;;
+  "staticwebapp environment show")
+    revision=$(FLAG=--environment-name value_of "$@")
+    echo "$revision.example.swedencentral.azurecontainerapps.io"
+    ;;
+  "staticwebapp show "*) echo ordering-api.example.swedencentral.azurecontainerapps.io ;;
   "containerapp revision show")
     revision=$(FLAG=--revision value_of "$@")
     case " $* " in
@@ -118,7 +123,7 @@ case "$1 ${2:-} ${3:-}" in
 esac
 STUB
 
-cat > "$stubs/dotnet" <<'STUB'
+cat > "$stubs/shop-image" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB

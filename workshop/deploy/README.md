@@ -36,7 +36,7 @@ Graduation in Deploy is granted separately for rollback and for widening. A work
 
 ## Azure walkthrough
 
-The walkthrough is optional and needs the Azure lane. You build a small rollout command with Copilot and run it twice. A healthy revision advances the canary from 10% to 50% to 100% of the traffic, and the work ticket closes. A failing revision gets 10%, fails its evidence and is rolled back, and its ticket stays with Deploy. The rollout command covers all three activities:
+The walkthrough is optional and needs the Azure lane. On Azure Static Web Apps Free the gate is the Playwright smoke against the pull-request preview. The smoke must pass before the merge to `main`, which is the production deploy. Free does not split traffic by percentage. The sample rollout command below is the local simulation of that decision: a healthy revision is approved through to production, and a failing revision is rolled back. The rollout command covers all three activities:
 
 | Part | Activity | Sample |
 | --- | --- | --- |

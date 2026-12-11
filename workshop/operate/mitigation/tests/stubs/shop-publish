@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Stand-in for publishing the shop snapshot. A publish "serves" the revision in
+# the checkout file at $ORDERING_HANDLER_PATH or $SHOP_CHECKOUT_PATH.
+echo "shop-publish $*" >> "$STUB_STATE/publish-calls"
+[ -z "${STUB_REBUILD_FAILS:-}" ] || exit 1
+handler=${SHOP_CHECKOUT_PATH:-$ORDERING_HANDLER_PATH}
+sed -n -E 's/.*const revision = "([^"]+)".*/\1/p' "$handler" > "$STUB_STATE/served-revision"
+if grep -q CheckoutFault "$handler"; then
+  touch "$STUB_STATE/served-faulty"
+else
+  rm -f "$STUB_STATE/served-faulty"
+fi
+exit 0

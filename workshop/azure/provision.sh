@@ -19,17 +19,15 @@
 #
 # Steps:
 #   1. Create the resource group, tagged workshop=software-factory-workshop.
-#   2. Deploy eShop to Azure Container Apps with 'aspire deploy'.
-#   3. Put ordering-api, the checkout service, in multiple revision mode and give it external ingress.
+#   2. Create the static web app shop on the Free plan, in westeurope.
+#   3. List its preview environments. Free includes three, and no traffic split.
 #   4. Grant the assignee Container Apps Contributor, AcrPush, Monitoring Reader and
 #      Log Analytics Reader on the resource group.
-#   5. Run the checkout probe against ordering-api.
-#   For the Azure walkthrough of the Operate lane (workshop/operate/README.md, section Optional):
-#   6. Create Application Insights on the environment's Log Analytics workspace, and have the
-#      environment's OpenTelemetry agent send eShop's traces and logs to it.
-#   7. Build images of the checkout revisions checkout-2 (known-good) and checkout-3 (faulty).
-#   8. Deploy checkout-2 as the revision ordering-api--checkout-2, with all traffic.
-#   9. Create the checkout 5xx alert and its action group.
+#   5. Run the two-product checkout smoke against the app's hostname.
+#   6. The GitHub workflow deploys app/ with skip_app_build. This step only prints that.
+#   7. A pull request preview is the gate. Production is the merge to main.
+#   8. Free includes three preview environments and does not split traffic.
+#   9. Print the command that reads the deployment token. It does not print the token.
 #
 # Prints one result line:
 #   PROVISIONED      every step finished and the probe passed. Exit code 0.
@@ -43,8 +41,8 @@ set -u
 cd "$(dirname "$0")/../.." || exit 1
 here=workshop/azure
 tag=workshop=software-factory-workshop
-app=ordering-api
-insights=appi-eshop
+app=shop
+insights=appi-shop
 action_group=ag-checkout
 alert_rule=checkout-5xx
 roles=('Container Apps Contributor' AcrPush 'Monitoring Reader' 'Log Analytics Reader')
@@ -95,21 +93,17 @@ if ! az group create --name "$resource_group" --location "$location" --tags "$ta
   exit 3
 fi
 
-echo "2/9 aspire deploy (eShop to Azure Container Apps; this takes several minutes)"
-if ! Azure__SubscriptionId=$subscription Azure__Location=$location \
-  Azure__ResourceGroup=$resource_group Azure__CredentialSource=AzureCli \
-  aspire deploy --non-interactive; then
-  echo "NOT PROVISIONED: aspire deploy failed. Its output above says why."
+# Free Static Web Apps are not offered in every region. The resource group stays
+# where the caller asked. The app itself is created in westeurope.
+echo "2/9 static web app $app on the Free plan (no build)"
+if ! az staticwebapp create --name "$app" --sku Free --location westeurope "${scope[@]}" --output none; then
+  echo "NOT PROVISIONED: the static web app was not created. Its output above says why."
   exit 3
 fi
 
-# The Aspire deployment puts every app in single revision mode with internal
-# ingress for ordering-api. These two changes come after it, so a second run of
-# this command puts them back. Changing the revision mode creates no revision.
-echo "3/9 $app: multiple revision mode and external ingress"
-if ! az containerapp revision set-mode --name "$app" "${scope[@]}" --mode multiple --output none ||
-  ! az containerapp ingress update --name "$app" "${scope[@]}" --type external --output none; then
-  echo "NOT PROVISIONED: could not set the revision mode or ingress of $app"
+echo "3/9 preview environments: pull requests, three on the Free plan, no traffic split"
+if ! az staticwebapp environment list --name "$app" "${scope[@]}" --output none; then
+  echo "NOT PROVISIONED: could not list the preview environments of $app"
   exit 3
 fi
 
@@ -136,66 +130,23 @@ for role in "${roles[@]}"; do
   fi
 done
 
-echo "5/9 checkout probe"
-if ! bash "$here/checkout-probe.sh" "${scope[@]}" --timeout "$probe_timeout"; then
-  echo "NOT PROVISIONED: the checkout probe failed. 'az containerapp logs show --name $app ${scope[*]}' shows the app's log."
-  exit 4
-fi
-
-echo "6/9 Application Insights: requests and exceptions of each revision"
-workspace=$(az_value monitor log-analytics workspace list "${scope[@]}" --query '[0].id')
-if [ -z "$workspace" ]; then
-  echo "NOT PROVISIONED: $resource_group has no Log Analytics workspace. aspire deploy creates one for the Container Apps environment."
-  exit 3
-fi
-if ! az monitor app-insights component show --app "$insights" "${scope[@]}" --output none > /dev/null 2>&1 &&
-  ! az monitor app-insights component create --app "$insights" --location "$location" "${scope[@]}" \
-    --workspace "$workspace" --kind web --application-type web --output none; then
-  echo "NOT PROVISIONED: could not create Application Insights $insights"
-  exit 3
-fi
-connection=$(az_value monitor app-insights component show --app "$insights" "${scope[@]}" --query connectionString)
-insights_id=$(az_value monitor app-insights component show --app "$insights" "${scope[@]}" --query id)
-environment=$(az_value containerapp show --name "$app" "${scope[@]}" --query properties.environmentId)
-environment=${environment##*/}
-if [ -z "$connection" ] || [ -z "$environment" ] ||
-  ! az containerapp env telemetry app-insights set --name "$environment" "${scope[@]}" \
-    --connection-string "$connection" --enable-open-telemetry-traces true --enable-open-telemetry-logs true --output none; then
-  echo "NOT PROVISIONED: could not send the telemetry of environment '$environment' to $insights"
-  exit 3
-fi
-
-echo "7/9 images of the checkout revisions checkout-2 and checkout-3"
-for revision in checkout-2 checkout-3; do
-  if ! bash "$here/checkout-revision.sh" build "$revision" "${scope[@]}"; then
-    echo "NOT PROVISIONED: could not build the image of $revision"
-    exit 3
+hostname=$(az_value staticwebapp show --name "$app" "${scope[@]}" --query defaultHostname)
+echo "5/9 checkout smoke"
+deadline=$((SECONDS + probe_timeout))
+while :; do
+  if SHOP_URL="https://$hostname" bash workshop/operate/mitigation/checks/checkout-probe.sh; then
+    break
   fi
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "NOT PROVISIONED: the checkout probe failed."
+    exit 4
+  fi
+  sleep 2
 done
 
-echo "8/9 known-good revision checkout-2 takes all traffic"
-if ! bash "$here/checkout-revision.sh" deploy checkout-2 "${scope[@]}" --timeout "$probe_timeout"; then
-  echo "NOT PROVISIONED: could not deploy checkout-2"
-  exit 3
-fi
+echo "6/9 the GitHub workflow deploys app/ with skip_app_build"
+echo "7/9 a pull request preview is the gate; production is the merge to main"
+echo "8/9 Free includes three preview environments and does not split traffic"
+echo "9/9 set the deployment token: az staticwebapp secrets list --name $app ${scope[*]} --query properties.apiKey --output tsv"
 
-echo "9/9 checkout 5xx alert"
-email=()
-[ -z "$alert_email" ] || email=(--action email participant "$alert_email")
-if ! az monitor action-group create --name "$action_group" "${scope[@]}" --short-name checkout "${email[@]}" --output none; then
-  echo "NOT PROVISIONED: could not create the action group $action_group"
-  exit 3
-fi
-action_group_id=$(az_value monitor action-group show --name "$action_group" "${scope[@]}" --query id)
-if ! az monitor scheduled-query create --name "$alert_rule" "${scope[@]}" --scopes "$insights_id" \
-  --condition "count 'Failures' >= 3" \
-  --condition-query "Failures=requests | where cloud_RoleName == 'ordering-api' and url has '/api/orders/draft' and toint(resultCode) >= 500" \
-  --window-size 5m --evaluation-frequency 1m --severity 2 --action-groups "$action_group_id" \
-  --description "Checkout 5xx: 3 or more responses with a status of 500 to 599 within 5 minutes on POST /api/orders/draft" \
-  --output none; then
-  echo "NOT PROVISIONED: could not create the alert rule $alert_rule"
-  exit 3
-fi
-
-url=$(az_value containerapp show --name "$app" "${scope[@]}" --query properties.configuration.ingress.fqdn)
-echo "PROVISIONED: $app https://$url in $resource_group. checkout-2 takes all traffic; checkout-3 is ready to deploy"
+echo "PROVISIONED: $app https://$hostname in $resource_group. Production updates when main does. A pull request gets a preview, and the smoke check must pass before that merge."

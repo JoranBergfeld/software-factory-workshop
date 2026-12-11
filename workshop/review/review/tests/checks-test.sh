@@ -215,7 +215,7 @@ eshop() {
   git -C "$REVIEW_REPO" config user.email checks-test@example.com
   git -C "$REVIEW_REPO" config user.name checks-test
   local path
-  for path in src/Catalog.API/Apis/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs workshop/review/coverage.yml; do
+  for path in app/js/catalog.js app/js/catalog.test.js workshop/review/coverage.yml; do
     mkdir -p "$REVIEW_REPO/$(dirname "$path")"
     git -C "$root" cat-file -p "HEAD:$path" > "$REVIEW_REPO/$path"
   done
@@ -236,8 +236,8 @@ eshop vulnerable-change
 REVIEW_SCAN_COMMAND="bash $work/recorded-scan.sh $recorded/vulnerable-change.sarif" REVIEW_COVERAGE_COMMAND=true run_checks
 last_checks | grep -q -x -F "check security: failed" || fail "seeded vulnerable change: the scan passed on CodeQL's recorded output"
 case "$(tracker show 1)" in
-  *"src/Catalog.API/Apis/CatalogApi.cs:103 cs/sql-injection (error)"*) ;;
-  *) fail "seeded vulnerable change: the ticket does not name the SQL injection on line 103" ;;
+  *"app/js/catalog.js:54 js/xss (error)"*) ;;
+  *) fail "seeded vulnerable change: the ticket does not name the XSS on line 54" ;;
 esac
 for name in clean-change uncovered-change; do
   eshop "$name"

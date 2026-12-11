@@ -24,7 +24,7 @@ Look at the ticket's size label.
 - `size:small`: draft the same template, with one line each for the ticket, the outcome and the boundaries, and put the work into the acceptance criteria.
 - `size:large`, or a ticket labelled `cross-cutting`: draft nothing. That work gets a Wayfinder map. Say so and stop.
 
-Read the spec template, `workshop/specification/spec-writing/spec-template.md`, and the code the ticket is about. The application is eShop, at the repository root. Read `GLOSSARY.md` and the ADRs under `docs/adr/`, if there are any.
+Read the spec template, `workshop/specification/spec-writing/spec-template.md`, and the code the ticket is about. The application is the shop in `app/`. Read `GLOSSARY.md` and the ADRs under `docs/adr/`, if there are any.
 
 ## Draft
 

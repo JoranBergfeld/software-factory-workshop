@@ -36,8 +36,8 @@ try {
       exit 1
     }
     $command = '$codeql = if ($env:CODEQL) { $env:CODEQL } else { ''codeql'' }; ' +
-      '& $codeql database create $env:SCAN_DATABASE --language=csharp --build-mode=manual --source-root . --command ''dotnet build src/Catalog.API/Catalog.API.csproj'' | Out-Null; ' +
-      'if ($LASTEXITCODE -eq 0) { & $codeql database analyze $env:SCAN_DATABASE codeql/csharp-queries --format=sarif-latest --output=$env:SCAN_OUTPUT }'
+      '& $codeql database create $env:SCAN_DATABASE --language=javascript --build-mode=none --source-root app | Out-Null; ' +
+      'if ($LASTEXITCODE -eq 0) { & $codeql database analyze $env:SCAN_DATABASE codeql/javascript-queries --format=sarif-latest --output=$env:SCAN_OUTPUT }'
   }
   Write-Line "running: $command"
   $started = [DateTime]::UtcNow

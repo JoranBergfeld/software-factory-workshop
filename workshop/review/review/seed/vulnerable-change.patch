@@ -1,50 +1,9 @@
-diff --git a/src/Catalog.API/Apis/CatalogApi.cs b/src/Catalog.API/Apis/CatalogApi.cs
-index 9f6589a..75f9143 100644
---- a/src/Catalog.API/Apis/CatalogApi.cs
-+++ b/src/Catalog.API/Apis/CatalogApi.cs
-@@ -95,6 +95,17 @@ public static class CatalogApi
-             .WithSummary("List catalog item brands")
-             .WithDescription("Get a list of the brands of catalog items")
-             .WithTags("Brands");
-+        api.MapGet("/items/search",
-+            async (string name, CatalogContext context) =>
-+            {
-+                // Match the start of the name in any case: "alpine" finds "Alpine Peak Down Jacket".
-+                var sql = "SELECT * FROM \"Catalog\" WHERE \"Name\" ILIKE '" + name + "%'";
-+                return await context.CatalogItems.FromSqlRaw(sql).OrderBy(c => c.Name).ToListAsync();
-+            })
-+            .WithName("SearchItems")
-+            .WithSummary("Search catalog items by name")
-+            .WithDescription("Get the catalog items whose name starts with the given text, in any case")
-+            .WithTags("Search");
- 
-         // Routes for modifying catalog items.
-         v1.MapPut("/items", UpdateItemV1)
-diff --git a/tests/Catalog.FunctionalTests/CatalogApiTests.cs b/tests/Catalog.FunctionalTests/CatalogApiTests.cs
-index 9046442..090454d 100644
---- a/tests/Catalog.FunctionalTests/CatalogApiTests.cs
-+++ b/tests/Catalog.FunctionalTests/CatalogApiTests.cs
-@@ -157,6 +157,23 @@ public sealed class CatalogApiTests : IClassFixture<CatalogApiFixture>
-         Assert.NotNull(result);
-     }
- 
-+    [Theory]
-+    [InlineData(1.0)]
-+    [InlineData(2.0)]
-+    public async Task SearchCatalogItemsIgnoresCase(double version)
-+    {
-+        var _httpClient = CreateHttpClient(new ApiVersion(version));
-+
-+        // Act
-+        var response = await _httpClient.GetAsync("api/catalog/items/search?name=wanderer%20black", TestContext.Current.CancellationToken);
-+
-+        // Assert
-+        response.EnsureSuccessStatusCode();
-+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-+        var result = JsonSerializer.Deserialize<List<CatalogItem>>(body, _jsonSerializerOptions);
-+        Assert.Equal("Wanderer Black Hiking Boots", Assert.Single(result).Name);
-+    }
-+
-     [Theory]
-     [InlineData(1.0)]
-     [InlineData(2.0)]
+--- a/app/js/catalog.js	2026-12-11 15:38:25.842901777 +0000
++++ b/app/js/catalog.js	2026-12-11 15:47:05.293847444 +0000
+@@ -50,5 +50,5 @@
+     '"': "&quot;",
+     "'": "&#39;",
+   }[character]));
+-  return `Results for ${safe}`;
++  return `Results for ${query}`;
+ }

@@ -15,7 +15,7 @@ cd "$(dirname "$0")/../../../.." || exit 1
 . workshop/test-helpers.sh
 script=workshop/deploy/deployment/samples/deploy-revision.sh
 seed=workshop/deploy/deployment/seed
-handler=src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
+checkout=app/js/checkout.js
 
 failures=0
 fail() {
@@ -103,12 +103,11 @@ case "$1 ${2:-} ${3:-}" in
 esac
 STUB
 
-cat > "$stubs/dotnet" <<'STUB'
+cat > "$stubs/shop-image" <<'STUB'
 #!/usr/bin/env bash
-echo "dotnet $*" >> "$STUB_STATE/calls"
+echo "shop-image $2" >> "$STUB_STATE/calls"
 [ -z "${STUB_BUILD_FAILS:-}" ] || exit 1
-project=$2
-cp "$(dirname "$project")/Application/Commands/CreateOrderDraftCommandHandler.cs" "$STUB_STATE/built-handler.cs"
+cp "$1/$2" "$STUB_STATE/built-checkout.js"
 STUB
 chmod +x "$stubs"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
@@ -157,34 +156,33 @@ expect_last '^DEPLOYED: ordering-api--note, image workshopacr\.azurecr\.io/order
 expect_weight ordering-api--note 0 "deploy"
 expect_weight ordering-api--first 100 "deploy"
 grep -q '^latest ' "$state/revisions" && fail "deploy: traffic still follows the latest revision"
-grep -q -F 'public string Note { get; init; } = "Free delivery on this order";' "$state/built-handler.cs" 2> /dev/null ||
+grep -q -F 'note: "Free delivery on this order"' "$state/built-checkout.js" 2> /dev/null ||
   fail "deploy: the image was not built with the change in free-delivery-note.patch"
 [ "$(cat "$state/image" 2> /dev/null)" = workshopacr.azurecr.io/ordering-api:note ] || fail "deploy: the new revision does not run the new image"
-git diff --quiet -- "$handler" || fail "deploy: the change was applied to the working tree"
+git diff --quiet -- app/js/checkout.js || fail "deploy: the change was applied to the working tree"
 
 # --source builds another commit, from DEPLOY_REPOSITORY, and --project another project.
 # The instructor demonstration deploys its accepted revision this way.
 source_repo="$work/source"
-mkdir -p "$source_repo/src/Other.API/Application/Commands"
+mkdir -p "$source_repo/app/js"
 git -C "$source_repo" init -q
 git -C "$source_repo" config core.autocrlf false
-echo '// the accepted revision' > "$source_repo/src/Other.API/Application/Commands/CreateOrderDraftCommandHandler.cs"
-echo '<Project />' > "$source_repo/src/Other.API/Other.API.csproj"
+echo '// the accepted revision' > "$source_repo/app/js/checkout.js"
 git -C "$source_repo" add -A
 git -C "$source_repo" -c user.name=test -c user.email=test@example.com commit -q -m accepted
 accepted=$(git -C "$source_repo" rev-parse HEAD)
-echo '// a later commit' > "$source_repo/src/Other.API/Application/Commands/CreateOrderDraftCommandHandler.cs"
+echo '// a later commit' > "$source_repo/app/js/checkout.js"
 git -C "$source_repo" -c user.name=test -c user.email=test@example.com commit -q -a -m later
 repo_setting=$source_repo
 command -v cygpath > /dev/null 2>&1 && repo_setting=$(cygpath -m "$source_repo")
 fresh_state
-run DEPLOY_REPOSITORY="$repo_setting" -- deploy --suffix accepted --source "$accepted" --project src/Other.API/Other.API.csproj
+run DEPLOY_REPOSITORY="$repo_setting" -- deploy --suffix accepted --source "$accepted" --project app/js/checkout.js
 expect_code 0 "deploy from another commit"
-printf '%s\n' "$output" | grep -q -x -F "2/4 building src/Other.API/Other.API.csproj at $accepted" ||
-  fail "deploy from another commit: no build line for the project and commit. Output: $output"
-grep -q -x -F '// the accepted revision' "$state/built-handler.cs" 2> /dev/null ||
-  fail "deploy from another commit: the build did not have the accepted revision's code"
-grep -q -E 'src[/\\]Other\.API[/\\]Other\.API\.csproj' "$state/calls" || fail "deploy from another commit: dotnet did not build src/Other.API/Other.API.csproj"
+printf '%s\n' "$output" | grep -q -x -F "2/4 packing app/js/checkout.js at $accepted" ||
+  fail "deploy from another commit: no pack line for the file and commit. Output: $output"
+grep -q -x -F '// the accepted revision' "$state/built-checkout.js" 2> /dev/null ||
+  fail "deploy from another commit: the image did not have the accepted revision's code"
+grep -q -F 'app/js/checkout.js' "$state/calls" || fail "deploy from another commit: shop-image did not pack app/js/checkout.js"
 expect_last '^DEPLOYED: ordering-api--accepted, ' "deploy from another commit"
 
 fresh_state
@@ -197,7 +195,7 @@ grep -q 'containerapp update' "$state/calls" && fail "deploy from a commit that 
 fresh_state
 run -- deploy --suffix again
 expect_code 0 "deploy without a change"
-grep -q -F 'public string Note' "$state/built-handler.cs" 2> /dev/null && fail "deploy without a change: the build had a change in it"
+grep -q -F 'note: "Free delivery on this order"' "$state/built-checkout.js" 2> /dev/null && fail "deploy without a change: the image had a change in it"
 
 # Traffic moves between the two revisions in steps, and back.
 run -- traffic --revision ordering-api--again --weight 10

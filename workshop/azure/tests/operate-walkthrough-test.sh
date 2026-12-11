@@ -24,7 +24,7 @@ fail() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
-cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl "$work/bin/"
+cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl workshop/operate/mitigation/tests/stubs/shop-smoke "$work/bin/"
 cat > "$work/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
 # Records each publish with the revision the handler file held at that moment.
@@ -64,62 +64,49 @@ expect_call() {
 
 # --- checkout-revision.sh build ---
 
-# An image of each revision goes to the registry ordering-api's image comes from,
-# tagged with the revision, built from that revision's handler. The handler is put back.
+# build names the revision file and does not write the checkout file or call Azure.
 reset
 run ws_run "$revision" build checkout-3
 expect_code 0 "build checkout-3"
-expect_line '^BUILT: acrworkshop\.azurecr\.io/ordering-api:checkout-3$' "build checkout-3"
-expect_call 'acr login .*--name acrworkshop' "build signs in to the registry"
-expect_call '^dotnet publish src/Ordering\.API/Ordering\.API\.csproj .*-t:PublishContainer .*-p:ContainerRegistry=acrworkshop\.azurecr\.io .*-p:ContainerRepository=ordering-api .*-p:ContainerImageTag=checkout-3 .*handler=checkout-3$' "build publishes the checkout-3 handler"
-[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "build checkout-3: the handler was not put back"
-grep -q 'containerapp update' "$STUB_STATE/calls" && fail "build checkout-3: it created a revision"
-
-# A failed publish still puts the handler back.
-reset
-STUB_PUBLISH_FAILS=1 run ws_run "$revision" build checkout-2
-expect_code 1 "failed build"
-expect_line '^NOT BUILT' "failed build"
-[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "failed build: the handler was not put back"
+expect_line '^BUILT: workshop/operate/revisions/checkout-3\.js$' "build checkout-3"
+[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "build checkout-3: the handler was changed"
+[ -s "$STUB_STATE/calls" ] && fail "build checkout-3: it called Azure"
 
 run ws_run "$revision" build checkout-9
 expect_code 64 "build of a revision the checkpoint does not have"
 
 # --- checkout-revision.sh deploy ---
 
-# The first deploy creates the Container Apps revision from the image and gives it all traffic.
+# Deploy copies the revision over the checkout file. It does not call Azure.
 reset
 run ws_run "$revision" deploy checkout-2 --timeout 5
 expect_code 0 "deploy checkout-2"
-expect_line '^DEPLOYED: ordering-api--checkout-2 takes 100% of traffic' "deploy checkout-2"
-expect_call 'containerapp update .*--name ordering-api .*--image acrworkshop\.azurecr\.io/ordering-api:checkout-2 .*--revision-suffix checkout-2' "deploy creates the revision"
-expect_call 'containerapp update .*--set-env-vars OTEL_RESOURCE_ATTRIBUTES=service\.version=checkout-2' "deploy tags the revision's telemetry"
-expect_call 'containerapp update .*--remove-env-vars OTEL_EXPORTER_OTLP_ENDPOINT' "deploy sends telemetry to the managed agent"
-expect_call 'ingress traffic set .*--revision-weight ordering-api--checkout-2=100 latest=0' "deploy moves all traffic"
+expect_line '^DEPLOYED: checkout-2 is the checkout file' "deploy checkout-2"
+grep -q 'const revision = "checkout-2"' "$ORDERING_HANDLER_PATH" || fail "deploy checkout-2: the file is not checkout-2"
+[ -s "$STUB_STATE/calls" ] && fail "deploy checkout-2: it called Azure"
 
-# Deploying the faulty revision moves every other revision to 0. Its deploy passes:
-# the one-product request answers 200.
+# The faulty revision deploys too. The two-product smoke fails afterwards.
 run ws_run "$revision" deploy checkout-3 --timeout 5
 expect_code 0 "deploy checkout-3"
-expect_call 'ingress traffic set .*ordering-api--checkout-3=100 ordering-api--checkout-2=0' "deploy checkout-3 takes the traffic from checkout-2"
+grep -q 'const revision = "checkout-3"' "$ORDERING_HANDLER_PATH" || fail "deploy checkout-3: the file is not checkout-3"
 
 # The walkthrough's probe, two products, gets a 5xx from it.
 ORDERING_API_URL=https://ordering-api.example.swedencentral.azurecontainerapps.io run ws_run workshop/operate/mitigation/checks/checkout-probe.sh
 expect_code 1 "two-product probe on checkout-3"
-expect_line '^FAIL: POST /api/orders/draft answered 500' "two-product probe on checkout-3"
+expect_line '^FAIL: checkout panel is blank' "two-product probe on checkout-3"
 
-# A second deploy of an existing revision activates it instead of creating it again.
+# Deploying checkout-2 again replaces the faulty file. It still calls no Azure command.
 : > "$STUB_STATE/calls"
 run ws_run "$revision" deploy checkout-2 --timeout 5
 expect_code 0 "deploy an existing revision"
-expect_call 'containerapp revision activate .*--revision ordering-api--checkout-2' "deploy an existing revision"
-grep -q 'containerapp update' "$STUB_STATE/calls" && fail "deploy an existing revision: it created the revision again"
+grep -q 'const revision = "checkout-2"' "$ORDERING_HANDLER_PATH" || fail "deploy an existing revision: the file is not checkout-2"
+[ -s "$STUB_STATE/calls" ] && fail "deploy an existing revision: it called Azure"
 
-# An image that was never built: the revision cannot be created.
+# A destination that cannot be written.
 reset
-STUB_UPDATE_FAILS=1 run ws_run "$revision" deploy checkout-3 --timeout 5
-expect_code 1 "deploy without an image"
-expect_line '^NOT DEPLOYED' "deploy without an image"
+ORDERING_HANDLER_PATH="$work/missing/checkout.js" run ws_run "$revision" deploy checkout-3 --timeout 5
+expect_code 1 "deploy that cannot write"
+expect_line '^NOT DEPLOYED' "deploy that cannot write"
 
 # --- one incident, from the 5xx alert to the prevention ticket ---
 
@@ -147,6 +134,11 @@ expect_code 0 "walkthrough: read the alert"
 number=$(incident open "$folder")
 [ "$(incident labels "$number")" = ready-for-investigation ] || fail "walkthrough: the incident is not ready for investigation"
 
+# The recorded diagnosis cites a revision history. The file deploy does not create
+# Container Apps revisions, so the stand-in is given that history directly.
+printf '%s\n' 'ordering-api--checkout-2 2026-12-11T08:55:40Z' 'ordering-api--checkout-3 2026-12-11T09:30:12Z' > "$STUB_STATE/revisions"
+echo 'ordering-api--checkout-3 100' > "$STUB_STATE/traffic"
+
 # The agent reads the live telemetry and writes its diagnosis; here, a recorded one.
 run ws_run workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" requests --failed
 expect_line '  checkout-3  POST /api/orders/draft  500  ' "walkthrough: the failing requests and their revision"
@@ -163,7 +155,7 @@ expect_line "^incident $number: rollback-approved -> rolled-back \\(checkout-2 o
 # The same probe passes, through the unchanged recovery check.
 run ws_run workshop/operate/mitigation/checks/recovery-check.sh "$number"
 expect_line "^incident $number: rolled-back -> recovered$" "walkthrough: recovery"
-expect_line '^PASS: POST /api/orders/draft answered 200 .*"revision":"checkout-2"' "walkthrough: recovery"
+expect_line '^PASS: checkout rendered; revision checkout-2' "walkthrough: recovery"
 
 # The prevention ticket is filed in the tracker, on needs-triage, by the unchanged tracker write action.
 run ws_run workshop/operate/prevention-handoff/checks/file-follow-up.sh "$number" workshop/operate/prevention-handoff/tests/recorded/follow-up.json

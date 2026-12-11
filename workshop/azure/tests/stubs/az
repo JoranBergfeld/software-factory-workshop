@@ -100,5 +100,16 @@ case "$1 ${2:-} ${3:-} ${4:-}" in
     if [ -e "$STUB_FIXTURES/alerts.json" ] && [ -z "${STUB_NO_ALERT:-}" ]; then cat "$STUB_FIXTURES/alerts.json"; else echo '{"value":[]}'; fi
     ;;
   "acr login "*) ;;
+  "staticwebapp show "*) echo "$fqdn" ;;
+  "staticwebapp environment show "*) echo "$fqdn" ;;
+  "staticwebapp environment list "*) ;;
+  "acr build "*)
+    [ -z "${STUB_PUBLISH_FAILS:-}" ] || exit 1
+    handler=${SHOP_CHECKOUT_PATH:-${ORDERING_HANDLER_PATH:-}}
+    if [ -n "$handler" ] && [ -f "$handler" ]; then
+      revision=$(sed -n -E 's/.*const revision = "([^"]+)".*/\1/p' "$handler")
+      echo "built handler=$revision" >> "$STUB_STATE/calls"
+    fi
+    ;;
   *) echo "az stand-in: unexpected command: $*" >&2; exit 99 ;;
 esac

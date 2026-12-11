@@ -52,18 +52,15 @@ pwsh workshop/preflight/preflight.ps1
 It prints one line per check and exits 0 when no check fails. A container that is fit for the labs prints this:
 
 ```
-PASS dotnet: .NET SDK 11.0.101
-PASS aspire: Aspire CLI 17.0.0+2d325b13709752ba6d9a943635c5e2940a2530c0
-PASS docker: the Docker daemon answers
-PASS eshop-images: all 5 eShop images are in the container's Docker daemon
-PASS web-app: the web app answered 200 at http://localhost:5045/
+PASS node: Node.js v24.24.0
+PASS web-app: the shop answered 200 at http://localhost:5045/
 SKIP tracker: the Markdown tracker needs no token
 SKIP azure: the azure lane is off in workshop/config.yml
 SKIP scanner: the hosted-review lane is off in workshop/config.yml
 SKIP chromium: the playwright-mcp lane is off in workshop/config.yml
 ```
 
-The first run in a new container is the slow one, because the `web-app` check restores eShop's NuGet packages and builds eShop before it starts it. On the 24-core machine this was written on, the first run took 2 minutes and a later run took 30 seconds. A run takes under a second when the AppHost is already running.
+The `web-app` check starts `node app/serve.mjs`, asks the page, and stops the process it started. A run takes a few seconds. Opening `app/index.html` does not need this server.
 
 ### On a Windows host
 
@@ -71,18 +68,15 @@ Outside the dev container, on a Windows host with PowerShell 7, `pwsh workshop/p
 
 ## The checks
 
-Each check is a pair of scripts in `checks/`: `checks/10-dotnet.sh` for `preflight.sh` and `checks/10-dotnet.ps1` for `preflight.ps1`, and so on. They run in the order of the number in the file name. The table names the Bash script.
+Each check is a pair of scripts in `checks/`: `checks/10-node.sh` for `preflight.sh` and `checks/10-node.ps1` for `preflight.ps1`, and so on. They run in the order of the number in the file name. The table names the Bash script.
 
 | Check | Script | Passes when |
 | --- | --- | --- |
-| `dotnet` | `checks/10-dotnet.sh` | `dotnet --version`, run at the repository root, prints a version that starts with `11.`. At the root `dotnet` reads eShop's `global.json` and fails when no installed SDK satisfies it. |
-| `aspire` | `checks/20-aspire.sh` | `aspire --version` prints a version. |
-| `docker` | `checks/30-docker.sh` | `docker info` succeeds, which means the Docker daemon inside the container answers. |
-| `eshop-images` | `checks/40-eshop-images.sh` | `docker image inspect` finds every image listed in `.devcontainer/eshop-images.txt` in the container's own Docker daemon. An image pulled on the host is not in that daemon. |
+| `node` | `checks/10-node.sh` | `node --version` prints a version whose major number is 20 or newer. The logic tests and `app/serve.mjs` need it. Opening `app/index.html` does not. |
 | `web-app` | `checks/50-web-app.sh` | `GET http://localhost:5045/` answers 200. |
 | `tracker` | `checks/60-tracker.sh` | For a hosted tracker chosen in workshop setup, the token in the variable that `workshop/config.yml` names lists one ticket, through `bash workshop/tracker/tracker.sh probe`, or `tracker.ps1 probe` from the PowerShell version. It skips for the Markdown tracker. |
 | `azure` | `checks/70-azure.sh` | `az account show` succeeds, which means the Azure CLI is signed in. It names the subscription. |
-| `scanner` | `checks/80-scanner.sh` | `codeql version` prints a version, and `codeql resolve qlpacks` lists the `codeql/csharp-queries` pack, so the security scan downloads nothing. |
+| `scanner` | `checks/80-scanner.sh` | `codeql version` prints a version, and `codeql resolve qlpacks` lists the `codeql/javascript-queries` pack, so the security scan downloads nothing. |
 | `chromium` | `checks/90-chromium.sh` | The browsers folder, `$PLAYWRIGHT_BROWSERS_PATH` (`/opt/ms-playwright` in the image), holds a `chromium-` folder. |
 
 The last three checks belong to the optional lanes, and each runs only when its lane is on in `workshop/config.yml`. Otherwise it prints `SKIP`. `bash workshop/preflight/lane-on.sh <lane>`, or `pwsh workshop/preflight/lane-on.ps1 <lane>`, reads the file and exits 0 when the lane is on.

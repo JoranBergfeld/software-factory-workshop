@@ -64,10 +64,10 @@ $revision = Invoke-Workshop $incident field, $number, known-good-revision -Captu
 $service = Invoke-Workshop $incident field, $number, service -Capture
 if (-not $service) { $service = 'ordering-api' }
 
-if (-not $revision -or -not (Test-Path -PathType Leaf (Join-Path $operate "revisions/$revision.cs"))) {
+if (-not $revision -or -not (Test-Path -PathType Leaf (Join-Path $operate "revisions/$revision.js"))) {
   Invoke-Workshop $incident escalate, $number, rollback, rollback-approved,
   "the rollback was approved, but the known-good revision recorded on the incident, '$revision', is not a revision the checkpoint has.",
-  "the rollback tool looked for ``workshop/operate/revisions/$revision.cs`` and deployed nothing.",
+  "the rollback tool looked for ``workshop/operate/revisions/$revision.js`` and deployed nothing.",
   "choose the revision to restore. Set the known-good-revision field of the incident and replace ``escalate to human`` with ``rollback-approved``, or with ``ready-for-investigation`` to investigate again."
   Write-Line "incident ${number}: rollback-approved -> escalate to human (no revision $revision)"
   exit 1

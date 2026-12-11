@@ -4,10 +4,8 @@
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 # With WORKSHOP_SHELL=pwsh it runs the PowerShell versions of the scripts.
 #
-# The tests need no .NET, Aspire or Docker. They put stand-ins for dotnet, aspire,
-# docker, curl and copilot first on the PATH, and each test sets the environment
-# the stand-ins report: the SDK version, the images in the daemon, whether the
-# AppHost comes up.
+# The tests need no browser. They put stand-ins for node, shop-serve, curl and
+# copilot first on the PATH, and each test sets what the stand-ins report.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
@@ -34,31 +32,23 @@ write_both() {
   printf '%s\n' "$@" > "$path.ps1"
 }
 
-cat > "$stubs/dotnet" <<'STUB'
-#!/usr/bin/env bash
-echo "${STUB_DOTNET_VERSION:-11.0.101}"
-STUB
-
-cat > "$stubs/aspire" <<'STUB'
+cat > "$stubs/node" <<'STUB'
 #!/usr/bin/env bash
 case "$1" in
-  --version) echo "${STUB_ASPIRE_VERSION:-17.0.0}" ;;
-  start)
-    [ -z "${STUB_ASPIRE_START_FAILS:-}" ] || exit 1
-    [ -n "${STUB_APPHOST_BROKEN:-}" ] || touch "$STUB_STATE/apphost-running"
-    ;;
-  wait) [ -e "$STUB_STATE/apphost-running" ] ;;
-  stop) rm -f "$STUB_STATE/apphost-running" ;;
+  --version) echo "${STUB_NODE_VERSION:-v24.24.0}" ;;
+  *) exit 1 ;;
 esac
 STUB
 
-cat > "$stubs/docker" <<'STUB'
+cat > "$stubs/shop-serve" <<'STUB'
 #!/usr/bin/env bash
-case "$1 ${2:-}" in
-  "info "*) [ -z "${STUB_DOCKER_DOWN:-}" ] ;;
-  "image inspect")
-    case " $STUB_DOCKER_IMAGES " in *" $3 "*) exit 0 ;; esac
-    exit 1 ;;
+case "$1" in
+  start)
+    [ -z "${STUB_SERVE_FAILS:-}" ] || exit 1
+    [ -n "${STUB_SERVE_BROKEN:-}" ] || touch "$STUB_STATE/server-running"
+    ;;
+  wait) [ -e "$STUB_STATE/server-running" ] ;;
+  stop) rm -f "$STUB_STATE/server-running" ;;
 esac
 STUB
 
@@ -67,7 +57,7 @@ cat > "$stubs/curl" <<'STUB'
 for argument in "$@"; do
   case "$argument" in http*) echo "$argument" >> "$STUB_STATE/curl-urls" ;; esac
 done
-if [ -e "$STUB_STATE/apphost-running" ]; then printf 200; else printf 000; exit 7; fi
+if [ -e "$STUB_STATE/server-running" ]; then printf 200; else printf 000; exit 7; fi
 STUB
 
 cat > "$stubs/copilot" <<'STUB'
@@ -88,77 +78,61 @@ cat > "$stubs/codeql" <<'STUB'
 #!/usr/bin/env bash
 case "$1 ${2:-}" in
   "version "*) echo "CodeQL command-line toolchain release 2.27.6." ;;
-  "resolve qlpacks") printf '%s\n' "${STUB_CODEQL_PACKS-codeql/csharp-queries (/opt/codeql/qlpacks/codeql/csharp-queries/1.6.0)}" ;;
+  "resolve qlpacks") printf '%s\n' "${STUB_CODEQL_PACKS-codeql/javascript-queries (/opt/codeql/qlpacks/codeql/javascript-queries/1.6.0)}" ;;
 esac
 STUB
 chmod +x "$stubs"/*
 ws_shim "$stubs"
 
-all_images="ankane/pgvector:latest rabbitmq:4.4 redis:8.10 mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview mcr.microsoft.com/azurelinux/base/core:3.0"
-
-# Runs preflight in a fresh, healthy stand-in container. Arguments are VAR=value
-# pairs that change it. Leaves the output in $output and the exit code in $code.
+# Runs preflight in a fresh stand-in environment. Arguments are VAR=value pairs
+# that change it. Leaves the output in $output and the exit code in $code.
 run_preflight() {
   state="$work/state"
   rm -rf "$state"
   mkdir -p "$state"
-  [ -n "${apphost_already_running:-}" ] && touch "$state/apphost-running"
+  [ -n "${server_already_running:-}" ] && touch "$state/server-running"
   output=$(
-    export PATH="$stubs:$PATH" STUB_STATE="$state" STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details"
+    export PATH="$stubs:$PATH" STUB_STATE="$state" PREFLIGHT_DETAILS_DIR="$work/details"
     [ "$#" -eq 0 ] || export "$@"
     ws_run workshop/preflight/preflight.sh 2> /dev/null
   )
   code=$?
 }
 
-# A healthy container passes: one PASS line per check, exit code 0.
+# A fit environment passes: one line per check, exit code 0.
 run_preflight
-[ "$code" -eq 0 ] || fail "healthy container: exit code $code, expected 0"
-for check in dotnet aspire docker eshop-images web-app; do
-  echo "$output" | grep -q "^PASS $check: " || fail "healthy container: no PASS line for $check"
+[ "$code" -eq 0 ] || fail "healthy environment: exit code $code, expected 0. Output: $output"
+for check in node web-app; do
+  echo "$output" | grep -q "^PASS $check: " || fail "healthy environment: no PASS line for $check. Output: $output"
 done
-[ "$(echo "$output" | wc -l)" -eq 9 ] || fail "healthy container: expected 9 lines, one per check, got: $output"
+[ "$(echo "$output" | wc -l)" -eq 6 ] || fail "healthy environment: expected 6 lines, one per check, got: $output"
 echo "$output" | grep -q -x "SKIP tracker: the Markdown tracker needs no token" ||
-  fail "healthy container: the tracker check does not skip the Markdown tracker, got: $output"
+  fail "healthy environment: the tracker check does not skip the Markdown tracker, got: $output"
 
-# An image missing from the daemon fails the run. The line names the check and the image.
-run_preflight STUB_DOCKER_IMAGES="ankane/pgvector:latest rabbitmq:4.4 mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview mcr.microsoft.com/azurelinux/base/core:3.0"
-[ "$code" -ne 0 ] || fail "missing image: exit code 0, expected non-zero"
-echo "$output" | grep "^FAIL eshop-images: " | grep -q -F "redis:8.10" ||
-  fail "missing image: no FAIL line for eshop-images that names redis:8.10, got: $output"
-echo "$output" | grep "^FAIL eshop-images: " | grep -q -F "bash .devcontainer/load-eshop-images.sh" ||
-  fail "missing image: the FAIL line does not point to the step that loads the images, got: $output"
-[ "$(echo "$output" | grep -c "^PASS ")" -eq 4 ] || fail "missing image: the other four checks should pass, got: $output"
+# A shop that does not answer fails the run. The line names the check.
+run_preflight STUB_SERVE_BROKEN=1
+[ "$code" -ne 0 ] || fail "shop down: exit code 0, expected non-zero"
+echo "$output" | grep -q "^FAIL web-app: " || fail "shop down: no FAIL line for web-app, got: $output"
+[ "$(echo "$output" | grep -c "^PASS ")" -eq 1 ] || fail "shop down: the node check should pass, got: $output"
 
-# A web app that does not answer fails the run. The line names the check.
-run_preflight STUB_APPHOST_BROKEN=1
-[ "$code" -ne 0 ] || fail "web app down: exit code 0, expected non-zero"
-echo "$output" | grep -q "^FAIL web-app: " || fail "web app down: no FAIL line for web-app, got: $output"
-[ "$(echo "$output" | grep -c "^PASS ")" -eq 4 ] || fail "web app down: the other four checks should pass, got: $output"
+# A server that does not start fails the run. The line names the check.
+run_preflight STUB_SERVE_FAILS=1
+[ "$code" -ne 0 ] || fail "shop does not start: exit code 0, expected non-zero"
+echo "$output" | grep -q "^FAIL web-app: the shop did not start" ||
+  fail "shop does not start: no FAIL line for web-app that says so, got: $output"
 
-# An AppHost that does not start fails the run. The line names the check.
-run_preflight STUB_ASPIRE_START_FAILS=1
-[ "$code" -ne 0 ] || fail "AppHost does not start: exit code 0, expected non-zero"
-echo "$output" | grep -q "^FAIL web-app: the AppHost did not start" ||
-  fail "AppHost does not start: no FAIL line for web-app that says so, got: $output"
-
-# Preflight leaves the AppHost as it found it: stopped if preflight started it,
+# Preflight leaves the shop as it found it: stopped if preflight started it,
 # running if the participant had it running.
 run_preflight
-[ ! -e "$state/apphost-running" ] || fail "AppHost was stopped before preflight and is running after it"
-apphost_already_running=1 run_preflight
-[ "$code" -eq 0 ] || fail "AppHost already running: exit code $code, expected 0"
-[ -e "$state/apphost-running" ] || fail "AppHost was running before preflight and is stopped after it"
+[ ! -e "$state/server-running" ] || fail "the shop was stopped before preflight and is running after it"
+server_already_running=1 run_preflight
+[ "$code" -eq 0 ] || fail "shop already running: exit code $code, expected 0"
+[ -e "$state/server-running" ] || fail "the shop was running before preflight and is stopped after it"
 
-# A container without the .NET 11 SDK fails the dotnet check.
-run_preflight STUB_DOTNET_VERSION=10.0.115
-[ "$code" -ne 0 ] || fail ".NET 10 only: exit code 0, expected non-zero"
-echo "$output" | grep -q "^FAIL dotnet: " || fail ".NET 10 only: no FAIL line for dotnet, got: $output"
-
-# A Docker daemon that does not answer fails the docker check.
-run_preflight STUB_DOCKER_DOWN=1 STUB_DOCKER_IMAGES=
-[ "$code" -ne 0 ] || fail "Docker down: exit code 0, expected non-zero"
-echo "$output" | grep -q "^FAIL docker: " || fail "Docker down: no FAIL line for docker, got: $output"
+# Node.js 18 is too old for the logic tests.
+run_preflight STUB_NODE_VERSION=v18.20.0
+[ "$code" -ne 0 ] || fail "Node 18: exit code 0, expected non-zero"
+echo "$output" | grep -q "^FAIL node: " || fail "Node 18: no FAIL line for node, got: $output"
 
 # Preflight calls no model: it never runs copilot, and every HTTP request goes to localhost.
 run_preflight
@@ -174,8 +148,6 @@ fi
 copy="$work/copy"
 mkdir -p "$copy/workshop" "$copy/.devcontainer"
 cp -r workshop/preflight "$copy/workshop/preflight"
-cp .devcontainer/eshop-images.txt "$copy/.devcontainer/"
-cp global.json "$copy/"
 write_both "$copy/workshop/preflight/checks/60-azure" 'echo "the Azure lane is off in workshop/config.yml"' 'exit 77'
 cd "$copy" && run_preflight
 cd "$OLDPWD" || exit 1
@@ -242,7 +214,7 @@ esac
 mkdir -p "$work/state/github" && printf '%s\n' "$issue" > "$work/state/github/3.json"
 output=$(
   export PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
-    STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$github_config" \
+    PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$github_config" \
     GITHUB_MCP_TOKEN=wrong-token
   ws_run workshop/preflight/preflight.sh 2> /dev/null
 )
@@ -278,11 +250,11 @@ run_lanes STUB_AZ_SIGNED_IN=
 echo "$output" | grep "^FAIL azure: " | grep -q -F "az login" ||
   fail "Azure not signed in: no FAIL line for azure that says to run az login, got: $output"
 
-# Hosted review: the scanner's query pack for C# is missing.
+# Hosted review: the scanner's query pack for JavaScript is missing.
 run_lanes STUB_CODEQL_PACKS="codeql/java-queries (/opt/codeql/qlpacks/codeql/java-queries/1.6.0)"
-[ "$code" -ne 0 ] || fail "no C# queries: exit code 0, expected non-zero"
-echo "$output" | grep "^FAIL scanner: " | grep -q -F "codeql/csharp-queries" ||
-  fail "no C# queries: no FAIL line for scanner that names codeql/csharp-queries, got: $output"
+[ "$code" -ne 0 ] || fail "no JavaScript queries: exit code 0, expected non-zero"
+echo "$output" | grep "^FAIL scanner: " | grep -q -F "codeql/javascript-queries" ||
+  fail "no JavaScript queries: no FAIL line for scanner that names codeql/javascript-queries, got: $output"
 
 # Hosted review: the CodeQL CLI is not on the PATH.
 nocodeql="$work/nocodeql"
@@ -295,7 +267,7 @@ done
 search_path="$nocodeql:/usr/bin:/bin"
 [ "$(ws_shell)" = pwsh ] && search_path="$search_path:$(dirname "$(readlink -f "$(command -v pwsh)")")"
 output=$(
-  export PATH="$search_path" STUB_STATE="$work/state" STUB_DOCKER_IMAGES="$all_images" STUB_AZ_SIGNED_IN=1 \
+  export PATH="$search_path" STUB_STATE="$work/state" STUB_AZ_SIGNED_IN=1 \
     PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$lanes_config" PLAYWRIGHT_BROWSERS_PATH="$browsers"
   ws_run workshop/preflight/preflight.sh 2> /dev/null
 )

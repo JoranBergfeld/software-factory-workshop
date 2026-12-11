@@ -5,10 +5,10 @@
 # WORKSHOP_SHELL=pwsh runs the PowerShell versions (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# The tests need no .NET, Aspire or Docker. Stand-ins for aspire and curl in
-# stubs/ model the Ordering API: a rebuild serves the revision in the handler file,
-# and the faulty revision answers 500 for a basket with more than one product.
-# The handler file is a copy in a temporary folder, so eShop's source is not touched.
+# The tests need no browser. Stand-ins for shop-publish and curl in stubs/ model
+# the shop: a publish serves the revision in the checkout file, and the faulty
+# revision answers 500 for a basket with more than one product. The checkout file
+# is a copy in a temporary folder, so app/js/checkout.js is not touched.
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -38,7 +38,7 @@ reset() {
   export INCIDENTS_DIR="$work/incidents"
   ws_run workshop/operate/revisions/deploy-revision.sh "$1" --timeout 2 > "$work/deploy-output" 2>&1 ||
     fail "deploying $1 exited non-zero: $(cat "$work/deploy-output")"
-  : > "$STUB_STATE/aspire-calls"
+  : > "$STUB_STATE/publish-calls"
 }
 
 # Opens the checkout incident and moves it to the given labels, with the known-good revision recorded.
@@ -60,15 +60,15 @@ grep -q -E '^DEPLOYED: .*"revision":"checkout-3"' "$work/deploy-output" ||
 output=$(ws_run "$mitigation/checkout-probe.sh" 2>&1)
 code=$?
 [ "$code" = 1 ] || fail "probe on checkout-3: exit code $code, expected 1. Output: $output"
-printf '%s\n' "$output" | tail -n 1 | grep -q -E '^FAIL: POST /api/orders/draft answered 500' ||
-  fail "probe on checkout-3: last line is not a FAIL with status 500. Output: $output"
+printf '%s\n' "$output" | tail -n 1 | grep -q -E '^FAIL: checkout panel is blank' ||
+  fail "probe on checkout-3: last line is not a blank checkout. Output: $output"
 
 # ...and passes against the known-good one.
 reset checkout-2
 output=$(ws_run "$mitigation/checkout-probe.sh" 2>&1)
 code=$?
 [ "$code" = 0 ] || fail "probe on checkout-2: exit code $code, expected 0. Output: $output"
-printf '%s\n' "$output" | tail -n 1 | grep -q -E '^PASS: POST /api/orders/draft answered 200 .*"revision":"checkout-2"' ||
+printf '%s\n' "$output" | tail -n 1 | grep -q -E '^PASS: checkout rendered; revision checkout-2' ||
   fail "probe on checkout-2: last line is not a PASS with the revision. Output: $output"
 
 # The rollback tool refuses an incident whose rollback nobody approved, and changes nothing.
@@ -77,7 +77,7 @@ open_incident rollback-proposed
 output=$(ws_run "$mitigation/rollback.sh" 1 2>&1)
 code=$?
 [ "$code" = 2 ] || fail "rollback without approval: exit code $code, expected 2. Output: $output"
-[ -s "$STUB_STATE/aspire-calls" ] && fail "rollback without approval: the service was rebuilt"
+[ -s "$STUB_STATE/publish-calls" ] && fail "rollback without approval: the site was published"
 [ "$(labels)" = rollback-proposed ] || fail "rollback without approval: labels are '$(labels)'"
 
 # An approved rollback restores the known-good revision and records it on the incident.
@@ -99,7 +99,7 @@ code=$?
 [ "$code" = 0 ] || fail "recovery after rollback: exit code $code, expected 0. Output: $output"
 [ "$(labels)" = recovered ] || fail "recovery after rollback: labels are '$(labels)'"
 [ "$(incident field 1 recovery)" = passed ] || fail "recovery after rollback: the recovery field is not passed"
-incident show 1 | grep -q -E '^PASS: POST /api/orders/draft answered 200' || fail "recovery after rollback: the probe result is not attached"
+incident show 1 | grep -q -E '^PASS: checkout rendered' || fail "recovery after rollback: the probe result is not attached"
 
 # The recovery check fails while the faulty revision still serves, and escalates.
 reset checkout-3
@@ -110,7 +110,7 @@ code=$?
 [ "$(labels)" = "escalate to human" ] || fail "recovery on checkout-3: labels are '$(labels)'"
 [ "$(incident field 1 recovery)" = failed ] || fail "recovery on checkout-3: the recovery field is not failed"
 ticket=$(incident show 1)
-for part in "What happened:" "What was tried:" "Decision needed:" "FAIL: POST /api/orders/draft answered 500"; do
+for part in "What happened:" "What was tried:" "Decision needed:" "FAIL: checkout panel is blank"; do
   case "$ticket" in *"$part"*) ;; *) fail "recovery on checkout-3: the incident has no '$part'" ;; esac
 done
 
@@ -138,7 +138,7 @@ incident set-field 1 known-good-revision checkout-9
 output=$(ws_run "$mitigation/rollback.sh" 1 2>&1)
 code=$?
 [ "$code" = 1 ] || fail "unknown revision: exit code $code, expected 1. Output: $output"
-[ -s "$STUB_STATE/aspire-calls" ] && fail "unknown revision: the service was rebuilt"
+[ -s "$STUB_STATE/publish-calls" ] && fail "unknown revision: the site was published"
 [ "$(labels)" = "escalate to human" ] || fail "unknown revision: labels are '$(labels)'"
 
 if [ "$failures" -gt 0 ]; then

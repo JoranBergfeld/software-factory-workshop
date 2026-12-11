@@ -4,12 +4,11 @@
   "mounts": [
     "source=workshop-copilot-${devcontainerId},target=/home/vscode/.copilot,type=volume"
   ],
-  "onCreateCommand": "bash .devcontainer/load-eshop-images.sh",
   "hostRequirements": {
-    "cpus": 8
+    "cpus": 4
   },
   "forwardPorts": [5045],
   "portsAttributes": {
-    "5045": { "label": "eShop web app" }
+    "5045": { "label": "Shop" }
   }
 }

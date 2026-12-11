@@ -84,7 +84,9 @@ run_preflight
 for check in dotnet aspire docker eshop-images web-app; do
   echo "$output" | grep -q "^PASS $check: " || fail "healthy container: no PASS line for $check"
 done
-[ "$(echo "$output" | wc -l)" -eq 5 ] || fail "healthy container: expected 5 lines, one per check, got: $output"
+[ "$(echo "$output" | wc -l)" -eq 6 ] || fail "healthy container: expected 6 lines, one per check, got: $output"
+echo "$output" | grep -q -x "SKIP tracker: the Markdown tracker needs no token" ||
+  fail "healthy container: the tracker check does not skip the Markdown tracker, got: $output"
 
 # An image missing from the daemon fails the run. The line names the check and the image.
 run_preflight STUB_DOCKER_IMAGES="ankane/pgvector:latest rabbitmq:4.4 mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview mcr.microsoft.com/azurelinux/base/core:3.0"
@@ -162,6 +164,45 @@ echo "$output" | grep -q -x -F "FAIL tracker: the tracker did not answer. Detail
   fail "details: the FAIL line does not name the details file, got: $output"
 grep -q -F "connection refused on port 443" "$work/details/tracker.txt" 2> /dev/null ||
   fail "details: $work/details/tracker.txt does not hold what the check wrote to standard error"
+
+# The tracker check: a chosen hosted tracker passes when its token lists one ticket,
+# and fails with a named check when it cannot. It uses the tracker's stand-in gh.
+cp workshop/tracker/tests/stand-ins/gh "$stubs/gh"
+chmod +x "$stubs/gh"
+mkdir -p "$work/github-setup"
+printf 'exit 0\n' > "$work/no-preflight.sh"
+SETUP_ROOT="$work/github-setup" SETUP_PREFLIGHT="$work/no-preflight.sh" \
+  bash workshop/setup/setup.sh --tracker github --repository contoso/eshop > /dev/null
+github_config="$work/github-setup/workshop/config.yml"
+issue='{"number": 3, "html_url": "https://github.com/contoso/eshop/issues/3", "labels": []}'
+run_tracker_check() {
+  mkdir -p "$work/state/github"
+  printf '%s\n' "$issue" > "$work/state/github/3.json"
+  output=$(env PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
+    WORKSHOP_CONFIG="$github_config" PREFLIGHT_REPO_ROOT="$PWD" "$@" bash workshop/preflight/checks/60-tracker.sh 2> /dev/null)
+  code=$?
+}
+run_tracker_check GITHUB_MCP_TOKEN=right-token
+[ "$code" -eq 0 ] || fail "tracker check with a working token: exit code $code, expected 0, got: $output"
+[ "$output" = "the github token lists ticket 3" ] || fail "tracker check with a working token printed: $output"
+run_tracker_check GITHUB_MCP_TOKEN=wrong-token
+[ "$code" -ne 0 ] && [ "$code" -ne 77 ] || fail "tracker check with a wrong token: exit code $code, expected a failure"
+case "$output" in
+  *"GITHUB_MCP_TOKEN could not list a ticket"*) ;;
+  *) fail "tracker check with a wrong token does not say the token could not list a ticket: $output" ;;
+esac
+run_tracker_check GITHUB_MCP_TOKEN=
+[ "$code" -ne 0 ] && [ "$code" -ne 77 ] || fail "tracker check without a token: exit code $code, expected a failure"
+case "$output" in
+  *"GITHUB_MCP_TOKEN is not set"*) ;;
+  *) fail "tracker check without a token does not name the variable: $output" ;;
+esac
+# Through preflight, the failure is a FAIL line for the tracker check.
+mkdir -p "$work/state/github" && printf '%s\n' "$issue" > "$work/state/github/3.json"
+output=$(env PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/state" STAND_IN_GITHUB_TOKEN=right-token \
+  STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$github_config" \
+  GITHUB_MCP_TOKEN=wrong-token bash workshop/preflight/preflight.sh 2> /dev/null)
+echo "$output" | grep -q "^FAIL tracker: " || fail "preflight with a wrong tracker token has no FAIL line for tracker, got: $output"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

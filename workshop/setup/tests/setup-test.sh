@@ -82,14 +82,23 @@ case "$(printf '%s\n' "$out" | tail -n 1)" in
 esac
 [ -f "$root/workshop/config.yml" ] || fail "a failed preflight left no workshop/config.yml"
 
+
+# The answers that say where a hosted tracker's tickets are.
+hosted_answers() {
+  case "$1" in
+    github) echo "--repository contoso/eshop" ;;
+    azure-devops) echo "--organization contoso --project eShop" ;;
+    jira) echo "--site contoso.atlassian.net --project ESHOP" ;;
+  esac
+}
+
 # No secret reaches a file. A token is named by its environment variable and read from it at run time.
 secrets="ghp_secret0000000000 github_pat_secret11111 ado-secret-22222 jira-secret-33333"
 for tracker in github azure-devops jira; do
-  organization=()
-  [ "$tracker" = azure-devops ] && organization=(--organization contoso)
+  # shellcheck disable=SC2046
   GITHUB_MCP_TOKEN=ghp_secret0000000000 GH_TOKEN=github_pat_secret11111 \
-    ADO_MCP_AUTH_TOKEN=ado-secret-22222 JIRA_MCP_AUTH=jira-secret-33333 \
-    run_setup "secret-$tracker" --tracker "$tracker" "${organization[@]}" --remote github --lanes azure,playwright-mcp,hosted-review
+    ADO_MCP_PAT=ado-secret-22222 JIRA_MCP_AUTH=jira-secret-33333 \
+    run_setup "secret-$tracker" --tracker "$tracker" $(hosted_answers "$tracker") --remote github --lanes azure,playwright-mcp,hosted-review
   [ "$status" = 0 ] || fail "setup with the $tracker tracker exited $status: $out"
   for secret in $secrets; do
     grep -q -F "$secret" "$root/workshop/config.yml" && fail "workshop/config.yml holds a secret for the $tracker tracker"
@@ -101,16 +110,52 @@ for tracker in github azure-devops jira; do
     *"Set the environment variable $variable"*) ;;
     *) fail "setup with the $tracker tracker does not name the variable to set: $out" ;;
   esac
-  # A hosted choice is recorded, and setup says that its label mapping is not available yet.
   [ "$(config_value tracker)" = "$tracker" ] || fail "the $tracker tracker was recorded as '$(config_value tracker)'"
-  grep -q -x -F "  field: none" "$root/workshop/config.yml" || fail "the $tracker tracker has a label mapping"
   case "$out" in
-    *"label mapping for $tracker is not available yet"*) ;;
-    *) fail "setup with the $tracker tracker does not say its mapping is not available yet" ;;
+    *"not available yet"*) fail "setup with the $tracker tracker still says its mapping is not available yet" ;;
   esac
-  if [ "$tracker" = azure-devops ]; then
-    [ "$(config_value organization)" = contoso ] || fail "the Azure DevOps organization was not recorded"
-  fi
+  # Every state label has a line in the mapping.
+  for label in needs-triage needs-info ready-for-classification size:small size:medium size:large \
+    ready-for-spec ready-for-build ready-for-review ready-for-deploy "escalate to human"; do
+    grep -q -E "^    \"$label\": \"[^\" ]+( [^\" ]+)*\"$" "$root/workshop/config.yml" ||
+      fail "the $tracker label mapping has no line for $label"
+  done
+done
+
+# Each hosted tracker records where its tickets are, the field that holds labels and how state labels are stored.
+# shellcheck disable=SC2046
+run_setup map-github --tracker github $(hosted_answers github)
+[ "$(config_value repository)" = contoso/eshop ] || fail "the GitHub repository was not recorded"
+[ "$(config_value tracker-token-variable)" = GITHUB_MCP_TOKEN ] || fail "the github token variable is '$(config_value tracker-token-variable)'"
+grep -q -x -F "  field: labels" "$root/workshop/config.yml" || fail "GitHub Issues does not store state labels in labels"
+grep -q -x -F '    "escalate to human": "escalate to human"' "$root/workshop/config.yml" || fail "GitHub Issues does not store escalate to human as itself"
+
+# shellcheck disable=SC2046
+run_setup map-azure-devops --tracker azure-devops $(hosted_answers azure-devops)
+[ "$(config_value organization)" = contoso ] || fail "the Azure DevOps organization was not recorded"
+[ "$(config_value project)" = eShop ] || fail "the Azure DevOps project was not recorded"
+[ "$(config_value tracker-token-variable)" = ADO_MCP_PAT ] || fail "the azure-devops token variable is '$(config_value tracker-token-variable)'"
+grep -q -x -F "  field: System.Tags" "$root/workshop/config.yml" || fail "Azure DevOps does not store state labels as tags in System.Tags"
+grep -q -x -F '    "ready-for-classification": "ready-for-classification"' "$root/workshop/config.yml" || fail "Azure DevOps does not store ready-for-classification as itself"
+grep -q -F '"PERSONAL_ACCESS_TOKEN": "${ADO_MCP_PAT}"' "$root/.github/mcp.json" || fail "the azure-devops server does not read its PAT from \${ADO_MCP_PAT}"
+grep -q -F '"pat"' "$root/.github/mcp.json" || fail "the azure-devops server does not run in PAT mode"
+
+# shellcheck disable=SC2046
+run_setup map-jira --tracker jira $(hosted_answers jira)
+[ "$(config_value site)" = contoso.atlassian.net ] || fail "the Jira site was not recorded"
+[ "$(config_value project)" = ESHOP ] || fail "the Jira project was not recorded"
+grep -q -x -F "  field: labels" "$root/workshop/config.yml" || fail "Jira does not store state labels in labels"
+# A Jira label cannot contain a space.
+grep -q -x -F '    "escalate to human": "escalate-to-human"' "$root/workshop/config.yml" || fail "Jira does not store escalate to human as escalate-to-human"
+
+# A hosted tracker needs to know where its tickets are.
+for answers in "--tracker github" "--tracker jira --site contoso.atlassian.net" "--tracker jira --project ESHOP" \
+  "--tracker azure-devops --organization contoso" "--tracker github --repository not-a-repository" \
+  "--repository contoso/eshop" "--tracker github --repository contoso/eshop --site x.atlassian.net"; do
+  # shellcheck disable=SC2086
+  run_setup refused-hosted $answers
+  [ "$status" = 2 ] || fail "setup $answers exited $status, expected 2"
+  [ -e "$root/workshop/config.yml" ] && fail "setup $answers wrote workshop/config.yml"
 done
 
 # The optional lanes are recorded and their MCP servers are configured.
@@ -164,9 +209,20 @@ readme=workshop/setup/README.md
 for option in --tracker --organization --remote --lanes; do
   grep -q -F -- "\`$option\`" "$readme" 2> /dev/null || fail "$readme does not document the answer $option"
 done
-for field in tracker organization tracker-token-variable remote lanes azure playwright-mcp hosted-review labels field map; do
+for field in tracker organization repository project site tracker-token-variable remote lanes azure playwright-mcp hosted-review labels field map; do
   grep -q -F "\`$field\`" "$readme" 2> /dev/null || fail "$readme does not document the configuration field $field"
 done
+
+# Each hosted tracker has a page with what to have before the day and the variable that holds its token.
+for page in github:GITHUB_MCP_TOKEN azure-devops:ADO_MCP_PAT jira:JIRA_MCP_AUTH; do
+  file="workshop/setup/${page%%:*}.md"
+  [ -f "$file" ] || { fail "missing tracker page $file"; continue; }
+  grep -q -x -F '## Before the day' "$file" || fail "$file does not say what a participant needs before the day"
+  grep -q -F "\`${page#*:}\`" "$file" || fail "$file does not name the token variable ${page#*:}"
+  grep -q -x -F '## How labels appear' "$file" || fail "$file does not say how labels appear"
+  grep -q -F "](${page%%:*}.md)" "$readme" || fail "$readme does not link to ${page%%:*}.md"
+done
+grep -q -x -F '## Which tracker paths ran against a real account' "$readme" || fail "$readme does not say which tracker paths ran against a real account"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

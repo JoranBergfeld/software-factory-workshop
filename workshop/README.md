@@ -179,6 +179,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | --- | --- |
 | Every test under `workshop/` | `bash workshop/run-tests.sh` |
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
+| Tracker commands on GitHub Issues, Azure DevOps and Jira | `bash workshop/tracker/tests/hosted-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |

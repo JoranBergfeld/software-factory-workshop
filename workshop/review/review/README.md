@@ -221,7 +221,7 @@ Progression criteria: graduation is the last step. An escaped problem, a revert 
 
 ## Lab
 
-Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests, and the checks need `diff-cover` and the CodeQL CLI on the PATH. The lab has four parts: add the two checks, write the agent and its instructions, write the merge-gate policy, and play the trigger on the three seeded changes. It works at the augmentation step, with you starting the agent where a trigger would.
+Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests, and the checks need `diff-cover` and the CodeQL CLI, which the dev container image has. The lab has four parts: add the two checks, write the agent and its instructions, write the merge-gate policy, and play the trigger on the three seeded changes. It works at the augmentation step, with you starting the agent where a trigger would.
 
 ### Part 1: add the two checks
 

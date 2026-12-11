@@ -146,6 +146,8 @@ Setup writes the repository-level MCP configuration to `.github/mcp.json`. Copil
 
 A hosted tracker adds one server, and the `azure` and `playwright-mcp` lanes add theirs, as the table of lanes shows.
 
+The three local servers, `azure-devops`, `azure` and `playwright`, start from commands that the dev container image installs at fixed versions: `mcp-server-azuredevops` from `@azure-devops/mcp` 2.11.1, `azmcp` from `@azure/mcp` 3.0.3, and `playwright-mcp` from `@playwright/mcp` 0.0.87, which runs the Chromium in the image. Copilot starts them without a download. The versions are in `.devcontainer/Dockerfile`.
+
 | Tracker | Server | Environment variable | What the variable holds |
 | --- | --- | --- | --- |
 | `github` | `github-issues`, GitHub's remote MCP server | `GITHUB_MCP_TOKEN` | A fine-grained personal access token with read and write access to the repository's issues |
@@ -174,7 +176,7 @@ Each tracker's page lists the requests whose behaviour was taken from the docume
 ## Not verified
 
 - The MCP entries follow the documentation summarised in [the toolchain research](../../docs/research/participant-toolchain.md). No hosted tracker server has been started from them. Whether Copilot CLI expands a variable inside a longer header value, such as `Bearer ${GITHUB_MCP_TOKEN}`, is not tested.
-- The `azure-devops`, `azure` and `playwright` servers start with `npx`, and the dev container does not install Node.js yet.
+- No local server has been started by Copilot from these entries. Each command prints its version inside the image: see [the tools check](../preflight/README.md#the-image).
 - VS Code reads MCP servers from `.vscode/mcp.json`, not from `.github/mcp.json`. Setup does not write that file.
 
 ## Tests

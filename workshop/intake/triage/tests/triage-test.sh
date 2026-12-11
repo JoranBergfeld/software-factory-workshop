@@ -73,7 +73,8 @@ case "$ticket" in
 esac
 assert_provenance "vague feature" passed needs-info "needs-info"
 
-# Malformed output moves no state label, sets escalate to human and writes the
+# Malformed output advances no state label: needs-triage is replaced by escalate to
+# human, and the gate writes the
 # three-part record: what happened, what was tried and the decision needed.
 for case_ in "malformed-prose.txt|not valid JSON" \
   "malformed-bad-values.json|type must be one of bug, feature, chore" \
@@ -84,13 +85,17 @@ for case_ in "malformed-prose.txt|not valid JSON" \
   reason=${case_#*|}
   run_gate 1-clear-bug.md "$recording"
   [ "$code" = 1 ] || fail "$recording: the gate exited $code, expected 1"
-  [ "$labels" = "needs-triage|escalate to human" ] || fail "$recording: labels are '$labels'"
+  [ "$labels" = "escalate to human" ] || fail "$recording: labels are '$labels'"
   case "$ticket" in
     *"### triage-gate, 2026-12-11T09:00:00Z"*"What happened:"*"What was tried:"*"Decision needed:"*) ;;
     *) fail "$recording: no escalation record with its three parts" ;;
   esac
   case "$ticket" in *"$reason"*) ;; *) fail "$recording: the record does not say '$reason'" ;; esac
-  assert_provenance "$recording" failed escalated "needs-triage, escalate to human"
+  case "$ticket" in *'`needs-triage` was replaced by `escalate to human`'*) ;;
+    *) fail "$recording: the record does not say what the gate did to the labels" ;; esac
+  case "$ticket" in *'replace `escalate to human` with `needs-triage`'*) ;;
+    *) fail "$recording: the record does not say how to resume" ;; esac
+  assert_provenance "$recording" failed escalated "escalate to human"
 done
 
 # A missing output file is malformed output too.
@@ -99,7 +104,12 @@ tracker import "$triage/seed/1-clear-bug.md" > /dev/null
 bash "$triage/checks/triage-gate.sh" 1 "$work/no-such-file.json" > /dev/null 2>&1
 code=$?
 [ "$code" = 1 ] || fail "missing output: the gate exited $code, expected 1"
-[ "$(tracker labels 1 | paste -s -d '|' -)" = "needs-triage|escalate to human" ] || fail "missing output: the ticket did not escalate"
+[ "$(tracker labels 1 | paste -s -d "|" -)" = "escalate to human" ] || fail "missing output: the ticket did not escalate"
+
+# A person resumes by replacing escalate to human with needs-triage, and triage runs again.
+tracker set-labels 1 needs-triage
+bash "$triage/checks/triage-gate.sh" 1 "$recorded/clear-bug.json" > /dev/null 2>&1 || fail "resume: the gate failed on valid output"
+[ "$(tracker labels 1 | paste -s -d "|" -)" = "ready-for-classification|type:bug" ] || fail "resume: the ticket did not reach ready-for-classification"
 
 # The agent's name in the provenance comes from --agent.
 export TRACKER_DIR="$work/agent"

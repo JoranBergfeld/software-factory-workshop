@@ -9,8 +9,8 @@
 #   (and cross-cutting, when it is) are added. Exit 0.
 # Valid and unclear: needs-triage becomes needs-info, and the agent's question is
 #   posted for the reporter. Exit 0.
-# Malformed: no state label moves. escalate to human is added with a record of what
-#   happened, what was tried and the decision needed. Exit 1.
+# Malformed: no state label advances. needs-triage is replaced by escalate to human,
+#   and a record says what happened, what was tried and the decision needed. Exit 1.
 # Every run leaves a provenance comment. Exit 2 is a usage error and changes nothing.
 #
 # Needs jq. TRACKER_DIR and TRACKER_NOW pass through to the tracker.
@@ -104,8 +104,13 @@ provenance() {
 
 problems=$(validate)
 
+kept=()
+for label in "${before[@]}"; do
+  [ "$label" = needs-triage ] || kept+=("$label")
+done
+
 if [ -n "$problems" ]; then
-  bash "$tracker" set-labels "$ticket" "${before[@]}" "escalate to human"
+  bash "$tracker" set-labels "$ticket" "escalate to human" "${kept[@]}"
   {
     echo "Escalated to a human by the triage schema gate."
     echo
@@ -113,12 +118,12 @@ if [ -n "$problems" ]; then
     echo
     printf '%s\n' "$problems" | sed 's/^/- /'
     echo
-    echo "What was tried: the gate checked the output against \`$schema_name\`. It changed no state label."
+    echo "What was tried: the gate checked the output against \`$schema_name\`. No state label advanced: \`needs-triage\` was replaced by \`escalate to human\`."
     echo
-    echo "Decision needed: set the type, whether the ticket is clear and whether it is cross-cutting by hand, or run the triage agent again. To run triage again, remove \`escalate to human\`. The ticket still has \`needs-triage\`."
+    echo "Decision needed: set the type, whether the ticket is clear and whether it is cross-cutting by hand, or run the triage agent again. To run triage again, replace \`escalate to human\` with \`needs-triage\`."
   } | bash "$tracker" comment "$ticket" triage-gate
   provenance failed escalated "$(printf '%s\n' "$problems" | paste -s -d ';' - | sed 's/;/; /g')"
-  echo "ticket $ticket: schema gate failed, escalate to human added"
+  echo "ticket $ticket: needs-triage -> escalate to human (schema gate failed)"
   printf '%s\n' "$problems" | sed 's/^/  /'
   exit 1
 fi
@@ -127,11 +132,6 @@ type=$(value .type)
 clarity=$(value .clarity)
 cross_cutting=$(value .crossCutting)
 rationale=$(value .rationale)
-
-kept=()
-for label in "${before[@]}"; do
-  [ "$label" = needs-triage ] || kept+=("$label")
-done
 
 if [ "$clarity" = needs-info ]; then
   bash "$tracker" set-labels "$ticket" needs-info "${kept[@]}"

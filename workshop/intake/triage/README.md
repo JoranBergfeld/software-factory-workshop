@@ -20,11 +20,11 @@ Triage starts on `needs-triage`. Every new ticket has it.
 | --- | --- | --- |
 | Clear | `ready-for-classification`, `type:<type>`, and `cross-cutting` when it is | provenance |
 | Unclear | `needs-info` | the question for the reporter, provenance |
-| Malformed agent output | `needs-triage` stays and `escalate to human` is added | the escalation record, provenance |
+| Malformed agent output | `escalate to human`, which replaces `needs-triage` | the escalation record, provenance |
 
 `needs-info` waits on the reporter. It is not an escalation. When the reporter answers, a person sets `needs-triage` again and triage runs again.
 
-`escalate to human` pauses the ticket until a person deals with it. The escalation record says what happened, what was tried and the decision needed. To run triage again, the person removes `escalate to human`. The ticket still has `needs-triage`, because the gate moved no state label.
+`escalate to human` pauses the ticket until a person deals with it. No state label advances: the ticket never gets `ready-for-classification` from malformed output. The escalation record says what happened, what was tried and the decision needed. To run triage again, the person replaces `escalate to human` with `needs-triage`, the trigger label of triage. Relabelling is the authorization.
 
 ## What the checkpoint provides
 
@@ -168,9 +168,9 @@ Run every command from the repository root in the dev container. The lab works a
    echo "exit code $?"
    ```
 
-   You should see `ticket 4: schema gate failed, escalate to human added`, three lines naming the broken rules, and `exit code 1`. `tracker.sh labels 4` prints `needs-triage` and `escalate to human`. The ticket has a comment with `What happened:`, `What was tried:` and `Decision needed:`, and a provenance block with `schema-gate: failed`.
+   You should see `ticket 4: needs-triage -> escalate to human (schema gate failed)`, three lines naming the broken rules, and `exit code 1`. `tracker.sh labels 4` prints `escalate to human` alone. The ticket has a comment with `What happened:`, `What was tried:` and `Decision needed:`, and a provenance block with `schema-gate: failed`.
 
-10. Resume the escalated ticket as the human who owns it.
+10. Resume the escalated ticket as the human who owns it, by replacing `escalate to human` with `needs-triage`.
 
     ```bash
     bash workshop/tracker/tracker.sh set-labels 4 needs-triage

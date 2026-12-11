@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workshop/review/review/checks/review-findings.schema.json",
+  "title": "Review findings",
+  "description": "What the review agent returns for one candidate. record-findings.sh checks an output against these rules before it records the findings on the ticket, and the merge gate reads only recorded findings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "findings"],
+  "properties": {
+    "summary": {
+      "description": "One or two sentences on the change as a whole. It goes into the findings comment.",
+      "type": "string",
+      "minLength": 1
+    },
+    "findings": {
+      "description": "One entry per problem. An empty list means the agent found nothing.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dimension", "blocking", "file", "message"],
+        "properties": {
+          "dimension": {
+            "description": "The dimension of the review instructions the finding belongs to.",
+            "enum": ["quality", "security"]
+          },
+          "blocking": {
+            "description": "true when the candidate must not merge until the finding is fixed. A blocking finding sends the ticket back to Build.",
+            "type": "boolean"
+          },
+          "file": {
+            "description": "The path of the file, from the repository root.",
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "description": "The line in the candidate's revision. Left out when the finding is about the whole file.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "message": {
+            "description": "What is wrong and what would fix it.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

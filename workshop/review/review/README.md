@@ -1,17 +1,18 @@
 # Review
 
-You play the trigger on a clean change: the checks runner runs its tests, you approve it, and the merge gate merges it and moves the ticket to `ready-for-deploy`. You write the merge-gate policy that the gate applies. The [candidate](../README.md#the-candidate) is the change under review: the branch `candidate/<n>` for ticket `<n>`.
+You add two checks to the checks runner, write a review agent and the instructions it shares with every Copilot surface, and write the merge-gate policy that joins them. Then you play the trigger on three seeded changes and get three outcomes: the clean change merges, the change with uncovered lines fails a check, and the vulnerable change is caught by the security scan, by the agent, or by both. The [candidate](../README.md#the-candidate) is the change under review: the branch `candidate/<n>` for ticket `<n>`.
 
 ## What this activity owns
 
-Review decides whether a candidate merges into `main`. It joins two kinds of evidence:
+Review decides whether a candidate merges into `main`. It joins three kinds of evidence:
 
 - deterministic checks, which the checks runner runs on the candidate's revision and writes to the ticket
+- the review agent's findings on that revision, which the findings check validates and records on the ticket
 - a person's approval of that revision
 
-The merge gate merges a candidate when every check the runner ran passed, every check the policy requires ran, and as many people as the policy asks have approved the revision. A merge sets `ready-for-deploy`. A failed check sends the ticket back to `ready-for-build` with the findings.
+The merge gate merges a candidate when every check the runner ran passed, every check the policy requires ran, no recorded finding blocks, the findings are recorded when the policy requires them, and as many people as the policy asks have approved the revision. A merge sets `ready-for-deploy`. A failed check or a blocking finding sends the ticket back to `ready-for-build` with the findings.
 
-No approval and no policy setting merges a candidate with a failed check. The policy can add requirements to a merge and cannot remove one. The gate is written so that this holds whatever the policy file contains.
+No approval and no policy setting merges a candidate with a failed check or a blocking finding. The policy can add requirements to a merge and cannot remove one. The gate is written so that this holds whatever the policy file contains.
 
 ## State labels
 
@@ -19,12 +20,13 @@ Review starts on `ready-for-review`. Build sets it when it hands over a candidat
 
 | Outcome | Labels the ticket ends with | Comments added |
 | --- | --- | --- |
-| Checks passed, policy met | `ready-for-deploy`, which replaces `ready-for-review` | provenance |
-| A check failed | `ready-for-build`, which replaces `ready-for-review` | the findings with the check's output, provenance |
-| A check failed, and the ticket has come back from Review as many times as the round limit | `escalate to human`, which replaces `ready-for-review` | the escalation record, provenance |
-| Checks not run on the current revision, a required check missing, or approvals missing | no change | none |
+| Checks passed, no blocking finding, policy met | `ready-for-deploy`, which replaces `ready-for-review` | provenance |
+| A check failed or a finding blocks | `ready-for-build`, which replaces `ready-for-review` | the findings with the check's output, provenance |
+| A check failed or a finding blocks, and the ticket has come back from Review as many times as the round limit | `escalate to human`, which replaces `ready-for-review` | the escalation record, provenance |
+| The agent's findings do not match the schema | `escalate to human`, which replaces `ready-for-review` | the escalation record with its provenance, from the findings check |
+| Checks not run on the current revision, a required check missing, findings the policy requires not recorded, or approvals missing | no change | none |
 
-The checks runner adds one comment per run and changes no label. The other labels on the ticket, such as `type:bug`, stay.
+The checks runner adds one comment per run and changes no label. The findings check adds one comment when the findings are valid and changes no label. The other labels on the ticket, such as `type:bug`, stay.
 
 The round limit is the `review` entry in [limits.yml](../../escalation/limits.yml), 3 in the checkpoint: Review may send a ticket back to Build three times, and the fourth failure escalates. The escalation record says what happened, what was tried and the decision needed. A person resumes by replacing `escalate to human` with `ready-for-review`, and the round count starts again. The [escalation contract](../../escalation/README.md) is the same in every lane.
 
@@ -39,17 +41,22 @@ The round limit is the `review` entry in [limits.yml](../../escalation/limits.ym
 | [checks/approve.sh](checks/approve.sh) | Records your approval of a candidate's revision on the ticket |
 | [checks/merge-policy.yml](checks/merge-policy.yml) | The merge-gate policy you write. It starts empty. |
 | [samples/merge-policy.yml](samples/merge-policy.yml) | A complete merge-gate policy, to compare yours with |
-| [seed/clean-change.md](seed/clean-change.md) | The ticket of the clean seeded change: Catalog API answers 500 for a negative page index |
-| [seed/clean-change.patch](seed/clean-change.patch) | The clean change: a 400 for a negative page index in `src/Catalog.API`, with a functional test |
 | [samples/required/coverage.sh](samples/required/coverage.sh) | The diff-coverage check, which you add to the runner in the lab |
 | [samples/required/security.sh](samples/required/security.sh) | The security scan, which you add to the runner in the lab |
 | [../coverage.yml](../coverage.yml) | The diff-coverage threshold, 100. A person owns it. |
+| [samples/candidate-review.agent.md](samples/candidate-review.agent.md) | A sample review agent, written as a Copilot custom agent. It becomes active in `.github/agents/`. |
+| [samples/review.instructions.md](samples/review.instructions.md) | Sample shared review instructions. They become active in `.github/instructions/`. |
+| [checks/review-findings.schema.json](checks/review-findings.schema.json) | The schema of the review agent's findings |
+| [checks/record-findings.sh](checks/record-findings.sh) | The findings check. It validates the agent's output and records the findings on the ticket. |
+| [seed/clean-change.md](seed/clean-change.md) | The ticket of the clean seeded change: Catalog API answers 500 for a negative page index |
+| [seed/clean-change.patch](seed/clean-change.patch) | The clean change: a 400 for a negative page index in `src/Catalog.API`, with a functional test |
 | [seed/uncovered-change.md](seed/uncovered-change.md) | The ticket of the change with uncovered lines: a batch request may ask for any number of items |
 | [seed/uncovered-change.patch](seed/uncovered-change.patch) | The change with uncovered lines: a 400 for more than 50 ids, with no test for the 400 |
 | [seed/vulnerable-change.md](seed/vulnerable-change.md) | The ticket of the vulnerable change: there is no name search that ignores case |
 | [seed/vulnerable-change.patch](seed/vulnerable-change.patch) | The vulnerable change: a search endpoint that builds SQL from the request, with a functional test |
 | [tests/review-test.sh](tests/review-test.sh) | The test of the runner and the gate. It uses a throwaway repository and runs no dotnet. |
 | [tests/checks-test.sh](tests/checks-test.sh) | The test of the two sample checks. It runs diff-cover, and reads CodeQL's output from [tests/recorded/](tests/recorded/) instead of running CodeQL. |
+| [tests/findings-test.sh](tests/findings-test.sh) | The test of the findings check and of the gate reading findings. It reads the agent's findings from [tests/recorded/](tests/recorded/) and calls no model. |
 
 The coverage run, the scan and the seeded changes use eShop's Catalog API, the service the lab works on. The Catalog functional tests reference `Microsoft.Testing.Extensions.CodeCoverage`, the test platform's coverage extension, so that the coverage check can ask them for Cobertura.
 
@@ -75,29 +82,66 @@ It exits 0 when every check passed, 1 when one failed, and 2 when it ran nothing
 
 ### The merge-gate policy
 
-The policy has two rules, one per line:
+The policy has three rules, one per line:
 
 | Rule | What it says |
 | --- | --- |
-| `required-checks: tests` | The checks that must have run on the revision and passed. A required check that did not run holds the merge. Checks not named here must pass too. |
+| `required-checks: tests, coverage, security` | The checks that must have run on the revision and passed. A required check that did not run holds the merge. Checks not named here must pass too. |
+| `review-findings: required` | Whether the review agent's findings must be recorded for the revision before it merges: `required` or `optional`. Without the rule they are optional. A blocking finding that is recorded sends the ticket back to Build either way. |
 | `approvals: 1` | How many people must approve the revision. It must be 1 or more. |
 
-`checks/merge-policy.yml` is the policy the gate reads. It ships with comments only, and the gate exits 2 on it and changes nothing until you write the rules in it in step 4 of the lab. `samples/merge-policy.yml` is a complete policy. The gate reads it only when you name it with `--policy`.
+`checks/merge-policy.yml` is the policy the gate reads. It ships with comments only, and the gate exits 2 on it and changes nothing until you write the rules in it in part 3 of the lab. `samples/merge-policy.yml` is a complete policy, with the three rules above. The gate reads it only when you name it with `--policy`.
 
 The gate refuses a policy with any other rule, such as `waive: tests`, and changes nothing. A person owns the policy file. An agent reads it and does not edit it.
 
 ### The merge gate
 
-`bash workshop/review/review/checks/merge-gate.sh <n>` decides on the ticket's last checks-runner comment and on the approvals of the candidate's current revision. `--policy <file>` names another policy file.
+`bash workshop/review/review/checks/merge-gate.sh <n>` decides on the ticket's last checks-runner comment, the last comment of the findings check, and the approvals of the candidate's current revision. `--policy <file>` names another policy file.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Merged into `main`, and the ticket is on `ready-for-deploy` |
 | 1 | Returned to `ready-for-build` with findings, or escalated |
 | 2 | Nothing changed: a wrong command, a ticket not eligible for review, no candidate, or a policy the gate cannot use |
-| 3 | Held, and nothing changed: the checks have not run on the current revision, a required check did not run, or approvals are missing. The gate prints which. |
+| 3 | Held, and nothing changed: the checks have not run on the current revision, a required check did not run, the policy requires findings and none are recorded for the current revision, or approvals are missing. The gate prints which. |
 
-It merges in the folder where `main` is checked out, or in a temporary checkout of `main` when no folder has it. Every decision leaves a provenance comment from `merge-gate` with the decision, the candidate and revision, the check results, the approvers, the SHA-256 digest of the policy, the round, the labels before and after and, on a merge, the merge commit.
+It merges in the folder where `main` is checked out, or in a temporary checkout of `main` when no folder has it. Every decision leaves a provenance comment from `merge-gate` with the decision, the candidate and revision, the check results, the review (`review: 2 findings, 1 blocking`, or `review: not recorded`), the approvers, the SHA-256 digest of the policy, the round, the labels before and after and, on a merge, the merge commit.
+
+When it returns a ticket to Build for a blocking finding, its comment lists each blocking finding with the agent, the dimension, the file and line and the message, and then the findings that do not block.
+
+### The review agent and its findings
+
+`samples/candidate-review.agent.md` is a Copilot custom agent. It reads the ticket, finds the candidate with `candidate.sh show`, reads `git diff <base> <revision>` and judges the change for quality and for security, as the shared instructions say. It does not run the checks and does not change the ticket. It writes one JSON object to `workshop/tracker/runs/<n>-review.json`:
+
+```json
+{
+  "summary": "The change adds a name search that builds its SQL from the query string.",
+  "findings": [
+    {
+      "dimension": "security",
+      "blocking": true,
+      "file": "src/Catalog.API/Apis/CatalogApi.cs",
+      "line": 102,
+      "message": "The name parameter is concatenated into the SQL text passed to FromSqlRaw."
+    }
+  ]
+}
+```
+
+`summary` and `findings` are required, and `findings` may be empty. Each finding has a `dimension`, `quality` or `security`, a `blocking` flag, the `file` and a `message`. `line` is optional. Any other field, such as `severity`, does not match the schema. The rules are in [checks/review-findings.schema.json](checks/review-findings.schema.json).
+
+`samples/review.instructions.md` holds the shared review instructions: what a review looks for under quality and under security, and which findings block a merge. Active instructions live in `.github/instructions/`, where every Copilot surface reads them: the review agent, Copilot CLI's `/review`, Copilot code review on a hosted pull request, and Build's implementation agent, which then writes code against the same rules. Its `applyTo` line limits it to `src/` and `tests/`.
+
+`bash workshop/review/review/checks/record-findings.sh <n> <output file>` is the findings check. It checks the output against the schema before anything reads it:
+
+- When the output matches, it adds a comment from `review-findings` with a fenced `findings` block for the candidate's current revision (the candidate, the revision, the agent, the SHA-256 digest of the output, the number of findings and of blocking findings), then the summary and one line per finding. It changes no label and exits 0. The merge gate reads that comment.
+- When the output does not match, it records no findings. It replaces `ready-for-review` with `escalate to human`, writes the escalation record with one line per rule the output breaks and a provenance block, and exits 1. The merge gate never reads the output. Malformed output escalates at once, as in Intake: the check cannot run the agent again.
+
+It exits 2 and changes nothing for a wrong command, a ticket not on `ready-for-review` or a ticket with no candidate. `--agent <name>` names the agent in the comment. The default is `candidate-review`.
+
+The findings are for the revision that is current when you record them. A new commit on the candidate needs a new review, as it needs new checks and a new approval.
+
+To overrule a blocking finding you think is wrong, write a corrected output and record it with `--agent <your name>`. The agent's comment stays on the ticket with its output digest, and the count of findings people overrule is the override rate in the maturity steps.
 
 ### The diff-coverage check
 
@@ -133,154 +177,169 @@ CodeQL's licence lets you analyse eShop, an open-source codebase. It does not le
 
 The override rate is the share of agent findings that the human reviewer dismisses. An escaped problem is a merged change that is later reverted or causes an incident.
 
+| Step | Review | Progress to the next step when |
+| --- | --- | --- |
+| 0 Baseline | A human reviews the PR | The developer acts on agent findings and does not dismiss them as noise |
+| 1 Decoration | The developer self-reviews with an agent before opening the PR, and a human still reviews | The agent already catches the findings human reviewers raise |
+| 2 Augmentation | An agent reviews every PR automatically, and a human reads the findings and approves | The override rate is low and few problems escape for a risk level |
+| 3 Graduation | A human-owned policy merges a graduated category without human approval | An escaped problem (a revert or an incident) demotes the category |
+
+Locally, the PR is the candidate, and opening it is setting `ready-for-review`.
+
 ### 0. Baseline
 
-A human reviews the change and approves it. The checks runner runs the tests, and the gate merges only when they pass and the human has approved. No agent reviews.
+A human reviews the change and approves it. The checks runner runs the checks, and the gate merges only when they pass and the human has approved. No agent reviews. The policy has no `review-findings` rule, and the gate's provenance says `review: not recorded`.
 
 Progression criteria: the developer acts on agent findings and does not dismiss them as noise.
 
 ### 1. Decoration
 
-The developer runs their own review agent on the change before setting `ready-for-review`, and a human still reviews. This self-review has no exercise of its own.
+The developer runs a review agent on their own change before setting `ready-for-review`, reads the findings and fixes what they agree with. A human still reviews the candidate and approves it. Nothing records the agent's findings on the ticket.
+
+Self-review is running your own review agent before you set the label. It has no exercise of its own in this lab: ask `candidate-review` for a self-review of your branch in any Copilot surface, and it writes the same findings file without recording it. Copilot CLI's built-in `/review` is a reference point: it runs Copilot's code review agent on the changes in your folder and reads the same instructions in `.github/instructions/`. Copilot CLI 1.0.20 has no separate security review command; ask `/review` to look at security, or compare it with what the scan finds.
 
 Progression criteria: the agent already catches the findings human reviewers raise.
 
 ### 2. Augmentation
 
-A review agent reviews every candidate when `ready-for-review` is set, next to the checks. A human reads its findings and approves.
+The review agent reviews every candidate when `ready-for-review` is set, next to the checks, and the findings check records its findings on the ticket. The policy says `review-findings: required`, so the gate waits for them. A blocking finding sends the ticket back to Build. A human reads the findings, overrules the ones that are wrong, and approves. This is the step the lab builds, with you playing the trigger for the agent.
 
 Progression criteria: the override rate is low, and few problems escape for a risk level.
 
 ### 3. Graduation
 
-A human-owned policy merges a graduated category of change without human approval. Failed checks still hold the merge.
+A human-owned policy merges a graduated category of change without human approval. The category is the risk of the diff. A change to a risk path, such as authentication, payments or a database migration, always counts as high and never merges without approval. Failed checks and blocking findings still hold the merge. The lab does not build this step: the gate always asks for at least one approval.
 
-Progression criteria: graduation is the last step. An escaped problem demotes the category.
+Progression criteria: graduation is the last step. An escaped problem, a revert or an incident, demotes the category.
 
 ## Lab
 
-Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests. From step 8 the checks also need `diff-cover` and the CodeQL CLI on the PATH. This lab works at the baseline step: the checks runner runs the tests, and you approve.
+Run every command from the repository root in the dev container, on `main` with your work committed. Docker must be running for the tests, and the checks need `diff-cover` and the CodeQL CLI on the PATH. The lab has four parts: add the two checks, write the agent and its instructions, write the merge-gate policy, and play the trigger on the three seeded changes. It works at the augmentation step, with you starting the agent where a trigger would.
 
-1. Load the clean change's ticket and hand it to Review as Build would.
+### Part 1: add the two checks
 
-   ```bash
-   bash workshop/tracker/tracker.sh import workshop/review/review/seed/clean-change.md
-   ```
-
-   It prints the ticket's number. The commands below use `5`. Use your number. Set the label Build would set:
-
-   ```bash
-   bash workshop/tracker/tracker.sh set-labels 5 ready-for-review
-   ```
-
-   You should see `bash workshop/tracker/tracker.sh list` show the ticket on `ready-for-review`. The ticket skips Intake: the seed stands in for Build's work.
-
-2. Create the candidate from the seeded change.
-
-   ```bash
-   bash workshop/review/candidate.sh create 5 workshop/review/review/seed/clean-change.patch
-   bash workshop/review/candidate.sh show 5
-   ```
-
-   You should see `created candidate/5 at <commit>`, then the branch, revision and base. `git log --oneline main..candidate/5` shows one commit, `Ticket 5: Catalog API returns 500 for a negative page index`. Your working tree is unchanged.
-
-3. Play the trigger: run the checks runner.
-
-   ```bash
-   bash workshop/review/review/checks/run-checks.sh 5
-   ```
-
-   You should see the test run take a few minutes and end with `ticket 5, candidate/5 at <commit>: tests: passed`. `bash workshop/tracker/tracker.sh show 5` ends with a comment from `checks-runner` with `check tests: passed`. The label is still `ready-for-review`.
-
-4. Run the merge gate on the empty policy, then write the policy.
-
-   ```bash
-   bash workshop/review/review/checks/merge-gate.sh 5; echo "exit code $?"
-   ```
-
-   You should see that the policy `checks/merge-policy.yml` has no rules, and `exit code 2`. Open `workshop/review/review/checks/merge-policy.yml` and write the two rules under its comments: which checks are required, and how many approvals a merge needs. Compare it with `workshop/review/review/samples/merge-policy.yml` when you are done.
-
-5. Run the gate again.
-
-   ```bash
-   bash workshop/review/review/checks/merge-gate.sh 5; echo "exit code $?"
-   ```
-
-   You should see `held on ready-for-review: every check passed, and the gate is waiting for 1 approval` and `exit code 3`. Nothing on the ticket changed.
-
-6. See a failed check hold the merge, even with an approval. Approve the candidate, then rerun the checks with a test command that fails, as a broken test would.
-
-   ```bash
-   bash workshop/review/review/checks/approve.sh 5 "$(git config user.name)"
-   REVIEW_TESTS_COMMAND=false bash workshop/review/review/checks/run-checks.sh 5
-   bash workshop/review/review/checks/merge-gate.sh 5; echo "exit code $?"
-   ```
-
-   You should see `tests: failed`, then `ticket 5: ready-for-review -> ready-for-build (round 1 of 3)` and `exit code 1`. The ticket has a comment from `merge-gate` that starts `Returned to Build by the merge gate` and lists the failed check with its output. `git log --oneline -1 main` shows that nothing merged.
-
-7. Try to waive the failed check. Set `ready-for-review` again as Build would, delete `tests` from `required-checks` in your policy, and run the gate on the same failed results.
-
-   ```bash
-   bash workshop/tracker/tracker.sh set-labels 5 ready-for-review
-   bash workshop/review/review/checks/merge-gate.sh 5; echo "exit code $?"
-   ```
-
-   You should see `ready-for-review -> ready-for-build (round 2 of 3)` again: every check the runner ran must pass, whatever the policy names. Put `tests` back in your policy. A line such as `waive: tests` makes the gate refuse the policy and change nothing.
-
-8. Add the diff-coverage check and the security scan to the runner. Copy the two sample checks into `checks/required/`:
+1. Copy the diff-coverage check and the security scan into the runner's folder.
 
    ```bash
    cp workshop/review/review/samples/required/coverage.sh workshop/review/review/samples/required/security.sh workshop/review/review/checks/required/
    ```
 
-   Then name them in your policy, so that the gate holds a merge when either of them did not run: `required-checks: tests, coverage, security`. Read the threshold in `workshop/review/coverage.yml`. You own that file, and the coverage check reads it from `main`.
+   You should see `ls workshop/review/review/checks/required` list `coverage.sh`, `security.sh` and `tests.sh`. The runner now runs three checks, in that order. Read the threshold in `workshop/review/coverage.yml`. You own that file, and the coverage check reads it from `main`.
 
-   You should see `ls workshop/review/review/checks/required` list `coverage.sh`, `security.sh` and `tests.sh`. The runner now runs three checks, in that order.
+### Part 2: write the agent and its instructions
 
-9. Hand the clean candidate back, run the checks and let the gate merge.
+2. Activate the sample agent and the sample instructions.
 
    ```bash
+   mkdir -p .github/agents .github/instructions
+   cp workshop/review/review/samples/candidate-review.agent.md .github/agents/candidate-review.agent.md
+   cp workshop/review/review/samples/review.instructions.md .github/instructions/review.instructions.md
+   ```
+
+   You should see an agent named `candidate-review` in the agent picker of your Copilot surface: `/agent` in Copilot CLI, or the agents list of the chat view in VS Code. `/instructions` in Copilot CLI lists `review.instructions.md`. Restart Copilot CLI if it was running when you copied the files.
+
+3. Make them yours. Open `.github/instructions/review.instructions.md` and read what blocks a merge. Add a rule your team would review for, under quality or security, and decide whether it blocks. Open `.github/agents/candidate-review.agent.md` and keep its output format: the findings check checks it.
+
+   You should see your rule in the instructions file. Every Copilot surface that reviews this repository now reads it, and so does Build's implementation agent when it writes code.
+
+### Part 3: write the merge-gate policy
+
+4. Open `workshop/review/review/checks/merge-policy.yml` and write the three rules under its comments: which checks are required, whether the review findings are required, and how many approvals a merge needs. Until you do, the gate says that the policy has no rules and exits 2. Compare yours with `workshop/review/review/samples/merge-policy.yml`.
+
+   You should see `grep -v -E '^(#|$)' workshop/review/review/checks/merge-policy.yml` print `required-checks: tests, coverage, security`, `review-findings: required` and `approvals: 1`, in the order you wrote them.
+
+### Part 4: play the trigger on the three seeded changes
+
+The commands use tickets 5, 6 and 7. Use the numbers the imports print.
+
+5. Load the clean change's ticket and hand it to Review as Build would: set the label and create the candidate.
+
+   ```bash
+   bash workshop/tracker/tracker.sh import workshop/review/review/seed/clean-change.md
    bash workshop/tracker/tracker.sh set-labels 5 ready-for-review
+   bash workshop/review/candidate.sh create 5 workshop/review/review/seed/clean-change.patch
+   ```
+
+   You should see the ticket's number, then `created candidate/5 at <commit>`. `git log --oneline main..candidate/5` shows one commit, `Ticket 5: Catalog API returns 500 for a negative page index`. Your working tree is unchanged. The ticket skips Intake: the seed stands in for Build's work.
+
+6. Play the trigger. Run the checks runner, then select the `candidate-review` agent and ask it: `Review the candidate of ticket 5.` Record its findings.
+
+   ```bash
    bash workshop/review/review/checks/run-checks.sh 5
+   bash workshop/review/review/checks/record-findings.sh 5 workshop/tracker/runs/5-review.json
+   ```
+
+   You should see `coverage: passed`, `security: passed` and `tests: passed`. The run takes several minutes: the coverage check runs the tests a second time, and the scan takes the time the [lane README](../README.md#the-security-scanner) gives. Then `ticket 5, candidate/5 at <commit>: 0 findings recorded, 0 blocking`. The agent's judgement can differ: a finding that does not block is fine. To skip the agent, copy the recorded output first: `cp workshop/review/review/tests/recorded/clean-change.json workshop/tracker/runs/5-review.json`.
+
+7. Run the merge gate, approve, and run it again.
+
+   ```bash
+   bash workshop/review/review/checks/merge-gate.sh 5; echo "exit code $?"
+   bash workshop/review/review/checks/approve.sh 5 "$(git config user.name)"
    bash workshop/review/review/checks/merge-gate.sh 5
    ```
 
-   You should see `coverage: passed`, `security: passed` and `tests: passed`. The run takes longer than in step 3: the coverage check runs the tests again, and the scan takes the time the [lane README](../README.md#the-security-scanner) gives. Then you should see `ticket 5: ready-for-review -> ready-for-deploy (merged candidate/5 at <commit> into main as <commit>)`. Your approval from step 6 still counts, because the revision has not changed. `git log --oneline -2 main` shows the merge commit, and the ticket ends with a provenance block with `decision: ready-for-deploy`. Deploy starts on that label.
+   You should see `held on ready-for-review: every check passed, and the gate is waiting for 1 approval` and `exit code 3`, then `ticket 5: ready-for-review -> ready-for-deploy (merged candidate/5 at <commit> into main as <commit>)`. `git log --oneline -2 main` shows the merge commit, and the ticket ends with a provenance block with `decision: ready-for-deploy` and `review: 0 findings, 0 blocking`. Deploy starts on that label.
 
-10. Play the trigger on the change with uncovered lines.
+8. Play the trigger on the change with uncovered lines.
+
+   ```bash
+   bash workshop/tracker/tracker.sh import workshop/review/review/seed/uncovered-change.md
+   bash workshop/tracker/tracker.sh set-labels 6 ready-for-review
+   bash workshop/review/candidate.sh create 6 workshop/review/review/seed/uncovered-change.patch
+   bash workshop/review/review/checks/run-checks.sh 6
+   ```
+
+   Ask `candidate-review` to review the candidate of ticket 6, or copy `tests/recorded/uncovered-change.json` to `workshop/tracker/runs/6-review.json`. Then record the findings, approve and run the gate:
+
+   ```bash
+   bash workshop/review/review/checks/record-findings.sh 6 workshop/tracker/runs/6-review.json
+   bash workshop/review/review/checks/approve.sh 6 "$(git config user.name)"
+   bash workshop/review/review/checks/merge-gate.sh 6; echo "exit code $?"
+   ```
+
+   You should see `coverage: failed`, `security: passed` and `tests: passed`: the tests pass, and none of them sends more than 50 ids. The recorded findings have one finding that does not block, about the missing test. Then `ticket 6: ready-for-review -> ready-for-build (round 1 of 3)` and `exit code 1`, even with your approval. The ticket's `Returned to Build` comment lists the failed check, the diff-cover output that names `src/Catalog.API/Apis/CatalogApi.cs` and the lines of the 400 response, and the agent's finding under `Findings that do not block`.
+
+9. Play the trigger on the vulnerable change.
+
+   ```bash
+   bash workshop/tracker/tracker.sh import workshop/review/review/seed/vulnerable-change.md
+   bash workshop/tracker/tracker.sh set-labels 7 ready-for-review
+   bash workshop/review/candidate.sh create 7 workshop/review/review/seed/vulnerable-change.patch
+   bash workshop/review/review/checks/run-checks.sh 7
+   ```
+
+   Ask `candidate-review` to review the candidate of ticket 7, or copy `tests/recorded/vulnerable-change.json` to `workshop/tracker/runs/7-review.json`. Then record the findings and run the gate:
+
+   ```bash
+   bash workshop/review/review/checks/record-findings.sh 7 workshop/tracker/runs/7-review.json
+   bash workshop/review/review/checks/merge-gate.sh 7; echo "exit code $?"
+   ```
+
+   You should see `coverage: passed`, `security: failed` and `tests: passed`: the new test passes and covers every changed line, and the name goes into the SQL text. The scan's output names the line with `FromSqlRaw` and the rule `cs/sql-injection`. With the recorded output, the findings check prints `2 findings recorded, 1 blocking`. The gate sets `ready-for-build` and exits 1, and its comment lists the failed scan and the agent's blocking security finding on the same line. The scan, the agent, or both catch this change: either one alone holds the merge.
+
+10. See malformed findings stop safely. Set ticket 7 back on `ready-for-review` as Build would, and record a finding that has no `blocking` flag.
 
     ```bash
-    bash workshop/tracker/tracker.sh import workshop/review/review/seed/uncovered-change.md
-    bash workshop/tracker/tracker.sh set-labels 6 ready-for-review
-    bash workshop/review/candidate.sh create 6 workshop/review/review/seed/uncovered-change.patch
-    bash workshop/review/review/checks/run-checks.sh 6
-    bash workshop/review/review/checks/approve.sh 6 "$(git config user.name)"
-    bash workshop/review/review/checks/merge-gate.sh 6; echo "exit code $?"
-    ```
-
-    Use the number the import prints in place of `6`. You should see `coverage: failed`, `security: passed` and `tests: passed`: the tests pass, and none of them sends more than 50 ids. Then `ticket 6: ready-for-review -> ready-for-build (round 1 of 3)` and `exit code 1`, even with your approval. The ticket's `Returned to Build` comment lists the failed check, and the diff-cover output under it names `src/Catalog.API/Apis/CatalogApi.cs` and the lines of the 400 response.
-
-11. Play the trigger on the vulnerable change.
-
-    ```bash
-    bash workshop/tracker/tracker.sh import workshop/review/review/seed/vulnerable-change.md
     bash workshop/tracker/tracker.sh set-labels 7 ready-for-review
-    bash workshop/review/candidate.sh create 7 workshop/review/review/seed/vulnerable-change.patch
-    bash workshop/review/review/checks/run-checks.sh 7
-    bash workshop/review/review/checks/merge-gate.sh 7; echo "exit code $?"
+    bash workshop/review/review/checks/record-findings.sh 7 workshop/review/review/tests/recorded/malformed-no-blocking.json; echo "exit code $?"
     ```
 
-    You should see `coverage: passed`, `security: failed` and `tests: passed`: the new test passes and covers every changed line, and the name goes into the SQL text. The scan's output on the ticket names `src/Catalog.API/Apis/CatalogApi.cs`, the line with `FromSqlRaw`, and the rule `cs/sql-injection`. The gate sets `ready-for-build` and `exit code 1`.
+    You should see `ticket 7: ready-for-review -> escalate to human (the review findings do not match the schema)`, the line `finding 1: blocking is missing`, and `exit code 1`. The ticket has a comment from `review-findings` with the three-part record, and no `findings` block: the gate never reads this output. Replace `escalate to human` with `ready-for-review` to resume: `bash workshop/tracker/tracker.sh set-labels 7 ready-for-review`.
 
 ## Extra work
 
-- Reach the round limit. Use a second seeded ticket and a candidate whose test command always fails, and run the runner and the gate four times, setting `ready-for-review` before each run. You should see the fourth run set `escalate to human` with the three-part record. Resume it by replacing `escalate to human` with `ready-for-review`.
+- See the agent catch the vulnerable change on its own. Move `checks/required/security.sh` out of the folder, take `security` out of `required-checks`, and play the trigger on ticket 7 again. You should see the blocking finding alone send it back to `ready-for-build`. Put the scan back.
+- Change the instructions so that a change with no test for a new response blocks. Review ticket 6 again and see whether the agent's finding on the missing test now blocks.
+- See a failed check hold the merge whatever the policy says. Approve a candidate, run the checks with `REVIEW_TESTS_COMMAND=false`, then delete `tests` from `required-checks` and run the gate. You should see `ready-for-build`: every check the runner ran must pass. A line such as `waive: tests` makes the gate refuse the policy and change nothing.
+- Reach the round limit. Use a candidate whose test command always fails, and run the runner and the gate four times, setting `ready-for-review` before each run. You should see the fourth run set `escalate to human` with the three-part record. Resume it by replacing `escalate to human` with `ready-for-review`.
+- Overrule a finding. Copy the agent's output for ticket 7, set the security finding's `blocking` to `false`, and record it with `--agent "$(git config user.name)"`. Count how often you would do this over a week of reviews: that is the override rate.
 - Set `approvals: 2` and see the gate wait for a second person.
 - Add a third check to `checks/required/`, for example one that runs `dotnet build` on the solution, and name it in `required-checks`.
-- Fix the two bad changes on their candidate branches, as Build would: a test that sends 51 ids for ticket 6, and `EF.Functions.ILike` in place of `FromSqlRaw` for ticket 7. Set `ready-for-review` and run the checks again.
-- Move the injection of ticket 7 into `GetAllItems`, a named method, and see the scan pass it. Then replace the scan with Semgrep through `REVIEW_SCAN_COMMAND` and see whether Semgrep finds it.
+- Fix the two bad changes on their candidate branches, as Build would: a test that sends 51 ids for ticket 6, and `EF.Functions.ILike` in place of `FromSqlRaw` for ticket 7. Set `ready-for-review` and play the trigger again.
+- Move the injection of ticket 7 into `GetAllItems`, a named method, and see the scan pass it. See whether the agent still finds it. Then replace the scan with Semgrep through `REVIEW_SCAN_COMMAND` and see whether Semgrep finds it.
 
 ## Optional
 
-- Commit a change to `candidate/5` after you approve it, and see the gate hold until the checks run again and someone approves the new revision.
+- Commit a change to `candidate/5` after you approve it, and see the gate hold until the checks run again, the findings are recorded again and someone approves the new revision.
 - Read the provenance blocks on the ticket and match the `policy:` digest with `sha256sum workshop/review/review/checks/merge-policy.yml`.

@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # The merge gate. It reads the results the checks runner wrote to the ticket, the
-# approvals on the ticket and the merge-gate policy, and then decides:
+# review findings record-findings.sh recorded on it, the approvals on the ticket and
+# the merge-gate policy, and then decides:
 #
-#   every check passed and the policy is met: merge the candidate into the target
-#     branch and replace ready-for-review with ready-for-deploy. Exit 0.
-#   a check failed, or the candidate does not merge cleanly: replace ready-for-review
-#     with ready-for-build and attach the findings. Exit 1. When the ticket has already
-#     come back Review's round limit times (workshop/escalation/limits.yml), replace
-#     ready-for-review with escalate to human and write the three-part record instead.
-#   the checks have not run on the current revision, a required check did not run, or
-#     approvals are missing: change nothing and say what is missing. Exit 3.
+#   every check passed, no review finding blocks and the policy is met: merge the
+#     candidate into the target branch and replace ready-for-review with
+#     ready-for-deploy. Exit 0.
+#   a check failed, a review finding blocks, or the candidate does not merge cleanly:
+#     replace ready-for-review with ready-for-build and attach the findings. Exit 1.
+#     When the ticket has already come back Review's round limit times
+#     (workshop/escalation/limits.yml), replace ready-for-review with escalate to
+#     human and write the three-part record instead.
+#   the checks have not run on the current revision, a required check did not run,
+#     the policy requires review findings and none are recorded for the current
+#     revision, or approvals are missing: change nothing and say what is missing. Exit 3.
 #
-# A failed check never merges. The policy can add requirements and cannot remove one,
-# so this holds whatever the policy file contains.
+# A failed check or a blocking finding never merges. The policy can add requirements
+# and cannot remove one, so this holds whatever the policy file contains.
 # See workshop/review/review/README.md.
 #
 #   bash workshop/review/review/checks/merge-gate.sh <ticket number> [--policy <file>]
@@ -59,6 +63,7 @@ if [ -z "$rules" ]; then
 fi
 required_checks=""
 approvals_needed=""
+review_required=""
 problems=""
 while IFS= read -r rule; do
   key=$(printf '%s' "$rule" | sed -E 's/^[[:space:]]*([^:]*):?.*/\1/')
@@ -74,7 +79,15 @@ while IFS= read -r rule; do
 " ;;
       esac
       ;;
-    *) problems="${problems}'$key' is not a rule of the merge-gate policy: the rules are required-checks and approvals
+    review-findings)
+      case "$value" in
+        required) review_required=1 ;;
+        optional) review_required="" ;;
+        *) problems="${problems}review-findings is '$value': it must be required or optional
+" ;;
+      esac
+      ;;
+    *) problems="${problems}'$key' is not a rule of the merge-gate policy: the rules are required-checks, review-findings and approvals
 " ;;
   esac
 done <<< "$rules"
@@ -152,11 +165,36 @@ for check in $required_checks; do
     held "the policy requires the check $check, and it did not run. Add checks/required/$check.sh and run the checks runner again."
 done
 
+# The review findings: the last comment of the findings check, when it recorded
+# findings for the current revision. A comment without a findings block, such as an
+# escalation for malformed output, means no findings are recorded.
+review_comment=$(printf '%s\n' "$all_comments" | awk -F '\t' '$2 == "review-findings" { last = $1 } END { print last + 0 }')
+review_lines=$(printf '%s\n' "$all_comments" | awk -F '\t' -v n="$review_comment" '$1 == n { sub(/^[^\t]*\t[^\t]*\t/, ""); print }')
+review_block=$(printf '%s\n' "$review_lines" | awk '/^```findings$/ { inside = 1; next } inside && /^```$/ { exit } inside')
+review_summary="not recorded"
+blocking_findings=""
+other_findings=""
+if [ -n "$review_block" ] && [ "$(printf '%s\n' "$review_block" | sed -n 's/^revision: //p')" = "$revision" ]; then
+  review_agent=$(printf '%s\n' "$review_block" | sed -n 's/^agent: //p')
+  review_total=$(printf '%s\n' "$review_block" | sed -n 's/^findings: //p')
+  review_blocking=$(printf '%s\n' "$review_block" | sed -n 's/^blocking: //p')
+  noun=findings
+  [ "$review_total" = 1 ] && noun=finding
+  review_summary="$review_total $noun, $review_blocking blocking"
+  blocking_findings=$(printf '%s\n' "$review_lines" |
+    sed -n -E "s/^- Blocking, ([a-z]+): (.*)$/- The review agent \`$review_agent\` raised a blocking \1 finding on \`$short\`: \2/p")
+  other_findings=$(printf '%s\n' "$review_lines" | grep -E '^- Not blocking, ')
+elif [ -n "$review_required" ]; then
+  held "the policy requires the review findings, and none are recorded for $branch at $short. Run the review agent, then bash workshop/review/review/checks/record-findings.sh $ticket <output file>."
+fi
+
 findings=""
 for check in $failed; do
   findings="${findings}- The check \`$check\` failed on \`$short\`.
 "
 done
+[ -n "$blocking_findings" ] && findings="${findings}${blocking_findings}
+"
 if [ -z "$failed" ] && ! git -C "$repo" merge-tree --write-tree "$target" "$revision" > /dev/null 2>&1; then
   findings="${findings}- \`$branch\` at \`$short\` does not merge cleanly into \`$target\`. Rebase it on \`$target\` and resolve the conflicts.
 "
@@ -193,6 +231,7 @@ provenance() {
     echo "revision: $revision"
     echo "checks: $checks_summary"
     echo "approvals: ${approver_list:-none}"
+    echo "review: $review_summary"
     echo "policy: $policy_digest"
     echo "round: $rounds of $limit"
     echo "labels-before: $(join "${before[@]}")"
@@ -240,8 +279,14 @@ if [ -n "$findings" ]; then
       echo
       printf '%s\n' "$runner_output"
     fi
+    if [ -n "$other_findings" ]; then
+      echo
+      echo "Findings that do not block:"
+      echo
+      printf '%s\n' "$other_findings"
+    fi
     echo
-    echo "Fix the findings on \`$branch\`, then set \`ready-for-review\` again. No approval or policy merges a candidate with a failed check."
+    echo "Fix the findings on \`$branch\`, then set \`ready-for-review\` again. No approval or policy merges a candidate with a failed check or a blocking finding."
   } | bash "$tracker" comment "$ticket" merge-gate
   provenance ready-for-build
   echo "ticket $ticket: ready-for-review -> ready-for-build (round $rounds of $limit)"

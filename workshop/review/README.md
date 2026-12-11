@@ -1,6 +1,6 @@
 # Review
 
-Review owns one outcome: a candidate merges into `main` only when its checks pass and a person has approved it. Otherwise it goes back to Build with findings, or to a person when it keeps coming back. The words used here are defined in the [glossary](../../GLOSSARY.md).
+Review owns one outcome: a candidate merges into `main` only when its checks pass, no review finding blocks it and a person has approved it. Otherwise it goes back to Build with findings, or to a person when it keeps coming back. The words used here are defined in the [glossary](../../GLOSSARY.md).
 
 ## Activities
 
@@ -10,13 +10,13 @@ Review is one activity.
 | --- | --- | --- | --- |
 | Review | `ready-for-review` | `ready-for-deploy` on merge, `ready-for-build` with findings, or `escalate to human` | [review/](review/README.md) |
 
-`ready-for-review` starts two things at once: the deterministic checks, run by the checks runner, and the review agent. The merge gate reads what both leave on the ticket and decides.
+`ready-for-review` starts two things at once: the deterministic checks, run by the checks runner, and the review agent, whose findings the findings check validates and records. The merge gate reads what both leave on the ticket and decides.
 
 ## State labels
 
 Review consumes `ready-for-review`, which Build sets when it hands over a candidate.
 
-It sets `ready-for-deploy` when the merge gate merges the candidate, and Deploy starts on that label. It sets `ready-for-build` when a check fails, and the findings go on the ticket. When the ticket would go back to Build more times than Review's round limit in [limits.yml](../escalation/limits.yml), it sets `escalate to human` instead. That is the escalation every lane uses: see [the escalation contract](../escalation/README.md).
+It sets `ready-for-deploy` when the merge gate merges the candidate, and Deploy starts on that label. It sets `ready-for-build` when a check fails or a review finding blocks, and the findings go on the ticket. It sets `escalate to human` at once when the review agent's findings do not match their schema. When the ticket would go back to Build more times than Review's round limit in [limits.yml](../escalation/limits.yml), it sets `escalate to human` instead. That is the escalation every lane uses: see [the escalation contract](../escalation/README.md).
 
 ## The candidate
 
@@ -66,3 +66,5 @@ The C# compiler stops an interpolated string passed straight to `FromSqlRaw`: eS
 ## Shared assets
 
 The tickets live in the [Markdown tracker](../tracker/README.md). The round limit is in [limits.yml](../escalation/limits.yml), which a person owns. The diff-coverage threshold is in [coverage.yml](coverage.yml), which a person owns too: only a person changes it, with a commit to `main`, and the coverage check fails a candidate that changes it.
+
+The shared review instructions are active in `.github/instructions/review.instructions.md`, and every Copilot surface reads them there. A person owns them. The sample they start from is [review/samples/review.instructions.md](review/samples/review.instructions.md).

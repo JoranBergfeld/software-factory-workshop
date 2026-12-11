@@ -1,0 +1,4 @@
+{
+  "summary": "The change returns 400 for a negative page index in GetAllItems, and a functional test sends -1 and expects 400. Nothing in it needs fixing.",
+  "findings": []
+}

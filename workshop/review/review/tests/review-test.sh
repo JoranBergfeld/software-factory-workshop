@@ -130,7 +130,9 @@ code=$?
 
 # The merge gate. It reads the checks block, the approvals and the policy, then merges,
 # returns the ticket to Build or escalates it.
-sample_policy=$review/samples/merge-policy.yml
+# A policy with the tests and one approval, the baseline step.
+baseline_policy="$work/baseline-policy.yml"
+printf 'required-checks: tests\napprovals: 1\n' > "$baseline_policy"
 run_gate() {
   output=$(bash "$review/checks/merge-gate.sh" 1 "$@" 2>&1)
   code=$?
@@ -164,7 +166,7 @@ candidate create 1 "$(status_patch good)" > /dev/null
 commit_on_candidate ok
 bash "$review/checks/run-checks.sh" 1 > /dev/null
 before=$(tracker show 1)
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$code" = 3 ] || fail "no approval: the gate exited $code, expected 3: $output"
 [ "$(tracker show 1)" = "$before" ] || fail "no approval: the gate changed the ticket"
 case "$output" in *"waiting for 1 approval"*) ;; *) fail "no approval: the gate printed '$output'" ;; esac
@@ -172,7 +174,7 @@ case "$output" in *"waiting for 1 approval"*) ;; *) fail "no approval: the gate 
 # Green checks and an approval of the revision: the gate merges and sets ready-for-deploy.
 revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
 approve reviewer
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$code" = 0 ] || fail "merge: the gate exited $code: $output"
 [ "$labels" = ready-for-deploy ] || fail "merge: labels are '$labels'"
 git -C "$REVIEW_REPO" merge-base --is-ancestor "$revision" main || fail "merge: main does not contain the candidate's revision"
@@ -194,7 +196,7 @@ candidate create 1 "$(status_patch broken)" > /dev/null
 bash "$review/checks/run-checks.sh" 1 > /dev/null
 approve reviewer
 main_before=$(git -C "$REVIEW_REPO" rev-parse main)
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$code" = 1 ] || fail "failed test: the gate exited $code, expected 1: $output"
 [ "$labels" = ready-for-build ] || fail "failed test: labels are '$labels'"
 [ "$(git -C "$REVIEW_REPO" rev-parse main)" = "$main_before" ] || fail "failed test: main moved"
@@ -235,13 +237,13 @@ bash "$review/checks/run-checks.sh" 1 > /dev/null
 approve reviewer
 commit_on_candidate broken
 before=$(tracker show 1)
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$code" = 3 ] || fail "stale results: the gate exited $code, expected 3: $output"
 [ "$(tracker show 1)" = "$before" ] || fail "stale results: the gate changed the ticket"
 # An approval names a revision, so the approval of the older revision does not count.
 commit_on_candidate ok
 bash "$review/checks/run-checks.sh" 1 > /dev/null
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$code" = 3 ] || fail "approval of an older revision: the gate exited $code, expected 3: $output"
 
 # A required check that did not run holds the merge.
@@ -258,7 +260,7 @@ candidate create 1 "$(status_patch broken)" > /dev/null
 for round in 1 2 3 4; do
   tracker set-labels 1 ready-for-review
   bash "$review/checks/run-checks.sh" 1 > /dev/null
-  run_gate --policy "$sample_policy"
+  run_gate --policy "$baseline_policy"
 done
 [ "$code" = 1 ] || fail "round limit: the gate exited $code, expected 1"
 [ "$labels" = "escalate to human" ] || fail "round limit: labels are '$labels'"
@@ -273,7 +275,7 @@ bash "$review/checks/run-checks.sh" 1 > /dev/null 2>&1
 [ $? = 2 ] || fail "round limit: the runner ran on an escalated ticket"
 tracker set-labels 1 ready-for-review
 bash "$review/checks/run-checks.sh" 1 > /dev/null
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$labels" = ready-for-build ] || fail "resume: after the relabel the gate set '$labels', expected ready-for-build in a new round"
 case "$output" in *"round 1 of 3"*) ;; *) fail "resume: the round count did not start again: '$output'" ;; esac
 
@@ -283,7 +285,7 @@ export LIMITS_FILE="$work/limits.yml"
 printf 'review: 0\n' > "$LIMITS_FILE"
 candidate create 1 "$(status_patch broken)" > /dev/null
 bash "$review/checks/run-checks.sh" 1 > /dev/null
-run_gate --policy "$sample_policy"
+run_gate --policy "$baseline_policy"
 [ "$labels" = "escalate to human" ] || fail "round limit 0: labels are '$labels', expected escalate to human"
 unset LIMITS_FILE
 

@@ -38,7 +38,7 @@ A row gets a link to its lab guide when the guide is added.
 | | Preflight | [workshop/preflight/](preflight/README.md) |
 | | Greenfield introduction | [workshop/greenfield/](greenfield/README.md) |
 | Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
-| Intake | Classification | `workshop/intake/classification/` |
+| Intake | Classification | [workshop/intake/classification/](intake/classification/README.md) |
 | Specification | Spec writing | [workshop/specification/spec-writing/](specification/spec-writing/README.md) |
 | Build | Implementation | `workshop/build/implementation/` |
 | Review | Review | `workshop/review/review/` |
@@ -179,6 +179,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Every test under `workshop/` | `bash workshop/run-tests.sh` |
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
+| Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |

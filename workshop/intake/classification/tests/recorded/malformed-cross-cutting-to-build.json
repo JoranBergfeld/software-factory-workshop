@@ -1,0 +1,5 @@
+{
+  "size": "small",
+  "route": "build",
+  "rationale": "A cross-cutting ticket routed to build, which the routing rule does not allow whatever its size."
+}

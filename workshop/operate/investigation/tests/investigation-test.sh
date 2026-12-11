@@ -2,6 +2,7 @@
 # Tests the Investigation activity of the Operate lane: the telemetry reader on the
 # captured telemetry, and the diagnosis check on recorded agent output.
 # Run from anywhere: bash workshop/operate/investigation/tests/investigation-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test calls a model or needs Azure. Each diagnosis test opens an incident from a
@@ -10,6 +11,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -23,8 +25,8 @@ export TRACKER_NOW=2026-12-11T09:45:00Z
 investigation=workshop/operate/investigation
 seed=$investigation/seed
 recorded=$investigation/tests/recorded
-incident() { bash workshop/operate/incident.sh "$@"; }
-read_telemetry() { bash "$investigation/checks/read-telemetry.sh" "$@" | tr -d '\r'; }
+incident() { ws_run workshop/operate/incident.sh "$@"; }
+read_telemetry() { ws_run "$investigation/checks/read-telemetry.sh" "$@" | tr -d '\r'; }
 
 # The telemetry reader lists the failed requests of the checkout incident: four 500s
 # on the checkout endpoint, all on checkout-3.
@@ -63,7 +65,7 @@ run_check() {
   export INCIDENTS_DIR="$work/$recording"
   rm -rf "$INCIDENTS_DIR"
   number=$(incident open "$seed/$case_")
-  output=$(bash "$investigation/checks/diagnosis-check.sh" "$number" "$recorded/$recording" 2>&1)
+  output=$(ws_run "$investigation/checks/diagnosis-check.sh" "$number" "$recorded/$recording" 2>&1)
   code=$?
   record=$(incident show "$number")
   labels=$(incident labels "$number" | paste -s -d '|' -)
@@ -100,7 +102,7 @@ for part in "What happened:" "What was tried:" "Decision needed:" "Is a dependen
   case "$record" in *"$part"*) ;; *) fail "inconclusive: the record has no '$part'" ;; esac
 done
 [ -z "$(incident field 1 known-good-revision)" ] || fail "inconclusive: a known-good revision was recorded"
-rollback=$(bash workshop/operate/mitigation/checks/rollback.sh 1 2>&1)
+rollback=$(ws_run workshop/operate/mitigation/checks/rollback.sh 1 2>&1)
 [ $? = 2 ] || fail "inconclusive: the rollback tool did not refuse: $rollback"
 case "$rollback" in REFUSED*) ;; *) fail "inconclusive: the rollback tool printed '$rollback'" ;; esac
 
@@ -120,7 +122,7 @@ case "$record" in *"checkout-1 is not known-good"*) ;; *) fail "wrong known-good
 printf 'The failure is on checkout.\n' > "$work/prose.txt"
 export INCIDENTS_DIR="$work/prose"
 incident open "$seed/checkout-5xx" > /dev/null
-output=$(bash "$investigation/checks/diagnosis-check.sh" 1 "$work/prose.txt" 2>&1)
+output=$(ws_run "$investigation/checks/diagnosis-check.sh" 1 "$work/prose.txt" 2>&1)
 [ $? = 1 ] || fail "prose: the check did not escalate. Output: $output"
 incident show 1 | grep -q -F 'not valid JSON' || fail "prose: the record does not say the output is not JSON"
 
@@ -128,14 +130,14 @@ incident show 1 | grep -q -F 'not valid JSON' || fail "prose: the record does no
 jq '.failingRequests += ["req-0000"] | .activeRevision = "checkout-2"' "$recorded/checkout-5xx-diagnosis.json" > "$work/bad-citations.json"
 export INCIDENTS_DIR="$work/bad-citations"
 incident open "$seed/checkout-5xx" > /dev/null
-bash "$investigation/checks/diagnosis-check.sh" 1 "$work/bad-citations.json" > /dev/null 2>&1
+ws_run "$investigation/checks/diagnosis-check.sh" 1 "$work/bad-citations.json" > /dev/null 2>&1
 record=$(incident show 1)
 case "$record" in *"req-0000 is not a request in the telemetry"*) ;; *) fail "bad citations: the unknown request is not named" ;; esac
 case "$record" in *"activeRevision checkout-2 is not the active revision, checkout-3"*) ;; *) fail "bad citations: the wrong active revision is not named" ;; esac
 
 # Escalated work resumes when a person relabels it with the trigger label.
 incident set-labels 1 ready-for-investigation
-bash "$investigation/checks/diagnosis-check.sh" 1 "$recorded/checkout-5xx-diagnosis.json" > /dev/null 2>&1 ||
+ws_run "$investigation/checks/diagnosis-check.sh" 1 "$recorded/checkout-5xx-diagnosis.json" > /dev/null 2>&1 ||
   fail "resume: the check failed on valid output"
 [ "$(incident labels 1)" = rollback-proposed ] || fail "resume: labels are '$(incident labels 1)'"
 

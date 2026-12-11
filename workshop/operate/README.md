@@ -4,6 +4,10 @@ Operate owns one outcome: an incident is found, mitigated, verified as recovered
 
 Operate runs on its own cycle. An alert starts it, not a state label on a work ticket. In the lab you play the alert, as you play the trigger in every other lane. The lab follows one checkout incident in the order find, diagnose, fix, prevent: a repeatable HTTP 500 on the checkout endpoint, a diagnosis, a rollback you approve, a recovery check, and a new ticket that enters Intake.
 
+Work through the [lab](#lab) from step 1 to step 13. It takes the incident through all three activities in order. Each activity's lab guide, linked in the table below, says what the activity owns and which lab steps belong to it. The [Azure walkthrough](#azure-walkthrough) under Optional runs the same incident on Azure and needs a subscription.
+
+Every script here has a bash version and a PowerShell 7 version beside it, `<name>.sh` and `<name>.ps1`. They take the same arguments, print the same lines and make the same changes, and each lab step shows both commands.
+
 ## Activities
 
 | Activity | What it does | Lab guide |
@@ -16,7 +20,7 @@ One sample agent, [samples/incident-response.agent.md](samples/incident-response
 
 ## State labels
 
-An incident is a Markdown file in `workshop/operate/incidents/`, in the same format as a ticket in the [Markdown tracker](../tracker/README.md). It lives in its own folder so that Intake never picks it up. `bash workshop/operate/incident.sh` reads and changes it with the tracker's commands, `labels`, `set-labels`, `show` and `comment`, and adds `open`, which plays the alert.
+An incident is a Markdown file in `workshop/operate/incidents/`, in the same format as a ticket in the [Markdown tracker](../tracker/README.md). It lives in its own folder so that Intake never picks it up. `bash workshop/operate/incident.sh`, or `pwsh workshop/operate/incident.ps1`, reads and changes it with the tracker's commands, `labels`, `set-labels`, `show` and `comment`, and adds `open`, which plays the alert.
 
 | State label on the incident | Set by | Starts or means |
 | --- | --- | --- |
@@ -57,7 +61,7 @@ A workshop run shows what that evidence looks like. It does not produce it. Each
 
 | Path | What it is |
 | --- | --- |
-| [incident.sh](incident.sh) | The incident record commands |
+| [incident.sh](incident.sh), [incident.ps1](incident.ps1) | The incident record commands |
 | [revisions/](revisions/) | Three revisions of `src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs` and the command that deploys one |
 | [samples/incident-response.agent.md](samples/incident-response.agent.md) | The sample incident-response agent, written as a Copilot custom agent |
 
@@ -71,7 +75,7 @@ Each revision is a copy of the checkout handler that adds its own name to the re
 | `checkout-2` | The known-good revision to recover to. It priced baskets of every size before `checkout-3` replaced it. |
 | `checkout-3` | The prepared faulty revision. It throws `NotImplementedException` for a basket with more than one product. |
 
-`bash workshop/operate/revisions/deploy-revision.sh <revision>` copies the revision over the handler and runs the Deployment lab's deploy command, [deploy-checkout.sh](../deploy/deployment/samples/deploy-checkout.sh), with `--expect '"revision":"<revision>"'`. The deploy command's own request has one product, so `checkout-3` deploys cleanly and its rollout closes. The fault appears later, when a basket with two products reaches checkout. That is why the incident is separate from the deploy.
+`bash workshop/operate/revisions/deploy-revision.sh <revision>` (in PowerShell, `pwsh workshop/operate/revisions/deploy-revision.ps1 <revision>`) copies the revision over the handler and runs the Deployment lab's deploy command, [deploy-checkout.sh](../deploy/deployment/samples/deploy-checkout.sh) or its PowerShell version, with `--expect '"revision":"<revision>"'`. The deploy command's own request has one product, so `checkout-3` deploys cleanly and its rollout closes. The fault appears later, when a basket with two products reaches checkout. That is why the incident is separate from the deploy.
 
 The lab changes one eShop file. `git checkout -- src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs` puts it back.
 
@@ -81,11 +85,11 @@ The lab runs with no Azure account. The investigation reads captured telemetry i
 
 ## Lab
 
-Run every command from the repository root in the dev container.
+Run every command from the repository root, in bash in the dev container or in PowerShell 7. Each step shows the bash command first, then the PowerShell command. A command that is the same in both shells, such as `aspire` or `git`, is shown once.
 
 1. Start eShop and wait for the Ordering API.
 
-   ```bash
+   ```shell
    aspire start
    aspire wait ordering-api
    ```
@@ -99,12 +103,21 @@ Run every command from the repository root in the dev container.
    bash workshop/operate/mitigation/checks/checkout-probe.sh
    ```
 
+   ```powershell
+   pwsh workshop/operate/revisions/deploy-revision.ps1 checkout-2
+   pwsh workshop/operate/mitigation/checks/checkout-probe.ps1
+   ```
+
    You should see a last deploy line that starts with `DEPLOYED` and contains `"revision":"checkout-2"`, then `PASS: POST /api/orders/draft answered 200` with `"total":25` and `"revision":"checkout-2"`.
 
 3. Deploy the faulty revision.
 
    ```bash
    bash workshop/operate/revisions/deploy-revision.sh checkout-3
+   ```
+
+   ```powershell
+   pwsh workshop/operate/revisions/deploy-revision.ps1 checkout-3
    ```
 
    You should see `DEPLOYED` with `"revision":"checkout-3"`. The deploy command passed, and the rollout is closed.
@@ -116,6 +129,11 @@ Run every command from the repository root in the dev container.
    echo "exit code $?"
    ```
 
+   ```powershell
+   pwsh workshop/operate/mitigation/checks/checkout-probe.ps1
+   "exit code $LASTEXITCODE"
+   ```
+
    You should see `FAIL: POST /api/orders/draft answered 500` and `exit code 1`. Run it twice more: the failure repeats.
 
 5. Play the alert. Open the incident from the captured telemetry of the same failure.
@@ -125,6 +143,11 @@ Run every command from the repository root in the dev container.
    bash workshop/operate/incident.sh labels 1
    ```
 
+   ```powershell
+   pwsh workshop/operate/incident.ps1 open workshop/operate/investigation/seed/checkout-5xx
+   pwsh workshop/operate/incident.ps1 labels 1
+   ```
+
    You should see `1`, then `ready-for-investigation`. The record is in `workshop/operate/incidents/`.
 
 6. Activate the sample agent.
@@ -132,6 +155,11 @@ Run every command from the repository root in the dev container.
    ```bash
    mkdir -p .github/agents
    cp workshop/operate/samples/incident-response.agent.md .github/agents/incident-response.agent.md
+   ```
+
+   ```powershell
+   New-Item -ItemType Directory -Force .github/agents
+   Copy-Item workshop/operate/samples/incident-response.agent.md .github/agents/incident-response.agent.md
    ```
 
    You should see an agent named `incident-response` in the agent picker of your Copilot surface. Read its tools and its `Never` list: they are what this agent may do. Change them if you would allow it less.
@@ -146,7 +174,11 @@ Run every command from the repository root in the dev container.
    bash workshop/operate/incident.sh set-labels 1 rollback-approved
    ```
 
-   You should see `incident.sh labels 1` print `rollback-approved`.
+   ```powershell
+   pwsh workshop/operate/incident.ps1 set-labels 1 rollback-approved
+   ```
+
+   You should see `incident.sh labels 1`, or `incident.ps1 labels 1`, print `rollback-approved`.
 
 9. Ask the agent: `Mitigate incident 1.`
 
@@ -154,11 +186,11 @@ Run every command from the repository root in the dev container.
 
 10. Ask the agent: `Hand off prevention for incident 1.`
 
-    You should see `incident 1: recovered -> follow-up-filed (ticket <n> on needs-triage)`. `bash workshop/tracker/tracker.sh show <n>` shows the ticket with its incident evidence, the mitigation, the recovery result and the prevention criterion: the checkout probe must pass before exposure widens on future revisions. Triage picks it up from `needs-triage`.
+    You should see `incident 1: recovered -> follow-up-filed (ticket <n> on needs-triage)`. `bash workshop/tracker/tracker.sh show <n>`, or `pwsh workshop/tracker/tracker.ps1 show <n>`, shows the ticket with its incident evidence, the mitigation, the recovery result and the prevention criterion: the checkout probe must pass before exposure widens on future revisions. Triage picks it up from `needs-triage`.
 
 11. Ask the agent to hand off prevention for incident 1 again.
 
-    You should see `incident 1 already has follow-up ticket <n>. Nothing filed.` and no new ticket in `tracker.sh list`.
+    You should see `incident 1 already has follow-up ticket <n>. Nothing filed.` and no new ticket in `tracker.sh list` or `tracker.ps1 list`.
 
 12. Play the second alert, whose telemetry is inconclusive, and ask the agent: `Investigate incident 2.`
 
@@ -166,11 +198,23 @@ Run every command from the repository root in the dev container.
     bash workshop/operate/incident.sh open workshop/operate/investigation/seed/inconclusive
     ```
 
-    You should see `incident 2: ready-for-investigation -> escalate to human`. `incident.sh show 2` ends with a record that has `What happened:`, `What was tried:` and `Decision needed:`. `bash workshop/operate/mitigation/checks/rollback.sh 2` prints a line that starts with `REFUSED`, and the service still serves `checkout-2`.
+    ```powershell
+    pwsh workshop/operate/incident.ps1 open workshop/operate/investigation/seed/inconclusive
+    ```
+
+    You should see `incident 2: ready-for-investigation -> escalate to human`. `incident.sh show 2` ends with a record that has `What happened:`, `What was tried:` and `Decision needed:`. The rollback tool refuses the incident: the commands below print a line that starts with `REFUSED`, and the service still serves `checkout-2`.
+
+    ```bash
+    bash workshop/operate/mitigation/checks/rollback.sh 2
+    ```
+
+    ```powershell
+    pwsh workshop/operate/mitigation/checks/rollback.ps1 2
+    ```
 
 13. Put eShop back.
 
-    ```bash
+    ```shell
     git checkout -- src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
     ```
 
@@ -186,19 +230,23 @@ With an Azure subscription you can run the same incident against live signals. A
 
 | Tool | Local | Azure |
 | --- | --- | --- |
-| Telemetry reader | [investigation/checks/read-telemetry.sh](investigation/checks/read-telemetry.sh) reads captured telemetry | [investigation/checks/read-live-telemetry.sh](investigation/checks/read-live-telemetry.sh) reads the alert from Azure Monitor, the requests and exceptions from Application Insights and the revisions from Azure Container Apps, and writes them into the incident's telemetry folder |
-| Rollback tool | [mitigation/checks/rollback.sh](mitigation/checks/rollback.sh) rebuilds eShop with the known-good handler | [mitigation/checks/rollback-azure.sh](mitigation/checks/rollback-azure.sh) sends all traffic back to the known-good revision, which still exists in Azure |
+| Telemetry reader | [investigation/checks/read-telemetry.sh](investigation/checks/read-telemetry.sh) and `.ps1` read captured telemetry | [investigation/checks/read-live-telemetry.sh](investigation/checks/read-live-telemetry.sh) and `.ps1` read the alert from Azure Monitor, the requests and exceptions from Application Insights and the revisions from Azure Container Apps, and write them into the incident's telemetry folder |
+| Rollback tool | [mitigation/checks/rollback.sh](mitigation/checks/rollback.sh) and `.ps1` rebuild eShop with the known-good handler | [mitigation/checks/rollback-azure.sh](mitigation/checks/rollback-azure.sh) and `.ps1` send all traffic back to the known-good revision, which still exists in Azure |
 
 The sample agent picks the Azure variants when the incident's `alert.json` has `"source": "azure"`. Azure SRE Agent stays a reference here too: the walkthrough does not create one.
 
 The checkout probe is the lab's own, [mitigation/checks/checkout-probe.sh](mitigation/checks/checkout-probe.sh), pointed at Azure with `ORDERING_API_URL`. It sends a basket with two products, which `checkout-3` fails. The probe in `workshop/azure/` sends one product and passes on `checkout-3`, like the deploy command in the lab, so it does not show the fault.
 
-Run every command from the repository root in the dev container, signed in with `az login`.
+Run every command from the repository root, in bash in the dev container or in PowerShell 7, signed in with `az login`.
 
 1. Before the day, provision the environment, as [workshop/azure/README.md](../azure/README.md) describes. Add `--alert-email <your address>` to receive the alert by email.
 
    ```bash
    bash workshop/azure/provision.sh --alert-email you@example.com
+   ```
+
+   ```powershell
+   pwsh workshop/azure/provision.ps1 --alert-email you@example.com
    ```
 
    You should see the steps `1/9` to `9/9` and a last line `PROVISIONED: ordering-api https://<address> in rg-software-factory-workshop. checkout-2 takes all traffic; checkout-3 is ready to deploy`.
@@ -210,12 +258,21 @@ Run every command from the repository root in the dev container, signed in with 
    bash workshop/operate/mitigation/checks/checkout-probe.sh
    ```
 
+   ```powershell
+   $env:ORDERING_API_URL = pwsh workshop/azure/checkout-probe.ps1 --print-url
+   pwsh workshop/operate/mitigation/checks/checkout-probe.ps1
+   ```
+
    You should see `PASS: POST /api/orders/draft answered 200` with `"total":25` and `"revision":"checkout-2"`.
 
 3. Deploy the faulty revision.
 
    ```bash
    bash workshop/azure/checkout-revision.sh deploy checkout-3
+   ```
+
+   ```powershell
+   pwsh workshop/azure/checkout-revision.ps1 deploy checkout-3
    ```
 
    You should see `creating ordering-api--checkout-3`, a `PASS` from the one-product probe on the new revision, and `DEPLOYED: ordering-api--checkout-3 takes 100% of traffic`. In the portal, `ordering-api` > Revisions and replicas shows `checkout-3` at 100 and `checkout-2` at 0.
@@ -226,12 +283,20 @@ Run every command from the repository root in the dev container, signed in with 
    for attempt in 1 2 3; do bash workshop/operate/mitigation/checks/checkout-probe.sh; done
    ```
 
+   ```powershell
+   foreach ($attempt in 1..3) { pwsh workshop/operate/mitigation/checks/checkout-probe.ps1 }
+   ```
+
    You should see three lines `FAIL: POST /api/orders/draft answered 500`. Three is the alert's threshold.
 
 5. Watch the alert arrive. It takes a few minutes: Application Insights receives the requests within about two minutes, and the alert rule looks every minute.
 
    ```bash
    bash workshop/operate/investigation/checks/read-live-telemetry.sh workshop/operate/runs/azure-checkout-5xx alert
+   ```
+
+   ```powershell
+   pwsh workshop/operate/investigation/checks/read-live-telemetry.ps1 workshop/operate/runs/azure-checkout-5xx alert
    ```
 
    You should see `name: Checkout 5xx`, `severity: Sev2`, `firedAt:` a time a few minutes after step 4, and `source: azure`. `NO ALERT` means it has not fired yet; run the command again a minute later. The alert also arrives in two other places: the portal's Monitor > Alerts lists `checkout-5xx` as fired, and with `--alert-email` you get an email from Azure Monitor that names the rule `checkout-5xx` and the resource `appi-eshop`.
@@ -242,7 +307,11 @@ Run every command from the repository root in the dev container, signed in with 
    bash workshop/operate/incident.sh open workshop/operate/runs/azure-checkout-5xx
    ```
 
-   You should see the incident's number. `bash workshop/operate/incident.sh labels <n>` prints `ready-for-investigation`. The steps below call the number `<n>`.
+   ```powershell
+   pwsh workshop/operate/incident.ps1 open workshop/operate/runs/azure-checkout-5xx
+   ```
+
+   You should see the incident's number. `incident.sh labels <n>`, or `incident.ps1 labels <n>`, prints `ready-for-investigation`. The steps below call the number `<n>`.
 
 7. Activate the sample agent as in step 6 of the lab, if it is not active yet, and ask it: `Investigate incident <n>.`
 
@@ -254,7 +323,11 @@ Run every command from the repository root in the dev container, signed in with 
    bash workshop/operate/incident.sh set-labels <n> rollback-approved
    ```
 
-   You should see `incident.sh labels <n>` print `rollback-approved`.
+   ```powershell
+   pwsh workshop/operate/incident.ps1 set-labels <n> rollback-approved
+   ```
+
+   You should see `incident.sh labels <n>`, or `incident.ps1 labels <n>`, print `rollback-approved`.
 
 9. Ask the agent: `Mitigate incident <n>.`
 
@@ -270,14 +343,22 @@ Run every command from the repository root in the dev container, signed in with 
     bash workshop/azure/preventive-monitor.sh
     ```
 
-    You should see `MONITOR: checkout-probe sends the checkout probe to https://<address>/api/orders/draft every 5 minutes; checkout-probe-failed alerts ag-checkout`. After ten minutes, `bash workshop/azure/preventive-monitor.sh --status` prints one `passed` line per location and run, and the portal shows the test under `appi-eshop` > Availability.
+    ```powershell
+    pwsh workshop/azure/preventive-monitor.ps1
+    ```
 
-    The monitor is an Application Insights standard availability test. It sends the prevention criterion's request, the probe's basket of two products, from five locations every five minutes. When a revision that fails the criterion takes traffic, the test fails within one round and `checkout-probe-failed` alerts the same action group as `checkout-5xx`. It finds the failure after exposure. Holding a rollout before exposure widens is the job of Deploy's release control, in the [Deploy lane](../deploy/README.md). To see the monitor fire, deploy `checkout-3` again as in step 3, wait about ten minutes, and put `checkout-2` back with `bash workshop/azure/checkout-revision.sh deploy checkout-2`.
+    You should see `MONITOR: checkout-probe sends the checkout probe to https://<address>/api/orders/draft every 5 minutes; checkout-probe-failed alerts ag-checkout`. After ten minutes, `preventive-monitor.sh --status`, or `preventive-monitor.ps1 --status`, prints one `passed` line per location and run, and the portal shows the test under `appi-eshop` > Availability.
+
+    The monitor is an Application Insights standard availability test. It sends the prevention criterion's request, the probe's basket of two products, from five locations every five minutes. When a revision that fails the criterion takes traffic, the test fails within one round and `checkout-probe-failed` alerts the same action group as `checkout-5xx`. It finds the failure after exposure. Holding a rollout before exposure widens is the job of Deploy's release control, in the [Deploy lane](../deploy/README.md). To see the monitor fire, deploy `checkout-3` again as in step 3, wait about ten minutes, and put `checkout-2` back with `bash workshop/azure/checkout-revision.sh deploy checkout-2` or `pwsh workshop/azure/checkout-revision.ps1 deploy checkout-2`.
 
 12. After the workshop, tear the environment down.
 
     ```bash
     bash workshop/azure/teardown.sh
+    ```
+
+    ```powershell
+    pwsh workshop/azure/teardown.ps1
     ```
 
     You should see `TORN DOWN: rg-software-factory-workshop deleted`. It removes what steps 1 to 11 created in Azure, as [workshop/azure/README.md](../azure/README.md#tear-down) lists.
@@ -296,3 +377,5 @@ No real run of this walkthrough has been made. The commands have run only agains
 | The Azure walkthrough: the checkout revisions, one incident from the alert to the prevention ticket, and the preventive monitor | `bash workshop/azure/tests/operate-walkthrough-test.sh` |
 
 They need no model, no .NET and no Azure. The mitigation and prevention tests put stand-ins for `aspire` and `curl` on the `PATH`, and the Azure tests a stand-in for `az`, [workshop/azure/tests/stubs/az](../azure/tests/stubs/az).
+
+Each test runs the bash versions of the scripts. With `WORKSHOP_SHELL=pwsh` in front of the command it runs the PowerShell versions instead, and `bash workshop/run-tests.sh` runs every test with both. The stand-ins are bash scripts. pwsh on Windows does not run a file without an extension, so each stand-in has a `.ps1` beside it, a copy of [workshop/azure/tests/stubs/stand-in.ps1](../azure/tests/stubs/stand-in.ps1), that runs it with bash.

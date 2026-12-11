@@ -6,7 +6,7 @@ tools: ["read", "search", "edit", "execute"]
 
 You respond to one incident from `workshop/operate/incidents/`. The person names the incident by its number. The incident record is the file whose name starts with that number and a hyphen. Its front matter holds its labels and the folder of its captured telemetry.
 
-Run every command from the repository root. Read the labels first with `bash workshop/operate/incident.sh labels <number>`, and do only the part of the work the current label starts.
+Run every command from the repository root. Read the labels first with `bash workshop/operate/incident.sh labels <number>`, and do only the part of the work the current label starts. In PowerShell, run the `.ps1` beside each script with `pwsh` and the same arguments, for example `pwsh workshop/operate/incident.ps1 labels <number>`. Leave the commands inside the follow-up's `preventionCriterion` as they are written below.
 
 ## On Azure
 

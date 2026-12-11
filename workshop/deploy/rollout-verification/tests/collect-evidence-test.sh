@@ -12,6 +12,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 collect=workshop/deploy/rollout-verification/samples/collect-evidence.sh
 policy=workshop/deploy/release-control/samples/release-policy.sh
 recorded=$(pwd)/workshop/deploy/rollout-verification/tests/recorded
@@ -76,6 +77,8 @@ done
 exit 2
 STUB
 chmod +x "$stubs"/*
+# pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
+for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
 
 run() {
   state="$work/state"
@@ -87,7 +90,10 @@ run() {
     shift
   done
   [ "${1:-}" = -- ] && shift
-  output=$(env PATH="$stubs:$PATH" STUB_STATE="$state" ROLLOUT_NOW=2026-12-11T10:06:00Z "${settings[@]}" bash "$collect" "$@" 2>&1)
+  output=$(
+    [ "${#settings[@]}" -eq 0 ] || export "${settings[@]}"
+    PATH="$stubs:$PATH" STUB_STATE="$state" ROLLOUT_NOW=2026-12-11T10:06:00Z ws_run "$collect" "$@" 2>&1
+  )
   code=$?
 }
 expect_code() {
@@ -100,7 +106,7 @@ expect_value() {
   [ "$(evidence_value "$1")" = "$2" ] || fail "$3: $1 is '$(evidence_value "$1")', expected $2. Evidence: $(cat "$evidence" 2> /dev/null)"
 }
 decision() {
-  bash "$policy" --revision "$1" "$evidence" | tail -n 1 | cut -d: -f1
+  ws_run "$policy" --revision "$1" "$evidence" | tail -n 1 | cut -d: -f1
 }
 
 # A healthy revision: every probe passes and Azure Monitor counts only 2xx.

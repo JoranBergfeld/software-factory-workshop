@@ -1,6 +1,6 @@
 # Mitigation and recovery verification
 
-This is the lab guide for the Mitigation and recovery verification activity of the [Operate lane](../README.md). After a person approves it, the incident-response agent restores the known-good revision with the rollback tool, then runs the same checkout probe that showed the failure and attaches the result to the incident.
+This is the lab guide for the Mitigation and recovery verification activity of the [Operate lane](../README.md). After a person approves it, the incident-response agent restores the known-good revision with the rollback tool, then runs the same checkout probe that showed the failure and attaches the result to the incident. You work through it in steps 2 to 4 and steps 8 and 9 of the [Operate lab](../README.md#lab).
 
 ## What this activity owns
 
@@ -28,6 +28,8 @@ Both commands refuse an incident that is not on their starting label, exit 2 and
 | [checks/rollback-azure.sh](checks/rollback-azure.sh) | The Azure rollback tool, for the Azure walkthrough. It sends all traffic of `ordering-api` back to the known-good revision with `workshop/azure/checkout-revision.sh deploy`, after the same approval. |
 | [checks/recovery-check.sh](checks/recovery-check.sh) | The recovery check. It runs the probe once and records the result on the incident. With `ORDERING_API_URL` set to the Azure address it checks Azure. |
 | [tests/](tests/) | The tests of the four commands, with stand-ins for `aspire` and `curl` in `tests/stubs/` and for `az` in `workshop/azure/tests/stubs/` |
+
+Each script in `checks/` has a PowerShell 7 version beside it, `<name>.ps1`, which takes the same arguments and prints the same lines. Run it with `pwsh` in place of `bash`.
 
 The revisions and the deploy command are shared by the lane and described in the [lane README](../README.md#the-revisions).
 

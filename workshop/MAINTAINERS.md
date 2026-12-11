@@ -138,6 +138,7 @@ These scripts have no PowerShell version:
 | `workshop/**/tests/*.sh` | The tests. Each test file is Bash and runs against both versions, as the next section describes. |
 | `.devcontainer/check-tools.sh` | A build script of the dev container. CI runs it inside the Linux image before it publishes the image. |
 | `.devcontainer/load-eshop-images.sh` | A build script of the dev container. It runs as the container's `onCreateCommand`, inside the Linux container. |
+| `workshop/demo/*.sh` | The instructor demonstration. Its workflows run the runners on Ubuntu runners, and the instructor runs its setup and fault scripts in the dev container. Participants do not run them. |
 
 The dev container has Bash, PowerShell 7, `jq`, `git` and `curl`, so a check in either shell runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. Bash checks that read JSON, such as agent output, use `jq`.
 

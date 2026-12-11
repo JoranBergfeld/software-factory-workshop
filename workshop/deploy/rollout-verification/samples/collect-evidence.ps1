@@ -33,6 +33,10 @@
 # A usage error exits 64.
 #
 # ROLLOUT_NOW (an ISO 8601 time in UTC) replaces the current time; the tests use it.
+# DEPLOY_APP names another container app (default ordering-api), and DEPLOY_PROBE
+# another probe with the checkout probe's options and exit codes, by the path of its
+# bash version. The instructor demonstration uses them for the Catalog API
+# (workshop/demo/README.md).
 # The PowerShell version of collect-evidence.sh: same arguments, output, evidence file
 # and exit codes. It reads JSON with ConvertFrom-Json and needs no jq.
 
@@ -67,8 +71,9 @@ function Invoke-Workshop {
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).ProviderPath
 Set-Location $root
-$probe = Join-Path $root workshop/azure/checkout-probe.ps1
-$app = 'ordering-api'
+# DEPLOY_PROBE names the bash version of another probe; this runs the .ps1 beside it.
+$probe = Join-Path $root $(if ($env:DEPLOY_PROBE) { $env:DEPLOY_PROBE -replace '\.sh$', '.ps1' } else { 'workshop/azure/checkout-probe.ps1' })
+$app = if ($env:DEPLOY_APP) { $env:DEPLOY_APP } else { 'ordering-api' }
 $resourceGroup = if ($env:AZURE_RESOURCE_GROUP) { $env:AZURE_RESOURCE_GROUP } else { 'rg-software-factory-workshop' }
 $subscription = if ($env:AZURE_SUBSCRIPTION_ID) { $env:AZURE_SUBSCRIPTION_ID } else { '' }
 $revision = ''

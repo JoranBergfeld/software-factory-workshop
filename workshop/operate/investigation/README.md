@@ -1,6 +1,6 @@
 # Investigation
 
-This is the lab guide for the Investigation activity of the [Operate lane](../README.md). The incident-response agent reads the captured telemetry of a checkout incident and writes a diagnosis. A deterministic check compares every citation in the diagnosis with the telemetry before any rollback is proposed.
+This is the lab guide for the Investigation activity of the [Operate lane](../README.md). The incident-response agent reads the captured telemetry of a checkout incident and writes a diagnosis. A deterministic check compares every citation in the diagnosis with the telemetry before any rollback is proposed. You work through it in steps 5 to 7 and step 12 of the [Operate lab](../README.md#lab).
 
 ## What this activity owns
 
@@ -31,9 +31,11 @@ To investigate again, a person replaces `escalate to human` with `ready-for-inve
 | [seed/inconclusive/](seed/inconclusive/) | Captured telemetry of the escalation case: slow 503s on both `checkout-2` and `checkout-3`, with no exception |
 | [tests/](tests/) | Recorded diagnoses and the test that runs the check on them, and the test of the live telemetry reader with hand-written Azure responses in `tests/azure-stand-in/` |
 
+Each script in `checks/` has a PowerShell 7 version beside it, `<name>.ps1`, which takes the same arguments and prints the same lines. Run it with `pwsh` in place of `bash`.
+
 ### The diagnosis and the check
 
-The agent writes one JSON object to `workshop/operate/runs/<number>-diagnosis.json`. The fields are in the [sample agent](../samples/incident-response.agent.md). The check is run as `bash workshop/operate/investigation/checks/diagnosis-check.sh <number> <diagnosis file>`. It exits 0 when it proposed a rollback, 1 when it escalated and 2 when the command was wrong.
+The agent writes one JSON object to `workshop/operate/runs/<number>-diagnosis.json`. The fields are in the [sample agent](../samples/incident-response.agent.md). The check is run as `bash workshop/operate/investigation/checks/diagnosis-check.sh <number> <diagnosis file>`, or in PowerShell as `pwsh workshop/operate/investigation/checks/diagnosis-check.ps1 <number> <diagnosis file>`. It exits 0 when it proposed a rollback, 1 when it escalated and 2 when the command was wrong.
 
 A conclusive diagnosis passes when all of these hold:
 

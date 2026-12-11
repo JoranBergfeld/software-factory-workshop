@@ -2,6 +2,7 @@
 # Tests the Prevention handoff activity of the Operate lane: the tracker write action
 # that files the follow-up ticket.
 # Run from anywhere: bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test calls a model. Each test takes the checkout incident through the diagnosis
@@ -10,6 +11,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -26,8 +28,8 @@ export STUB_STATE="$work/state"
 export ORDERING_HANDLER_PATH="$work/CreateOrderDraftCommandHandler.cs"
 operate=workshop/operate
 follow_up=$operate/prevention-handoff/tests/recorded/follow-up.json
-incident() { bash $operate/incident.sh "$@"; }
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+incident() { ws_run $operate/incident.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
 # Takes the checkout incident from the alert to the recovery check. The service runs
 # checkout-3. With "recovered" the rollback restores checkout-2 and the check passes;
@@ -36,19 +38,19 @@ run_incident() {
   rm -rf "$STUB_STATE" "$work/incidents" "$work/tickets"
   mkdir -p "$STUB_STATE"
   export INCIDENTS_DIR="$work/incidents" TRACKER_DIR="$work/tickets"
-  bash $operate/revisions/deploy-revision.sh checkout-3 --timeout 2 > /dev/null 2>&1
+  ws_run $operate/revisions/deploy-revision.sh checkout-3 --timeout 2 > /dev/null 2>&1
   incident open $operate/investigation/seed/checkout-5xx > /dev/null
-  bash $operate/investigation/checks/diagnosis-check.sh 1 $operate/investigation/tests/recorded/checkout-5xx-diagnosis.json > /dev/null
+  ws_run $operate/investigation/checks/diagnosis-check.sh 1 $operate/investigation/tests/recorded/checkout-5xx-diagnosis.json > /dev/null
   incident set-labels 1 rollback-approved
-  bash $operate/mitigation/checks/rollback.sh 1 --timeout 2 > /dev/null
+  ws_run $operate/mitigation/checks/rollback.sh 1 --timeout 2 > /dev/null
   if [ "$1" = "not recovered" ]; then
-    bash $operate/revisions/deploy-revision.sh checkout-3 --timeout 2 > /dev/null 2>&1
+    ws_run $operate/revisions/deploy-revision.sh checkout-3 --timeout 2 > /dev/null 2>&1
   fi
-  bash $operate/mitigation/checks/recovery-check.sh 1 > /dev/null
+  ws_run $operate/mitigation/checks/recovery-check.sh 1 > /dev/null
 }
 
 file() {
-  output=$(bash $operate/prevention-handoff/checks/file-follow-up.sh 1 "$1" 2>&1)
+  output=$(ws_run $operate/prevention-handoff/checks/file-follow-up.sh 1 "$1" 2>&1)
   code=$?
 }
 

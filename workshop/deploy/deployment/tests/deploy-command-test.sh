@@ -2,6 +2,7 @@
 # Tests the sample deploy command through its command line: the lines it prints
 # and its exit code.
 # Run from anywhere: bash workshop/deploy/deployment/tests/deploy-command-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell version of the command (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # The tests need no .NET, Aspire or Docker. They put stand-ins for aspire and curl
@@ -12,6 +13,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 command=workshop/deploy/deployment/samples/deploy-checkout.sh
 
 failures=0
@@ -54,6 +56,8 @@ done
 exit 2
 STUB
 chmod +x "$stubs"/*
+# pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
+for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
 
 old_response='{"orderItems":[{"productId":1,"productName":"Workshop mug","unitPrice":10,"discount":0,"units":1,"pictureUrl":""}],"total":10}'
 new_response='{"orderItems":[{"productId":1,"productName":"Workshop mug","unitPrice":10,"discount":0,"units":1,"pictureUrl":""}],"total":10,"note":"Free delivery on this order"}'
@@ -75,7 +79,10 @@ run_command() {
     shift
   done
   [ "${1:-}" = -- ] && shift
-  output=$(env PATH="$stubs:$PATH" STUB_STATE="$state" "${settings[@]}" bash "$command" "$@" 2>&1)
+  output=$(
+    [ "${#settings[@]}" -eq 0 ] || export "${settings[@]}"
+    PATH="$stubs:$PATH" STUB_STATE="$state" ws_run "$command" "$@" 2>&1
+  )
   code=$?
 }
 

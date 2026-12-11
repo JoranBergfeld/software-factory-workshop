@@ -230,8 +230,8 @@ eshop vulnerable-change
 REVIEW_SCAN_COMMAND="cp $recorded/vulnerable-change.sarif \$SCAN_OUTPUT" REVIEW_COVERAGE_COMMAND=true run_checks
 last_checks | grep -q -x -F "check security: failed" || fail "seeded vulnerable change: the scan passed on CodeQL's recorded output"
 case "$(tracker show 1)" in
-  *"src/Catalog.API/Apis/CatalogApi.cs:146"*"cs/sql-injection"*) ;;
-  *) fail "seeded vulnerable change: the ticket does not name the SQL injection on line 146" ;;
+  *"src/Catalog.API/Apis/CatalogApi.cs:103 cs/sql-injection (error)"*) ;;
+  *) fail "seeded vulnerable change: the ticket does not name the SQL injection on line 103" ;;
 esac
 for name in clean-change uncovered-change; do
   eshop "$name"

@@ -3,10 +3,11 @@
 # The checks runner runs it in a checkout of the candidate's revision, with
 # CANDIDATE_BASE set. See workshop/review/review/README.md.
 #
-# It runs the CodeQL CLI on the checkout with the default C# queries and reads the
-# results, written as SARIF. The check fails when a result is on a line the candidate
-# added or changed since its base. A result on a line the candidate did not touch was
-# already on the target branch: the check lists it and does not fail for it.
+# It runs the CodeQL CLI on the checkout while dotnet builds the Catalog API, runs the
+# default C# queries and reads the results, written as SARIF. The check fails when a
+# result is on a line the candidate added or changed since its base. A result on a line
+# the candidate did not touch was already on the target branch: the check counts it and
+# does not fail for it.
 #
 # REVIEW_SCAN_COMMAND replaces the scan. It runs with SCAN_OUTPUT set and must write
 # one SARIF file there. Another scanner that writes SARIF, such as Semgrep, fits here.
@@ -19,7 +20,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 SCAN_OUTPUT=$scratch/scan.sarif
 export SCAN_OUTPUT SCAN_DATABASE="$scratch/database"
-command=${REVIEW_SCAN_COMMAND:-'"${CODEQL:-codeql}" database create "$SCAN_DATABASE" --language=csharp --build-mode=none --source-root . --overwrite > /dev/null &&
+command=${REVIEW_SCAN_COMMAND:-'"${CODEQL:-codeql}" database create "$SCAN_DATABASE" --language=csharp --build-mode=manual --source-root . --command "dotnet build src/Catalog.API/Catalog.API.csproj" > /dev/null &&
   "${CODEQL:-codeql}" database analyze "$SCAN_DATABASE" codeql/csharp-queries --format=sarif-latest --output="$SCAN_OUTPUT"'}
 echo "running: $command"
 started=$(date +%s)
@@ -28,10 +29,14 @@ echo "the scan took $(($(date +%s) - started)) seconds"
 [ -s "$SCAN_OUTPUT" ] || { echo "The scan wrote no SARIF file."; exit 1; }
 
 # Every result as "<file>:<line><TAB><rule><TAB><level><TAB><message>".
-results=$(jq -r '.runs[]? | .results[]? |
+# A result without a level has its rule's default level, which CodeQL leaves on the rule.
+results=$(jq -r '.runs[]? |
+  ([.tool.driver.rules[]? | {key: .id, value: (.defaultConfiguration.level // "warning")}] | from_entries) as $levels |
+  .results[]? |
   (.locations[0].physicalLocation // {}) as $where |
+  (.ruleId // .rule.id // "unknown") as $rule |
   [ "\($where.artifactLocation.uri // "unknown"):\($where.region.startLine // 0)",
-    (.ruleId // .rule.id // "unknown"), (.level // "warning"),
+    $rule, (.level // $levels[$rule] // "warning"),
     (.message.text // "" | split("\n")[0]) ] | @tsv' "$SCAN_OUTPUT" | tr -d '\r') ||
   { echo "The scan's output is not SARIF that jq can read."; exit 1; }
 

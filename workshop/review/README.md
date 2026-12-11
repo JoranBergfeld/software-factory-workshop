@@ -41,6 +41,28 @@ No remote is involved: nothing is pushed or fetched, and the branch name is the 
 
 `REVIEW_TARGET` names another target branch, and `REVIEW_REPO` another repository. The tests use both.
 
+## The security scanner
+
+The security scan uses the CodeQL CLI, version 2.27.6. CodeQL's documentation lists C# support up to C# 14 and .NET 10, and eShop pins .NET 11, so the scanner was run against the eShop snapshot before it was chosen. It analyses the Catalog API on .NET 11 and finds the planted SQL injection in the seeded vulnerable change, so the workshop keeps it and does not switch to Semgrep.
+
+The runs, on 2026-12-11, in the `mcr.microsoft.com/dotnet/sdk:11.0` container (.NET SDK 11.0.101) with 24 cores and 15 GB of memory:
+
+| Run | Database | Analysis | Scan time | Results |
+| --- | ---: | ---: | ---: | --- |
+| Clean change, `--build-mode=manual` with `dotnet build src/Catalog.API/Catalog.API.csproj` | 49 s | 62 s | 111 s | none |
+| Change with uncovered lines, the same | 49 s | 64 s | 113 s | none |
+| Vulnerable change, the same | 64 s | 76 s | 140 s | `cs/sql-injection` on the line with `FromSqlRaw` |
+| Vulnerable change, `--build-mode=none` on the whole repository | 471 s | 230 s | 701 s | 6, none in the Catalog API |
+| Vulnerable change, `--build-mode=none` with the source root `src/Catalog.API` | 56 s | 77 s | 133 s | none |
+
+The sample check uses the first form: it builds the Catalog API under CodeQL, which takes about two minutes. The scan time counts NuGet restore and the build. It grows on a machine with fewer cores, and that was not measured.
+
+Without a build, CodeQL extracts every C# file in the repository as one program. eShop has several services with types of the same name, so most of the extraction fails to resolve, and the scan finds nothing in the Catalog API. With the source root limited to the Catalog API, the scan runs, but the SARIF paths start at that folder and do not match the paths in the candidate's diff.
+
+CodeQL 2.27.6 treats a parameter of a minimal API handler as user input only when the handler is a lambda passed to `MapGet` or a similar method. Most Catalog API handlers are named methods, such as `GetAllItems`. The scan did not report a `FromSqlRaw` call built from the `name` parameter of `GetAllItems`, whatever the build mode. The seeded vulnerable change therefore adds its endpoint as a lambda. Semgrep Community Edition matches patterns within one file and one function, and the participant can try it on the named-method form in the lab's extra work.
+
+The C# compiler stops an interpolated string passed straight to `FromSqlRaw`: eShop's build treats the EF Core analyzer warning EF1002 as an error. The seeded change builds the SQL text in a variable first, which the analyzer does not see.
+
 ## Shared assets
 
 The tickets live in the [Markdown tracker](../tracker/README.md). The round limit is in [limits.yml](../escalation/limits.yml), which a person owns. The diff-coverage threshold is in [coverage.yml](coverage.yml), which a person owns too: only a person changes it, with a commit to `main`, and the coverage check fails a candidate that changes it.

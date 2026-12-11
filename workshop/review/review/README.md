@@ -46,8 +46,8 @@ The round limit is the `review` entry in [limits.yml](../../escalation/limits.ym
 | [../coverage.yml](../coverage.yml) | The diff-coverage threshold, 100. A person owns it. |
 | [seed/uncovered-change.md](seed/uncovered-change.md) | The ticket of the change with uncovered lines: a batch request may ask for any number of items |
 | [seed/uncovered-change.patch](seed/uncovered-change.patch) | The change with uncovered lines: a 400 for more than 50 ids, with no test for the 400 |
-| [seed/vulnerable-change.md](seed/vulnerable-change.md) | The ticket of the vulnerable change: the name search is case sensitive |
-| [seed/vulnerable-change.patch](seed/vulnerable-change.patch) | The vulnerable change: a name search that builds SQL from the request, with a functional test |
+| [seed/vulnerable-change.md](seed/vulnerable-change.md) | The ticket of the vulnerable change: there is no name search that ignores case |
+| [seed/vulnerable-change.patch](seed/vulnerable-change.patch) | The vulnerable change: a search endpoint that builds SQL from the request, with a functional test |
 | [tests/review-test.sh](tests/review-test.sh) | The test of the runner and the gate. It uses a throwaway repository and runs no dotnet. |
 | [tests/checks-test.sh](tests/checks-test.sh) | The test of the two sample checks. It runs diff-cover, and reads CodeQL's output from [tests/recorded/](tests/recorded/) instead of running CodeQL. |
 
@@ -113,7 +113,7 @@ The coverage run runs the Catalog functional tests a second time, after the test
 
 ### The security scan
 
-`samples/required/security.sh` runs the CodeQL CLI on the candidate's revision with `--build-mode=none` and the default C# queries, `codeql/csharp-queries`, and reads the results from SARIF. It fails when a result is on a line the candidate added or changed, and prints the file, line, rule and message of each one. A result on a line the candidate did not touch was already on `main`: the check counts it and does not fail for it. The [lane README](../README.md#the-security-scanner) records why the scanner is CodeQL and how long the scan takes.
+`samples/required/security.sh` runs the CodeQL CLI on the candidate's revision while `dotnet build` builds the Catalog API, runs the default C# queries, `codeql/csharp-queries`, and reads the results from SARIF. A candidate whose Catalog API does not build fails the scan. It fails when a result is on a line the candidate added or changed, and prints the file, line, rule and message of each one. A result on a line the candidate did not touch was already on `main`: the check counts it and does not fail for it. The [lane README](../README.md#the-security-scanner) records why the scanner is CodeQL, how long the scan takes, and a gap: CodeQL does not treat the parameters of a handler written as a named method, such as `GetAllItems`, as user input.
 
 CodeQL's licence lets you analyse eShop, an open-source codebase. It does not let you analyse your own private code unless your organization has GitHub Advanced Security. For private code, use a licence-free scanner:
 
@@ -278,7 +278,7 @@ Run every command from the repository root in the dev container, on `main` with 
 - Set `approvals: 2` and see the gate wait for a second person.
 - Add a third check to `checks/required/`, for example one that runs `dotnet build` on the solution, and name it in `required-checks`.
 - Fix the two bad changes on their candidate branches, as Build would: a test that sends 51 ids for ticket 6, and `EF.Functions.ILike` in place of `FromSqlRaw` for ticket 7. Set `ready-for-review` and run the checks again.
-- Replace the scan with Semgrep, gitleaks or osv-scanner through `REVIEW_SCAN_COMMAND`, and see which of them finds the vulnerable change.
+- Move the injection of ticket 7 into `GetAllItems`, a named method, and see the scan pass it. Then replace the scan with Semgrep through `REVIEW_SCAN_COMMAND` and see whether Semgrep finds it.
 
 ## Optional
 

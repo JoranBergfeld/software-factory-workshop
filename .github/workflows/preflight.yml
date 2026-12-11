@@ -1,0 +1,58 @@
+name: Dev container and preflight
+
+# Builds the workshop dev container and runs preflight inside it.
+# See workshop/preflight/README.md.
+
+on:
+  push:
+    branches:
+      - main
+      - 'integration/**'
+    paths:
+      - '.devcontainer/**'
+      - 'workshop/preflight/**'
+      - '.github/workflows/preflight.yml'
+  pull_request:
+    paths:
+      - '.devcontainer/**'
+      - 'workshop/preflight/**'
+      - '.github/workflows/preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    name: Build the dev container and run preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test preflight with stand-ins for its tools
+        run: bash workshop/preflight/tests/preflight-test.sh
+
+      # The dev container image, eShop's container images, its NuGet packages and
+      # its build output need about 10 GB. These two folders are not used here.
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build the dev container and run preflight in it
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            bash workshop/preflight/preflight.sh || {
+              tail -n 200 /tmp/workshop-preflight/*.txt
+              exit 1
+            }

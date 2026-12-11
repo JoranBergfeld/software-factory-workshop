@@ -1,0 +1,21 @@
+{
+  "name": "Software factory workshop",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/dotnet:2": { "version": "11.0" },
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/azure-cli:1": {},
+    "ghcr.io/devcontainers/features/copilot-cli:1": {}
+  },
+  "containerEnv": {
+    "ESHOP_USE_HTTP_ENDPOINTS": "1"
+  },
+  "postCreateCommand": "bash .devcontainer/pull-eshop-images.sh",
+  "forwardPorts": [5045],
+  "portsAttributes": {
+    "5045": { "label": "eShop web app" }
+  }
+}

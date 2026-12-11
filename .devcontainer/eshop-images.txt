@@ -1,0 +1,7 @@
+# The container images the eShop AppHost needs, one per line.
+# .devcontainer/pull-eshop-images.sh pulls them and preflight checks for them.
+ankane/pgvector:latest
+rabbitmq:4.4
+redis:8.10
+mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview
+mcr.microsoft.com/azurelinux/base/core:3.0

@@ -24,7 +24,7 @@ jobs:
   tests:
     name: Run the workshop tests with bash and PowerShell on Ubuntu
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7

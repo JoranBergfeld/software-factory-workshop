@@ -52,6 +52,24 @@ A new ticket, created or imported, starts with `needs-triage` and no other label
 
 The commands read and write labels through the label mapping that workshop setup writes to `workshop/config.yml`. Its `labels` section names the front matter field that holds the labels and the value each state label is stored as. The checkpoint's mapping stores every state label as itself in the `labels` field, so a ticket looks as shown above. A label the mapping does not name, such as `type:bug`, is stored as it is. [workshop/setup/README.md](../setup/README.md#the-configuration-file) describes the fields. `WORKSHOP_CONFIG` points the commands at another configuration file.
 
+## Hosted trackers
+
+When workshop setup records GitHub Issues, Azure DevOps or Jira as the tracker, these commands go to that tracker instead of `tickets/`:
+
+| Command | What it does on a hosted tracker |
+| --- | --- |
+| `labels <number>` | Prints the ticket's labels, one per line, as state labels |
+| `set-labels <number> <label>...` | Replaces every label on the ticket |
+| `comment <number> <author>` | Adds a comment whose first line names the author and the time |
+| `path <number>` | Prints the ticket's address, and fails when the tracker has no such ticket |
+| `probe` | Prints the number of one ticket. Preflight's `tracker` check runs it. |
+
+The triage lab calls only these commands, so it runs the same way on every tracker and ends with the same state labels. `create`, `import`, `list`, `show`, `state` and `close` are commands of the Markdown tracker only: on a hosted tracker, create, read and close tickets in the tracker itself. Closing a ticket on Azure DevOps or Jira moves it through a workflow that each project defines, and the workshop does not use those workflows.
+
+The commands read labels and write them through the same label mapping. On Azure DevOps the labels are tags, and on Jira `escalate to human` is stored as `escalate-to-human`. The token comes from the environment variable that `tracker-token-variable` in `workshop/config.yml` names. `hosted/` holds one script per tracker with the REST requests it makes. The pages in [workshop/setup/](../setup/README.md#tracker) describe each tracker.
+
+`tests/hosted-test.sh` runs the commands and the triage lab against stand-ins for `gh` and `curl`, kept in `tests/stand-ins/`.
+
 ## Issue forms
 
 `forms/` holds the three issue forms: [bug](forms/bug.md), [feature](forms/feature.md) and [chore](forms/chore.md). A form is the body a new ticket starts with. Fill in its sections in the ticket file.

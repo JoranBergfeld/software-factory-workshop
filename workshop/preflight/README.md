@@ -18,6 +18,7 @@ PASS aspire: Aspire CLI 17.0.0+2d325b13709752ba6d9a943635c5e2940a2530c0
 PASS docker: the Docker daemon answers
 PASS eshop-images: all 5 eShop images are in the container's Docker daemon
 PASS web-app: the web app answered 200 at http://localhost:5045/
+SKIP tracker: the Markdown tracker needs no token
 ```
 
 The first run in a new container is the slow one, because the `web-app` check restores eShop's NuGet packages and builds eShop before it starts it. On the 24-core machine this was written on, the first run took 2 minutes and a later run took 30 seconds. A run takes under a second when the AppHost is already running.
@@ -33,6 +34,7 @@ Each check is a script in `checks/`. They run in the order of the number in the 
 | `docker` | `checks/30-docker.sh` | `docker info` succeeds, which means the Docker daemon inside the container answers. |
 | `eshop-images` | `checks/40-eshop-images.sh` | `docker image inspect` finds every image listed in `.devcontainer/eshop-images.txt` in the container's own Docker daemon. An image pulled on the host is not in that daemon. |
 | `web-app` | `checks/50-web-app.sh` | `GET http://localhost:5045/` answers 200. |
+| `tracker` | `checks/60-tracker.sh` | For a hosted tracker chosen in workshop setup, the token in the variable that `workshop/config.yml` names lists one ticket, through `bash workshop/tracker/tracker.sh probe`. It skips for the Markdown tracker. |
 
 The `web-app` check first asks the web app. If it answers 200, the AppHost is already running and the check passes and leaves it running. Otherwise the check runs `aspire start` at the repository root, waits with `aspire wait webapp` until the web app is healthy, asks again, and runs `aspire stop`. The AppHost is as the check found it afterwards. The PostgreSQL and RabbitMQ containers keep running after `aspire stop`, because eShop gives them a persistent lifetime.
 
@@ -70,6 +72,7 @@ When a check wrote more than its one line, the line ends with `Details:` and the
 | `FAIL eshop-images` | The line names each missing image. Run `bash .devcontainer/pull-eshop-images.sh` and run preflight again. |
 | `FAIL web-app: the AppHost did not start` | `aspire start` failed or ran longer than 20 minutes. The details file holds its output. |
 | `FAIL web-app: the web app did not answer 200` | The AppHost started, and the web app failed to start or was not healthy 10 minutes later. The details file holds what `aspire wait webapp` printed. For the web app's own output, start eShop with `aspire start` and run `aspire logs webapp`. |
+| `FAIL tracker` | The line says what failed: the token variable is not set, the token could not list a ticket, or the project has no ticket yet. Set the variable, check the token's scopes on the tracker's page in `workshop/setup/`, or create one ticket. |
 
 Two environment variables change the time limits of the `web-app` check, in seconds: `PREFLIGHT_START_TIMEOUT` for `aspire start` (1200 when not set) and `PREFLIGHT_WAIT_TIMEOUT` for `aspire wait webapp` (600 when not set).
 
@@ -89,7 +92,7 @@ Add a script to `checks/` named `<number>-<check>.sh`. Preflight runs every scri
 bash workshop/preflight/tests/preflight-test.sh
 ```
 
-The tests run preflight with stand-ins for `dotnet`, `aspire`, `docker`, `curl` and `copilot` first on the `PATH`, so they need no dev container. They assert the lines preflight prints and its exit code: for a container that is fit, a missing image, a web app that does not answer, an AppHost that does not start, a .NET 10 SDK and a Docker daemon that does not answer. One test fails if preflight runs `copilot` or sends a request to a host other than `localhost`.
+The tests run preflight with stand-ins for `dotnet`, `aspire`, `docker`, `curl`, `gh` and `copilot` first on the `PATH`, so they need no dev container. They assert the lines preflight prints and its exit code: for a container that is fit, a missing image, a web app that does not answer, an AppHost that does not start, a .NET 10 SDK, a Docker daemon that does not answer, and a GitHub tracker whose token works, is wrong or is not set. One test fails if preflight runs `copilot` or, with the Markdown tracker, sends a request to a host other than `localhost`. With a hosted tracker, the `tracker` check sends one request to that tracker.
 
 ## CI
 

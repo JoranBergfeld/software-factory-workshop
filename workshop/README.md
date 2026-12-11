@@ -178,6 +178,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | --- | --- |
 | Every test under `workshop/` | `bash workshop/run-tests.sh` |
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
+| Tracker commands on GitHub Issues, Azure DevOps and Jira | `bash workshop/tracker/tests/hosted-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
 | Triage extra work: keyword override and duplicate detection | `bash workshop/intake/triage/tests/extra-work-test.sh` |

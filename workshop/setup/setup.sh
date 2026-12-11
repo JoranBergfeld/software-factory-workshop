@@ -5,7 +5,9 @@
 # See workshop/setup/README.md.
 #
 #   bash workshop/setup/setup.sh [--tracker <markdown|github|azure-devops|jira>]
-#                                [--organization <Azure DevOps organization>]
+#                                [--repository <owner/name>]          for github
+#                                [--organization <name>] [--project <name>]   for azure-devops
+#                                [--site <name>.atlassian.net] [--project <key>]  for jira
 #                                [--remote <none|github|azure-repos|any other host>]
 #                                [--lanes <none|azure,playwright-mcp,hosted-review>]
 #
@@ -47,6 +49,9 @@ die() {
 
 tracker=markdown
 organization=""
+repository=""
+project=""
+site=""
 remote=none
 lanes=none
 while [ $# -gt 0 ]; do
@@ -54,9 +59,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --tracker) tracker=$2 ;;
     --organization) organization=$2 ;;
+    --repository) repository=$2 ;;
+    --project) project=$2 ;;
+    --site) site=$2 ;;
     --remote) remote=$2 ;;
     --lanes) lanes=$2 ;;
-    *) die "unknown option $1; the options are --tracker, --organization, --remote and --lanes" ;;
+    *) die "unknown option $1; the options are --tracker, --repository, --organization, --project, --site, --remote and --lanes" ;;
   esac
   shift 2
 done
@@ -65,12 +73,34 @@ case "$tracker" in
   markdown | github | azure-devops | jira) ;;
   *) die "unknown tracker $tracker; the trackers are markdown, github, azure-devops and jira" ;;
 esac
-if [ "$tracker" = azure-devops ]; then
-  [ -n "$organization" ] || die "the azure-devops tracker needs --organization <name>"
-  case "$organization" in *[!A-Za-z0-9-]*) die "an Azure DevOps organization name has only letters, digits and hyphens: $organization" ;; esac
-elif [ -n "$organization" ]; then
-  die "--organization is only for the azure-devops tracker"
-fi
+
+# Each hosted tracker needs to know where its tickets are, and takes no answer meant for another tracker.
+case "$tracker" in
+  markdown) needed="" ;;
+  github) needed="repository" ;;
+  azure-devops) needed="organization project" ;;
+  jira) needed="site project" ;;
+esac
+for answer in repository organization project site; do
+  value=${!answer}
+  case " $needed " in
+    *" $answer "*) [ -n "$value" ] || die "the $tracker tracker needs --$answer" ;;
+    *) [ -z "$value" ] || die "--$answer is not an answer for the $tracker tracker" ;;
+  esac
+done
+case "$tracker" in
+  github)
+    [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "a GitHub repository is written owner/name: $repository"
+    ;;
+  azure-devops)
+    case "$organization" in *[!A-Za-z0-9-]*) die "an Azure DevOps organization name has only letters, digits and hyphens: $organization" ;; esac
+    case "$project" in *[!A-Za-z0-9._-]*) die "write the Azure DevOps project name with letters, digits, dots, underscores and hyphens: $project" ;; esac
+    ;;
+  jira)
+    [[ "$site" =~ ^[a-z0-9-]+\.atlassian\.net$ ]] || die "a Jira Cloud site is written <name>.atlassian.net: $site"
+    [[ "$project" =~ ^[A-Z][A-Z0-9_]+$ ]] || die "a Jira project key is capital letters and digits, such as ESHOP: $project"
+    ;;
+esac
 
 remote_note=""
 case "$remote" in
@@ -103,16 +133,30 @@ fi
 case "$tracker" in
   markdown) token_variable=none ;;
   github) token_variable=GITHUB_MCP_TOKEN ;;
-  azure-devops) token_variable=ADO_MCP_AUTH_TOKEN ;;
+  azure-devops) token_variable=ADO_MCP_PAT ;;
   jira) token_variable=JIRA_MCP_AUTH ;;
 esac
+
+# The field of a ticket that holds the state labels, and the value a state label is stored as.
+# GitHub Issues and Jira have labels. Azure DevOps has tags, in the System.Tags field.
+# A Jira label cannot contain a space, so a space becomes a hyphen there.
+case "$tracker" in
+  markdown | github | jira) label_field=labels ;;
+  azure-devops) label_field=System.Tags ;;
+esac
+stored_value() {
+  if [ "$tracker" = jira ]; then echo "${1// /-}"; else echo "$1"; fi
+}
 
 write_config() {
   echo "# Workshop configuration, written by workshop setup: bash workshop/setup/setup.sh"
   echo "# Run setup again to change it. workshop/setup/README.md describes every field."
   echo "# No secret belongs in this file."
   echo "tracker: $tracker"
+  [ -n "$repository" ] && echo "repository: $repository"
   [ -n "$organization" ] && echo "organization: $organization"
+  [ -n "$site" ] && echo "site: $site"
+  [ -n "$project" ] && echo "project: $project"
   echo "tracker-token-variable: $token_variable"
   echo "remote: $remote"
   echo "lanes:"
@@ -120,17 +164,12 @@ write_config() {
   echo "  playwright-mcp: $playwright"
   echo "  hosted-review: $hosted_review"
   echo "labels:"
-  if [ "$tracker" = markdown ]; then
-    echo "  field: labels"
-    echo "  map:"
-    local label
-    for label in "${state_labels[@]}"; do
-      echo "    \"$label\": \"$label\""
-    done
-  else
-    echo "  # The label mapping for $tracker is not available yet."
-    echo "  field: none"
-  fi
+  echo "  field: $label_field"
+  echo "  map:"
+  local label
+  for label in "${state_labels[@]}"; do
+    echo "    \"$label\": \"$(stored_value "$label")\""
+  done
 }
 
 # One MCP server entry per line, joined with commas by write_mcp.
@@ -140,7 +179,7 @@ mcp_servers() {
       echo '    "github-issues": { "type": "http", "url": "https://api.githubcopilot.com/mcp/", "headers": { "Authorization": "Bearer ${GITHUB_MCP_TOKEN}" }, "tools": ["*"] }'
       ;;
     azure-devops)
-      echo "    \"azure-devops\": { \"type\": \"local\", \"command\": \"npx\", \"args\": [\"-y\", \"@azure-devops/mcp\", \"$organization\", \"-a\", \"envvar\", \"-d\", \"core\", \"work\", \"work-items\"], \"env\": { \"ADO_MCP_AUTH_TOKEN\": \"\${ADO_MCP_AUTH_TOKEN}\" }, \"tools\": [\"*\"] }"
+      echo "    \"azure-devops\": { \"type\": \"local\", \"command\": \"npx\", \"args\": [\"-y\", \"@azure-devops/mcp\", \"$organization\", \"-a\", \"pat\", \"-d\", \"core\", \"work\", \"work-items\"], \"env\": { \"PERSONAL_ACCESS_TOKEN\": \"\${ADO_MCP_PAT}\" }, \"tools\": [\"*\"] }"
       ;;
     jira)
       echo '    "jira": { "type": "http", "url": "https://mcp.atlassian.com/v2/mcp", "headers": { "Authorization": "Basic ${JIRA_MCP_AUTH}" }, "tools": ["*"] }'
@@ -175,7 +214,7 @@ echo "Wrote workshop/config.yml: tracker $tracker, remote $remote, optional lane
 echo "Wrote .github/mcp.json."
 [ -n "$remote_note" ] && echo "$remote_note"
 if [ "$tracker" != markdown ]; then
-  echo "The label mapping for $tracker is not available yet. The labs run on the Markdown tracker until it is."
+  echo "State labels are stored in $tracker's $label_field field. workshop/setup/$tracker.md describes the tracker."
   echo "Set the environment variable $token_variable to the tracker's token before you start Copilot. workshop/setup/README.md says what it holds."
 fi
 

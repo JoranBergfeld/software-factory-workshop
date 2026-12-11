@@ -1,24 +1,50 @@
-# Workshop materials
+# Workshop
 
-This folder holds the workshop: the lab guides, the sample agents and skills, the seeded work and the deterministic checks. The sample application, eShop, sits at the repository root. The words used here are defined in the [glossary](../GLOSSARY.md).
+This folder holds the workshop. The words used here are defined in the [glossary](../GLOSSARY.md).
 
-## The arc
+## What the workshop is for
 
-A participant builds a software factory around eShop one lane at a time. The workshop does not repeat the whole SDLC at each maturity step, and no lab needs one ticket to pass through every lane. Hands-on automation work is concentrated in Intake, Specification, Build and Review. Deploy and Operate have their maturity curves and shorter labs. Every lab leaves extra work for participants who finish early.
+You already know how to ask an agent to finish a ticket. In this workshop you practise building the machinery around that agent: what it needs to know, what it may touch, which checks guard it, how one activity hands work to the next, and what evidence would justify giving it more autonomy.
 
-## Time envelope
+That machinery is a software factory: the agent-assisted path a team runs from intake of work to operating it in production. It has seven lanes, Intake, Specification, Build, Test, Review, Deploy and Operate, and each lane owns one outcome. You build it with GitHub Copilot around a sample application, one lane at a time. The core runs with a local checkout, local git and a tracker made of Markdown files. A hosted tracker, a git host or Azure are choices you make once, in workshop setup.
 
-The core is 150 minutes, with an optional 30 minutes after it. The table is a planning envelope. It is not an agenda.
+In each lane you build the lane's agents, skills, checks and policies, then play the trigger on seeded work and see what your machinery does with it. You do not do the lane's work by hand. A sample ticket that passes through only proves the loop works.
 
-| Area | Core minutes |
-| --- | ---: |
-| Setup and orientation | 10 |
-| Greenfield introduction | 15 |
-| Intake | 25 |
-| Specification | 25 |
-| Build and Review, including verification of the unit | 35 |
-| Deploy and Operate | 25 |
-| Wrap-up and next steps | 15 |
+You leave able to explain each lane's maturity curve, having practised some of its maturity steps, and able to judge where a person or evidence is needed before you let an agent do more. There is no assessment and no number of labs you have to finish.
+
+## eShop, the sample application
+
+The sample application is [eShop](https://github.com/dotnet/eShop), the .NET reference application, at one pinned commit. Its files sit at the repository root, and its own README is [README.eshop.md](../README.eshop.md). It runs under .NET Aspire, and the dev container has the .NET SDK and the Aspire version it needs.
+
+You work in three parts of it: the Catalog API (`src/Catalog.API`), the Ordering API (`src/Ordering.API`) and the web app (`src/WebApp`). The .NET MAUI client (`src/ClientApp`), the hybrid app (`src/HybridApp`) and the AI chat in the web app are outside the labs.
+
+## How to work through it
+
+### The arc
+
+You start with one greenfield ticket: add a small new service, the Reviews API, to eShop with Copilot. It is the one ticket you work by hand. When its time is up you set the work aside, finished or not, and every later lab starts from the brownfield checkpoint, the repository as it was before you began. An unfinished greenfield service never blocks what follows. The [greenfield guide](greenfield/README.md) has the steps for both.
+
+From there you go lane by lane, in the order of the [index of labs](#index-of-labs). Most of the hands-on time goes to Intake, Specification, Build and Review. Test has no lab of its own: verifying the unit you change is part of Build and Review. Deploy and Operate have shorter labs. No lab needs one ticket to pass through every lane: each lab brings its own seeded work.
+
+Each lane folder has a `README.md` that says what the lane owns, lists its activities and names the state labels it consumes and sets. Read it before the lane's first lab. Operate, and the Azure walkthrough of Deploy, keep their numbered steps in the lane README, and the activity guides point there.
+
+### Using a lab guide
+
+Every activity has a lab guide with the same sections, in this order:
+
+1. What this activity owns: the decisions the activity makes and the ones it leaves to others.
+2. State labels: the trigger label the activity starts on and the labels it sets. Playing the trigger means putting seeded work on that label and letting your machinery run. In Operate the trigger is an alert, which you play the same way.
+3. What the checkpoint provides: the files you start with, such as seeded tickets, sample agents and skills, and checks.
+4. Maturity steps: the activity's maturity curve, from baseline to graduation. Each step says what the person does, what the agent does, and the progression criteria for the next step. Read them before the lab: the Lab section says which step it works at.
+5. Lab: numbered steps, run from the repository root in the dev container. Each step ends with what you should see. When you see something else, stop there and compare before going on, because later steps build on it.
+6. Extra work: more to build when you finish early.
+7. Optional: parts that need a choice from workshop setup, such as a hosted tracker, Azure or Playwright MCP. Skip them when that choice is off.
+
+A sample agent or skill becomes active when you copy it to `.github/agents/` or `.github/skills/`, as the lab tells you.
+
+### When an activity escalates
+
+When an agent's output fails a check, or the activity runs out of retries or needs a decision it may not make, it replaces the trigger label with `escalate to human` and writes a record on the ticket. You resume by putting the trigger label back. The [escalation contract](escalation/README.md) describes the record, who is told and the limits.
 
 ## Before the first lab
 
@@ -50,167 +76,18 @@ A row gets a link to its lab guide when the guide is added.
 | Operate | Prevention handoff | [workshop/operate/prevention-handoff/](operate/prevention-handoff/README.md) |
 | | Escalation | [workshop/escalation/](escalation/README.md) |
 
-## The eShop snapshot
+## Time envelope
 
-The sample application is a copy of [dotnet/eShop](https://github.com/dotnet/eShop) at one commit. It takes up the repository root: `src/`, `tests/`, `e2e/`, the solution files and the rest of what upstream has there. The commit is:
+The core is 150 minutes, with an optional 30 minutes after it. The table is a planning envelope. It is not an agenda.
 
-```
-f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd
-```
+| Area | Core minutes |
+| --- | ---: |
+| Setup and orientation | 10 |
+| Greenfield introduction | 15 |
+| Intake | 25 |
+| Specification | 25 |
+| Build and Review, including verification of the unit | 35 |
+| Deploy and Operate | 25 |
+| Wrap-up and next steps | 15 |
 
-The commit is dated 2026-11-30. The copy does not follow upstream. Every file is at the path upstream has it, with these exceptions:
-
-- eShop's `README.md` is [README.eshop.md](../README.eshop.md), because this repository has a `README.md` of its own.
-- The six files in `.github/workflows/` and `.github/dependabot.yml` are left out. They would run on this repository's pull requests.
-- `.gitattributes` has a block of workshop lines at its end. The block starts with a comment that says so. `.gitignore` is eShop's, unchanged.
-
-Two eShop files are changed for the Deployment lab. `aspire.config.json` turns Aspire's watch mode off, and `src/Ordering.API/Apis/OrdersApi.cs` lets `POST /api/orders/draft` answer without a sign-in. The [lab guide](deploy/deployment/README.md#what-the-checkpoint-provides) says why.
-
-Two eShop files are changed for the Review lab. `Directory.Packages.props` and `tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj` add `Microsoft.Testing.Extensions.CodeCoverage` 18.12.0 to the Catalog functional tests, so that the diff-coverage check can ask them for Cobertura. The [lab guide](review/review/README.md#the-diff-coverage-check) describes the check.
-
-[LICENSE](../LICENSE) is eShop's MIT licence and covers the snapshot.
-
-eShop pins the .NET SDK in `global.json` (11.0.100, rolling forward to the newest 11.0 feature band) and Aspire 17.0.0 in `aspire.config.json`. The dev container installs both. The host needs a container runtime and an editor that opens dev containers.
-
-Hands-on scope is the Catalog API (`src/Catalog.API`), the Ordering API (`src/Ordering.API`) and the web app (`src/WebApp`). The .NET MAUI client (`src/ClientApp`), the hybrid app (`src/HybridApp`) and the AI chat in the web app are outside it.
-
-## Repository layout
-
-This layout is fixed. A change adds files inside it and adds no top-level folder.
-
-```
-GLOSSARY.md
-AGENTS.md
-codeowners.md
-docs/
-  agents/
-  research/
-.devcontainer/
-.github/
-  agents/              active agents; empty in the checkpoint
-  skills/              active skills; workshop-setup is installed from the start
-  instructions/        shared review instructions
-  workflows/           CI for the workshop materials
-workshop/
-  README.md            the arc, the time envelope, the index of labs, this layout
-  run-tests.sh         runs every test under workshop/
-  config.yml           written by workshop setup; see setup/README.md
-  setup/               source of the workshop-setup skill
-  preflight/
-  tracker/             the local Markdown tracker and its tickets; see tracker/README.md
-  escalation/
-  greenfield/
-  intake/
-    triage/
-    classification/
-  specification/
-    spec-writing/
-  build/
-    implementation/
-  review/
-    review/
-  deploy/
-    deployment/
-    rollout-verification/
-    release-control/
-  operate/
-    investigation/
-    mitigation/
-    prevention-handoff/
-  azure/               provisioning and teardown
-  demo/                the instructor demonstration
-```
-
-The eShop snapshot's files and folders sit at the root next to these.
-
-Every lane folder has a `README.md` that says what the lane owns, lists its activities, and names the state labels it consumes and sets. An asset that serves several activities of one lane lives in the lane folder.
-
-A folder that would be empty is left out, so a folder appears in the repository when the first file in it does.
-
-### File names that git ignores
-
-eShop's `.gitignore` applies to the whole repository. Among other names, it ignores files named `*.log` or `.env` and folders named `log`, `logs`, `release`, `releases`, `debug`, `bin`, `obj`, `artifacts` or `node_modules`. A workshop file with one of those names, or inside a folder with one, is not committed. `workshop/deploy/release-control/` is not affected. `git check-ignore -v <path>` shows the rule that ignores a path.
-
-### Line endings
-
-Text files under `workshop/` and `.devcontainer/` are checked out with LF line endings on every host. The rule is at the end of `.gitattributes`. Scripts in the Linux dev container read these files, and a carriage return at the end of a line breaks them.
-
-## Activity folder shape
-
-Every activity folder has the same shape:
-
-```
-workshop/<lane>/<activity>/
-  README.md    the lab guide
-  samples/     sample agents and skills
-  checks/      the deterministic checks the checkpoint supplies
-  seed/        seeded tickets or changes
-  tests/       label-contract tests and recorded agent output
-```
-
-A folder that would be empty is left out. A sample becomes active when the participant copies it to `.github/agents/` or `.github/skills/`.
-
-## Lab guide layout
-
-Every activity's `README.md` is its lab guide. It has these sections, in this order:
-
-1. What this activity owns
-2. State labels: the one it starts on and the ones it sets
-3. What the checkpoint provides
-4. Maturity steps: one subsection per maturity step, in order. Each says what the human does, what the agent does, and the progression criteria for the next maturity step. Maturity steps the participant does not build are documented too.
-5. Lab: numbered steps. Each step says what to do and what the participant should see afterwards.
-6. Extra work
-7. Optional
-
-## Checks and tests
-
-Deterministic checks and their tests are Bash scripts, and every later lab uses Bash for them too. The dev container has Bash, `jq`, `git` and `curl`, so a check written in Bash runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. Checks that read JSON, such as agent output, use `jq`.
-
-Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The dev container image has both. The test of those checks runs diff-cover and not CodeQL. CI runs the tests on a runner, outside the image, so it installs diff-cover with `pipx` first.
-
-A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output, kept next to the test in `tests/recorded/`.
-
-One command runs every test under `workshop/`:
-
-```bash
-bash workshop/run-tests.sh
-```
-
-It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FAIL` and the file name for each, and exits 1 when any of them fails. A new `tests/` folder is picked up with nothing to register. CI runs it, and the document tests, on every pull request and on every push to `main` and the integration branches: see `.github/workflows/workshop-tests.yml`.
-
-| Test | Command |
-| --- | --- |
-| Every test under `workshop/` | `bash workshop/run-tests.sh` |
-| Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
-| Tracker commands on GitHub Issues, Azure DevOps and Jira | `bash workshop/tracker/tests/hosted-test.sh` |
-| Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
-| Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
-| Triage extra work: keyword override and duplicate detection | `bash workshop/intake/triage/tests/extra-work-test.sh` |
-| Optional Foundry classifier tool | `bash workshop/intake/classification/tests/foundry-test.sh` |
-| Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
-| Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
-| Sample `to-spec`, approval and resize | `bash workshop/specification/spec-writing/tests/to-spec-test.sh` |
-| Ledger, graduation policy and graduation | `bash workshop/specification/spec-writing/tests/graduation-test.sh` |
-| Samples `wayfinder` and `grilling`, the map and the instructor script | `bash workshop/specification/spec-writing/tests/wayfinder-test.sh` |
-| Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
-| Handoff, escalation and invocation of the implementation agent | `bash workshop/build/implementation/tests/implementation-test.sh` |
-| Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
-| Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
-| Review findings and the merge gate reading them | `bash workshop/review/review/tests/findings-test.sh` |
-| Risk assessment and the merge gate's auto-merge rules | `bash workshop/review/review/tests/risk-test.sh` |
-| Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
-| Dev container definition and tools check | `bash workshop/preflight/tests/devcontainer-test.sh` |
-| Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
-| Documents | `bash docs/tests/docs-test.sh` |
-| Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
-| Starter deployment script for Azure | `bash workshop/deploy/deployment/tests/deploy-revision-test.sh` |
-| Evidence collector | `bash workshop/deploy/rollout-verification/tests/collect-evidence-test.sh` |
-| Release policy | `bash workshop/deploy/release-control/tests/release-policy-test.sh` |
-| Rollout command and the recorded walkthrough runs | `bash workshop/deploy/release-control/tests/rollout-test.sh` |
-| Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
-| Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |
-| Operate: investigation | `bash workshop/operate/investigation/tests/investigation-test.sh` |
-| Operate: mitigation | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
-| Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |
-| Instructor demonstration: Intake runner and workflow lint | `bash workshop/demo/tests/demo-test.sh` |
-| Instructor demonstration: Specification, Build and Review runner, policies and workflows | `bash workshop/demo/tests/lanes-test.sh` |
+Maintainers of these materials: the eShop snapshot, the repository layout and the tests are in [MAINTAINERS.md](MAINTAINERS.md).

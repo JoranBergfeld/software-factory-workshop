@@ -12,8 +12,9 @@
 # The threshold is read from the base, the target branch's side, and never from the
 # candidate. A candidate that changes the threshold file fails: a person owns it.
 #
-# REVIEW_COVERAGE_COMMAND replaces the coverage run. It runs with COVERAGE_DIR set and
-# must write one or more *.cobertura.xml files under that folder.
+# REVIEW_COVERAGE_COMMAND replaces the coverage run. Here it is a bash command. It runs
+# with COVERAGE_DIR set and must write one or more *.cobertura.xml files under that
+# folder. coverage.ps1 is the PowerShell version.
 
 set -u
 config=workshop/review/coverage.yml
@@ -29,10 +30,19 @@ if [ -z "$threshold" ] || [ "$threshold" -gt 100 ]; then
   exit 1
 fi
 
+command -v diff-cover > /dev/null || {
+  echo "The coverage check needs diff-cover, and diff-cover is not installed. Install it with: pipx install diff-cover==12.0.0"
+  exit 1
+}
+
 COVERAGE_DIR=$(mktemp -d)
 export COVERAGE_DIR
 trap 'rm -rf "$COVERAGE_DIR"' EXIT
 command=${REVIEW_COVERAGE_COMMAND:-'dotnet test --project tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj --coverage --coverage-output-format cobertura --results-directory "$COVERAGE_DIR"'}
+if [ -z "${REVIEW_COVERAGE_COMMAND:-}" ] && ! command -v dotnet > /dev/null; then
+  echo "The coverage check needs dotnet, and dotnet is not installed."
+  exit 1
+fi
 echo "running: $command"
 bash -c "$command" || { echo "The coverage run failed."; exit 1; }
 

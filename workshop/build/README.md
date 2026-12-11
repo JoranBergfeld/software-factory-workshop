@@ -2,6 +2,8 @@
 
 Build owns one outcome: a ticket that is ready to build ends as a candidate with its tests, handed to Review, or with a person who has the decision Build could not make. The words used here are defined in the [glossary](../../GLOSSARY.md).
 
+To work through Build, follow the [Implementation lab guide](implementation/README.md). It takes you from a seeded ticket to an implementation agent of your own, and every command in it is shown for bash and for PowerShell 7.
+
 ## Activities
 
 Build is one activity.
@@ -22,4 +24,4 @@ Both labels replace `ready-for-build`. The ticket's other labels, such as `size:
 
 ## Shared assets
 
-The tickets live in the [Markdown tracker](../tracker/README.md). The candidate and [candidate.sh](../review/candidate.sh) belong to Review, and Build creates the candidate that Review judges.
+The tickets live in the [Markdown tracker](../tracker/README.md). The candidate and [candidate.sh](../review/candidate.sh), with its PowerShell version [candidate.ps1](../review/candidate.ps1), belong to Review, and Build creates the candidate that Review judges.

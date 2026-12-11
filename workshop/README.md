@@ -36,7 +36,7 @@ A row gets a link to its lab guide when the guide is added.
 | | Workshop setup | `workshop/setup/` |
 | | Preflight | [workshop/preflight/](preflight/README.md) |
 | | Greenfield introduction | `workshop/greenfield/` |
-| Intake | Triage | `workshop/intake/triage/` |
+| Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
 | Intake | Classification | `workshop/intake/classification/` |
 | Specification | Spec writing | `workshop/specification/spec-writing/` |
 | Build | Implementation | `workshop/build/implementation/` |
@@ -90,10 +90,11 @@ docs/
   workflows/           CI for the workshop materials
 workshop/
   README.md            the arc, the time envelope, the index of labs, this layout
+  run-tests.sh         runs every test under workshop/
   config.yml           written by workshop setup
   setup/               source of the workshop-setup skill
   preflight/
-  tracker/             the local Markdown tracker and its tickets
+  tracker/             the local Markdown tracker and its tickets; see tracker/README.md
   escalation/
   greenfield/
   intake/
@@ -161,12 +162,23 @@ Every activity's `README.md` is its lab guide. It has these sections, in this or
 
 ## Checks and tests
 
-Deterministic checks and their tests are Bash scripts. The dev container has Bash, `jq`, `git` and `curl`, and it has no Python and no Node.js, so a check written in Bash runs with nothing added.
+Deterministic checks and their tests are Bash scripts, and every later lab uses Bash for them too. The dev container has Bash, `jq`, `git` and `curl`, and it has no Python and no Node.js, so a check written in Bash runs with nothing added. Checks that read JSON, such as agent output, use `jq`.
 
-A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output.
+A test is a script in a `tests/` folder. It runs with `bash <path>` from any folder, prints one `FAIL:` line per failure, and exits 0 when every test passes and 1 otherwise. A test asserts what a participant could observe: the state label a ticket ends on, the comment or record left on it, the lines a command prints and its exit code. No test calls a model. An agent's judgement enters a test as recorded output, kept next to the test in `tests/recorded/`.
+
+One command runs every test under `workshop/`:
+
+```bash
+bash workshop/run-tests.sh
+```
+
+It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FAIL` and the file name for each, and exits 1 when any of them fails. A new `tests/` folder is picked up with nothing to register. CI runs it, and the document tests, on every pull request and on every push to `main` and the integration branches: see `.github/workflows/workshop-tests.yml`.
 
 | Test | Command |
 | --- | --- |
+| Every test under `workshop/` | `bash workshop/run-tests.sh` |
+| Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
+| Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |

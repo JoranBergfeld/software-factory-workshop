@@ -1,0 +1,7 @@
+{
+  "type": "feature",
+  "clarity": "needs-info",
+  "crossCutting": false,
+  "question": "What should the shop remember for a returning customer (the basket, past orders, addresses, something else), and what would a customer do differently once it does?",
+  "rationale": "The ticket names no behaviour to build and no way to check it. Whether it is cross-cutting depends on the answer."
+}

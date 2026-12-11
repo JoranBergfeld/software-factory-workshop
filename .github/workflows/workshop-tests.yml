@@ -1,0 +1,40 @@
+name: Workshop tests
+
+# Runs every test under workshop/ and the document tests. No test calls a model.
+# See "Checks and tests" in workshop/README.md.
+
+on:
+  push:
+    branches:
+      - main
+      - 'integration/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workshop-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Run the workshop tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The slide tests need pandoc, which the dev container installs from Ubuntu's packages.
+      - name: Install pandoc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc
+
+      - name: Run every test under workshop/
+        run: bash workshop/run-tests.sh
+
+      - name: Run the document tests
+        run: bash docs/tests/docs-test.sh

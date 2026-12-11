@@ -2,12 +2,15 @@
 # Tests workshop setup through its command line.
 # Run from anywhere: bash workshop/setup/tests/setup-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
+# With WORKSHOP_SHELL=pwsh it runs setup.ps1, the PowerShell version.
 #
 # Each run of setup writes into its own empty folder, set with SETUP_ROOT, and runs a
 # stand-in for preflight, set with SETUP_PREFLIGHT. No test runs the real preflight.
+# SETUP_PREFLIGHT names the bash stand-in, and setup.ps1 runs the .ps1 beside it.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -28,6 +31,15 @@ cat > "$work/preflight-fail.sh" <<'STUB'
 echo "FAIL docker: the Docker daemon does not answer"
 exit 1
 STUB
+cat > "$work/preflight-pass.ps1" <<'STUB'
+if (Test-Path "$env:SETUP_ROOT/workshop/config.yml") { Set-Content -Path "$env:SETUP_ROOT/preflight-saw" -Value "config present" }
+echo "PASS dotnet: .NET SDK 11.0.101"
+exit 0
+STUB
+cat > "$work/preflight-fail.ps1" <<'STUB'
+echo "FAIL docker: the Docker daemon does not answer"
+exit 1
+STUB
 
 # Runs setup into a new folder named after its first argument. The rest are setup's arguments.
 # Leaves the folder in $root, the output in $out and the exit code in $status.
@@ -35,7 +47,7 @@ run_setup() {
   root="$work/$1"
   shift
   mkdir -p "$root"
-  out=$(SETUP_ROOT="$root" SETUP_PREFLIGHT="${preflight:-$work/preflight-pass.sh}" bash workshop/setup/setup.sh "$@" 2>&1)
+  out=$(SETUP_ROOT="$root" SETUP_PREFLIGHT="${preflight:-$work/preflight-pass.sh}" ws_run workshop/setup/setup.sh "$@" 2>&1)
   status=$?
 }
 config_value() { grep -E "^$1:" "$root/workshop/config.yml" | sed -E "s/^$1:[[:space:]]*//"; }

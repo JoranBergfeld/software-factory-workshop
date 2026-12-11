@@ -1,0 +1,37 @@
+{
+  "name": "foundry_classify",
+  "description": "Predicts the size of one triaged ticket from the workshop's Markdown tracker with a decision model deployed in Microsoft Foundry. The model reads the ticket and the team's planning-poker examples and returns a size. The tool adds the route by the routing rule and writes the classification output the schema gate checks. Run it as: bash workshop/intake/classification/samples/foundry-classify.sh <ticket>",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["ticket"],
+    "properties": {
+      "ticket": {
+        "description": "The ticket number. The ticket must carry ready-for-classification.",
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["size", "examples", "rationale"],
+    "properties": {
+      "size": {
+        "description": "The predicted size of the work.",
+        "type": "string",
+        "enum": ["small", "medium", "large"]
+      },
+      "examples": {
+        "description": "The ids of the planning-poker examples, such as PP-03, that the prediction leans on.",
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "rationale": {
+        "description": "One or two sentences on why, naming what changes.",
+        "type": "string"
+      }
+    }
+  }
+}

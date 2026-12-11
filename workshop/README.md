@@ -180,6 +180,8 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
+| Triage extra work: keyword override and duplicate detection | `bash workshop/intake/triage/tests/extra-work-test.sh` |
+| Optional Foundry classifier tool | `bash workshop/intake/classification/tests/foundry-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |

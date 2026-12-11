@@ -37,7 +37,8 @@ Classification starts on `ready-for-classification`, which triage sets on a clea
 | [predicted-vs-actual.tsv](predicted-vs-actual.tsv) | The predicted-versus-actual log. It starts empty. |
 | [seed/planning-poker.md](seed/planning-poker.md) | Twelve eShop tickets and the sizes a team agreed in planning poker |
 | [samples/classification.agent.md](samples/classification.agent.md) | A sample classification agent, written as a Copilot custom agent |
-| [tests/](tests/) | Recorded agent outputs and the test that runs the schema gate and the size override on them |
+| [samples/classification-foundry.agent.md](samples/classification-foundry.agent.md), [samples/foundry-classify.sh](samples/foundry-classify.sh) and [samples/foundry-classify.tool.json](samples/foundry-classify.tool.json) | For the optional part: the agent that calls a Foundry decision model through a tool, the tool, and its definition |
+| [tests/](tests/) | Recorded agent outputs and Foundry responses, the test that runs the schema gate and the size override on them, and the test of the Foundry tool |
 
 The seeded tickets are the triage lab's, in [../triage/seed/](../triage/seed/).
 
@@ -208,10 +209,81 @@ Run every command from the repository root in the dev container. The lab works a
 
 - Add a planning-poker example that is close to ticket 1 but was sized medium, and classify ticket 1 again on a fresh copy of the tickets. See whether the agent's prediction or its cited examples change.
 - Write a fourth seeded ticket that sits between small and medium, record the output you expect, and add a case for it to `tests/classification-test.sh`. Run `bash workshop/run-tests.sh` and see it pass.
-- Add duplicate detection: before it predicts a size, the agent compares the ticket with the open tickets in `workshop/tracker/tickets/` and names a likely duplicate in its rationale.
+- Duplicate detection is part of the triage lab's [extra work](../triage/README.md#duplicate-detection): triage holds a likely duplicate on `needs-info` before it reaches classification.
 - Move further into augmentation: give the agent the `execute` tool and tell it to run the schema gate itself on its output.
 
 ## Optional
 
-- Swap the classifier's insides for a Foundry decision model behind a tool call. The agent calls the tool, writes what it returns in the same output format, and the schema gate and the labels stay as they are.
 - Classify the same ticket in two Copilot surfaces and compare the two output files.
+
+### A Foundry decision model behind a tool call
+
+This part swaps the inside of the classifier. The Copilot agent stops predicting the size itself. It calls a tool, and the tool asks a decision model deployed in Microsoft Foundry. The label contract does not change: the tool writes the same output format, the same schema gate checks it, and the ticket ends on the same labels.
+
+Not run. Nobody with Foundry access has run this path against a live deployment yet. The request follows Microsoft's [v1 chat completions reference](https://learn.microsoft.com/azure/foundry/openai/reference-preview-latest#create-chat-completion) and its [structured outputs](https://learn.microsoft.com/rest/api/microsoft-foundry/azureopenai/chat#create-chat-completion) setting, and the tests run the tool on recorded responses only. Whoever runs it first should replace this paragraph with the date, the model and what they saw.
+
+#### Prerequisites
+
+- An Azure subscription where you can create a Microsoft Foundry resource, or use one that exists. The workshop's [Azure provisioning](../../azure/README.md) does not create one.
+- A chat model deployment in that resource that supports structured outputs with a JSON schema, such as `gpt-4.1-mini`. Note the deployment name: requests name the deployment, not the model.
+- The resource's endpoint and one of its keys. The endpoint looks like `https://<resource>.services.ai.azure.com`, or `https://<resource>.openai.azure.com` for an Azure OpenAI resource.
+- Three environment variables in the dev container: `FOUNDRY_ENDPOINT`, `FOUNDRY_API_KEY` and `FOUNDRY_DEPLOYMENT`. The key lives only in the variable. Do not write it into a file in the repository.
+- `curl` and `jq`, which the dev container has.
+
+The deployment bills per token. One classification sends the ticket and the twelve planning-poker examples, fewer than 2,000 tokens in all. Delete the deployment when you are done.
+
+The tool authenticates with the key. A Microsoft Entra ID token (`Authorization: Bearer`) also works with the endpoint, but the sample does not send one.
+
+#### The wiring
+
+| Part | Agent path | Foundry path |
+| --- | --- | --- |
+| Agent | [samples/classification.agent.md](samples/classification.agent.md), with the `read`, `search` and `edit` tools | [samples/classification-foundry.agent.md](samples/classification-foundry.agent.md), with the `read` and `execute` tools |
+| Who predicts the size | The Copilot model | The Foundry deployment |
+| Who picks the route | The agent, by the routing rule | The tool, by the routing rule |
+| Tool | none | [samples/foundry-classify.sh](samples/foundry-classify.sh), described by [samples/foundry-classify.tool.json](samples/foundry-classify.tool.json) |
+| Output | `workshop/tracker/runs/<number>-classification.json` | the same file, in the same format |
+| Schema gate and labels | `classification-gate.sh` | the same, unchanged |
+
+The tool definition says what the tool takes, a ticket number, and what the model returns: `size`, `examples` and `rationale`, and no route. The tool sends that output schema to Foundry as the response format, so the model has to answer in it. It reads the ticket and its labels, refuses a ticket that does not carry `ready-for-classification`, and adds the route itself: `build` for a small ticket without `cross-cutting`, `spec` for every other. When the model's answer is not a decision, the tool writes it as it is and exits 1, and the schema gate escalates the ticket.
+
+#### Steps
+
+Start from the three triaged tickets, as in step 1 of the lab.
+
+1. See the request without sending it.
+
+   ```bash
+   FOUNDRY_DEPLOYMENT=my-deployment bash workshop/intake/classification/samples/foundry-classify.sh 1 --request
+   ```
+
+   You should see a JSON body with `"model": "my-deployment"`, a system message with the planning-poker examples, a user message with ticket 1 and its labels, and a `response_format` whose schema is the `outputSchema` of the tool definition. No key is in it.
+
+2. Check the labels without Foundry. The tool reads a recorded Foundry response in place of calling.
+
+   ```bash
+   bash workshop/intake/classification/samples/foundry-classify.sh 1 --recorded workshop/intake/classification/tests/recorded/foundry-response-clear-bug.json
+   bash workshop/intake/classification/checks/classification-gate.sh 1 workshop/tracker/runs/1-classification.json --agent classification-foundry
+   ```
+
+   You should see `ticket 1: Foundry predicted size:small, route build.` and then `ticket 1: ready-for-classification -> ready-for-build (size:small)`, the line the agent path printed in step 5 of the lab. The provenance comment names `classification-foundry` as the agent. Start from the three triaged tickets again before the next step.
+
+3. Set the three variables and activate the Foundry agent in place of yours.
+
+   ```bash
+   export FOUNDRY_ENDPOINT=https://<resource>.services.ai.azure.com
+   export FOUNDRY_API_KEY=<key>
+   export FOUNDRY_DEPLOYMENT=<deployment name>
+   cp .github/agents/classification.agent.md .github/agents/classification.agent.md.mine
+   cp workshop/intake/classification/samples/classification-foundry.agent.md .github/agents/classification.agent.md
+   ```
+
+   You should see one agent named `classification` in the agent picker, with the description that names the Foundry classifier tool. Restart Copilot CLI if it was running. Set the variables in the shell Copilot CLI starts from, or the tool will not see them.
+
+4. Ask the agent: `Classify ticket 1.` It runs the tool. Then run the schema gate as the agent tells you, with `--agent classification-foundry`.
+
+   You should see `ticket 1: ready-for-classification -> ready-for-build (size:small)` if the deployment predicts small, and `ticket 3: ready-for-classification -> ready-for-spec (size:<size>)` for ticket 3 whatever it predicts. If a variable is missing, the tool names it and writes nothing.
+
+5. Compare the two paths: `tracker.sh show 1` on each. The labels, the prediction comment and the provenance fields are the same. Only the agent name and the rationale differ.
+
+To go back to your own agent, run `mv .github/agents/classification.agent.md.mine .github/agents/classification.agent.md`.

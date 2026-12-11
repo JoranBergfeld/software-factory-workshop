@@ -85,7 +85,7 @@ Each line of the log has seven fields, separated by tabs:
 | type | The type from `type:<type>`, or `none` |
 | predicted | The size the classification agent predicted |
 | actual | The size the person set |
-| source | `size-override`. Specification appends its resizes to the same file with its own source. |
+| source | `size-override`. Specification appends its resizes to the same file with the source `spec-resize`: see [resizing](../../specification/spec-writing/README.md#resizing). |
 | by | The person |
 
 ## Maturity steps

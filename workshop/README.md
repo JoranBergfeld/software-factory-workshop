@@ -182,6 +182,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
+| Sample `to-spec`, approval and resize | `bash workshop/specification/spec-writing/tests/to-spec-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
 | Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |

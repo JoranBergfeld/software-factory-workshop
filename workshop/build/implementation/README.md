@@ -2,6 +2,8 @@
 
 You take a starter implementation agent and adapt it to the Catalog API. You decide what it reads, what it may do, which checks it runs and how it hands work over. The lab is about building the agent. Running a ticket through it is optional, and is in [Optional](#optional).
 
+To work through it, read the next three sections for what implementation owns and what you are given, then follow the [Lab](#lab) step by step. Every step that runs a script shows the bash command and then the PowerShell 7 command. Use whichever shell you work in.
+
 ## What this activity owns
 
 Implementation turns a ticket on `ready-for-build` into a candidate: the branch `candidate/<n>` with the change and the tests for the unit it changes. Review judges the candidate. The [candidate](../../review/README.md#the-candidate) is defined in the Review lane.

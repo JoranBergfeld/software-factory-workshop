@@ -37,6 +37,7 @@ codeowners.md
 docs/
   agents/
   research/
+  tests/               the document tests, docs-test.sh
 .devcontainer/
 .github/
   agents/              active agents; empty in the checkpoint
@@ -49,7 +50,7 @@ workshop/
   run-tests.sh         runs every test under workshop/, once with each shell
   test-helpers.sh      ws_run, which runs a script's bash or PowerShell version
   config.yml           written by workshop setup; see setup/README.md
-  setup/               source of the workshop-setup skill
+  setup/               source of the workshop-setup skill, and config.sh and config.ps1, the one reader of config.yml
   preflight/
   tracker/             the local Markdown tracker and its tickets; see tracker/README.md
   escalation/
@@ -105,6 +106,16 @@ workshop/<lane>/<activity>/
 ```
 
 A folder that would be empty is left out. A sample becomes active when the participant copies it to `.github/agents/` or `.github/skills/`.
+
+Five files sit in an activity folder outside these subfolders. Each is one a participant opens or a script writes as part of the lab, and a lab guide links to it at that path. Labs running from `main` use these paths, so they stay where they are:
+
+| File | Why it is at the activity folder's top |
+| --- | --- |
+| `workshop/intake/classification/predicted-vs-actual.tsv` | The predicted-versus-actual log. The size override and the resize in Specification append to it, and it is the lab's output, not a seed or a check. |
+| `workshop/specification/spec-writing/graduation-policy.yml` | The graduation policy. A person owns and edits it in the graduation lab, as with `limits.yml` in `workshop/escalation/`. |
+| `workshop/specification/spec-writing/spec-template.md` | The short spec template. A participant pastes it into a ticket, and `to-spec` drafts from it. |
+| `workshop/review/review/hosted-github.md` | A guide to the hosted review on GitHub, an optional lane. It is a second document beside the lab guide, not a sample. |
+| `workshop/review/review/hosted-azure-repos.md` | The same guide for Azure Repos. |
 
 ## Lab guide layout
 
@@ -201,10 +212,10 @@ Every row of the table below also runs against the PowerShell versions with `WOR
 | Optional Foundry classifier tool | `bash workshop/intake/classification/tests/foundry-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
-| Sample `to-spec`, approval and resize | `bash workshop/specification/spec-writing/tests/to-spec-test.sh` |
+| Sample `to-spec`, the round limit, approval and resize | `bash workshop/specification/spec-writing/tests/to-spec-test.sh` |
 | Ledger, graduation policy and graduation | `bash workshop/specification/spec-writing/tests/graduation-test.sh` |
 | Samples `wayfinder` and `grilling`, the map and the instructor script | `bash workshop/specification/spec-writing/tests/wayfinder-test.sh` |
-| Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
+| Escalation: limits, the escalation command, resume by relabel and recipients | `bash workshop/escalation/tests/escalation-test.sh` |
 | Handoff, escalation and invocation of the implementation agent | `bash workshop/build/implementation/tests/implementation-test.sh` |
 | Candidate, checks runner and merge check | `bash workshop/review/review/tests/review-test.sh` |
 | Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
@@ -214,16 +225,20 @@ Every row of the table below also runs against the PowerShell versions with `WOR
 | Dev container definition and tools check | `bash workshop/preflight/tests/devcontainer-test.sh` |
 | Every script has a PowerShell version, and none runs `jq` | `bash workshop/preflight/tests/powershell-versions-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
+| Configuration reader, and that the tracker, `lane-on` and the tracker check use it | `bash workshop/setup/tests/config-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
-| Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
+| Deploy command and its retries | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
 | Starter deployment script for Azure | `bash workshop/deploy/deployment/tests/deploy-revision-test.sh` |
 | Evidence collector | `bash workshop/deploy/rollout-verification/tests/collect-evidence-test.sh` |
 | Release policy | `bash workshop/deploy/release-control/tests/release-policy-test.sh` |
 | Rollout command and the recorded walkthrough runs | `bash workshop/deploy/release-control/tests/rollout-test.sh` |
 | Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
+| Azure part of the Operate walkthrough: checkout revisions, the preventive monitor and one incident | `bash workshop/azure/tests/operate-walkthrough-test.sh` |
 | Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |
 | Operate: investigation | `bash workshop/operate/investigation/tests/investigation-test.sh` |
+| Operate: the live telemetry reader on Azure and the diagnosis check on its output | `bash workshop/operate/investigation/tests/live-telemetry-test.sh` |
 | Operate: mitigation | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
+| Operate: the Azure rollback tool and the recovery check after it | `bash workshop/operate/mitigation/tests/rollback-azure-test.sh` |
 | Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |
 | Instructor demonstration: Intake runner and workflow lint | `bash workshop/demo/tests/demo-test.sh` |
 | Instructor demonstration: Specification, Build and Review runner, policies and workflows | `bash workshop/demo/tests/lanes-test.sh` |

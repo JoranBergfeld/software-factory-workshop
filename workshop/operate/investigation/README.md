@@ -1,6 +1,8 @@
 # Investigation
 
-This is the lab guide for the Investigation activity of the [Operate lane](../README.md). The incident-response agent reads the captured telemetry of a checkout incident and writes a diagnosis. A deterministic check compares every citation in the diagnosis with the telemetry before any rollback is proposed. You work through it in steps 5 to 7 and step 12 of the [Operate lab](../README.md#lab).
+In this activity you play an alert on a checkout incident and let the incident-response agent find its cause. The agent reads the captured telemetry and writes a diagnosis. A deterministic check, the diagnosis check, compares every citation in the diagnosis with the telemetry before any rollback is proposed. You also see an incident the evidence cannot explain escalate to a person.
+
+To work through it, read the next three sections for what investigation owns and what you are given, then do steps 5 to 7 and step 12 of the [Operate lab](../README.md#lab) in order. Every step that runs a script shows the bash command and then the PowerShell 7 command. This page is the lab guide for the Investigation activity of the [Operate lane](../README.md).
 
 ## What this activity owns
 

@@ -1,6 +1,6 @@
 # The Review loop on Azure Repos
 
-On Azure Repos the loop of the Review lab runs on a pull request, with branch policies in place of the local merge gate. Copilot code review for Azure Repos is in public preview. It is turned on per organization, project and repository, and a branch policy requests it on every pull request into `main`. Microsoft's [getting-started page](https://learn.microsoft.com/en-us/azure/devops/repos/git/copilot-code-reviews?view=azure-devops) describes it.
+On Azure Repos the loop of the Review lab runs on a pull request, with branch policies in place of the local merge check. Copilot code review for Azure Repos is in public preview. It is turned on per organization, project and repository, and a branch policy requests it on every pull request into `main`. Microsoft's [getting-started page](https://learn.microsoft.com/en-us/azure/devops/repos/git/copilot-code-reviews?view=azure-devops) describes it.
 
 | Local | On Azure Repos |
 | --- | --- |
@@ -53,7 +53,7 @@ Copilot code review reads the same instruction files as the local agent: `.githu
 
 Copilot always leaves a Comment review. It never approves and never requests changes, so it does not count toward the minimum number of reviewers.
 
-The auto-merge category of the local policy is not part of these steps. The minimum-reviewers policy applies to every pull request into `main` and cannot depend on a pull request's labels or on the risk of its diff. To let one category complete without approval, replace that policy with a Status check policy on a `merge-policy` status that a pipeline posts through the pull request statuses API, with the rules of the local merge gate: a person's approval, or the category and a risk within `auto-merge-risk`, never high. A pipeline does not run when a reviewer votes, so after an approval someone queues it again.
+The auto-merge category of the local policy is not part of these steps. The minimum-reviewers policy applies to every pull request into `main` and cannot depend on a pull request's labels or on the risk of its diff. To let one category complete without approval, replace that policy with a Status check policy on a `merge-policy` status that a pipeline posts through the pull request statuses API, with the rules of the local merge check: a person's approval, or the category and a risk within `auto-merge-risk`, never high. A pipeline does not run when a reviewer votes, so after an approval someone queues it again.
 
 ## Run against a real repository
 

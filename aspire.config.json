@@ -4,5 +4,8 @@
   },
   "sdk": {
     "version": "17.0.0"
+  },
+  "features": {
+    "defaultWatchEnabled": false
   }
 }

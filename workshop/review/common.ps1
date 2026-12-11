@@ -88,11 +88,12 @@ function Invoke-Workshop {
 }
 
 # Splits text into its lines, without carriage returns, as `while read` sees them.
+# Writes one line at a time: wrap the call in @() to index or count the lines.
 function Get-Lines([string]$Text) {
-  if ([string]::IsNullOrEmpty($Text)) { return , @() }
+  if ([string]::IsNullOrEmpty($Text)) { return }
   $lines = $Text.Replace("`r", '').Split("`n")
-  if ($lines[-1] -eq '') { $lines = $lines[0..($lines.Count - 2)] }
-  , [string[]]$lines
+  $count = if ($lines[-1] -eq '') { $lines.Count - 1 } else { $lines.Count }
+  for ($i = 0; $i -lt $count; $i++) { $lines[$i] }
 }
 
 # Text as `$(...)` keeps it: without the newlines at its end.

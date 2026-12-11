@@ -56,7 +56,7 @@ switch ($command) {
       Write-ErrorLine "ticket $ticket already has a candidate: $branch"
       exit 1
     }
-    $shown = Get-Lines (Invoke-Workshop $tracker @('show', $ticket) -Capture).Output
+    $shown = @(Get-Lines (Invoke-Workshop $tracker @('show', $ticket) -Capture).Output)
     $title = ''
     for ($i = 1; $i -lt $shown.Count; $i++) {
       if ($shown[$i] -eq '---') { break }

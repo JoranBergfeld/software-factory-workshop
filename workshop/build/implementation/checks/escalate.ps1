@@ -40,7 +40,7 @@ if ($eligible.Code -ne 0) { Write-ErrorLine "escalate: $(Get-Trimmed $eligible.O
 if (-not (Test-Path -LiteralPath $record -PathType Leaf)) { Write-ErrorLine "escalate: there is no record file $record"; exit 2 }
 
 # The parts the record lacks, or nothing when it has all three in order.
-$recordLines = Get-Lines ([IO.File]::ReadAllText($record))
+$recordLines = @(Get-Lines ([IO.File]::ReadAllText($record)))
 $names = 'What happened', 'What was tried', 'Decision needed'
 $at = @(0, 0, 0)
 for ($n = 0; $n -lt $recordLines.Count; $n++) {

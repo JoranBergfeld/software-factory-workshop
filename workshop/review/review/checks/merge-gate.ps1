@@ -93,18 +93,18 @@ $policyDigest = Get-FileDigest $policy
 
 $shown = Invoke-Workshop (Join-Path $PSScriptRoot ../../candidate.ps1) @('show', $ticket) -Capture
 if ($shown.Code -ne 0) { exit 2 }
-$shownLines = Get-Lines $shown.Output
+$shownLines = @(Get-Lines $shown.Output)
 $branch = Get-Field $shownLines branch
 $revision = Get-Field $shownLines revision
 $short = Get-Short $revision
 
-function Get-Labels { Get-Lines (Invoke-Workshop $tracker @('labels', $ticket) -Capture).Output }
+function Get-Labels { @(Get-Lines (Invoke-Workshop $tracker @('labels', $ticket) -Capture).Output) }
 $before = @(Get-Labels)
 $kept = @($before | Where-Object { $_ -ne 'ready-for-review' })
 
 # Every comment line of the ticket, as objects with Number, Author and Line.
 # A heading inside a fenced block does not start a comment.
-$shownTicket = Get-Lines (Invoke-Workshop $tracker @('show', $ticket) -Capture).Output
+$shownTicket = @(Get-Lines (Invoke-Workshop $tracker @('show', $ticket) -Capture).Output)
 $allComments = [Collections.Generic.List[object]]::new()
 $started = $false
 $fence = ''

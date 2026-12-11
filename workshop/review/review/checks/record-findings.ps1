@@ -41,7 +41,7 @@ $eligible = Invoke-Workshop (Join-Path $PSScriptRoot ../../../escalation/eligibl
 if ($eligible.Code -ne 0) { Write-ErrorLine "record-findings: $(Get-Trimmed $eligible.Output)"; exit 2 }
 $shown = Invoke-Workshop (Join-Path $PSScriptRoot ../../candidate.ps1) @('show', $ticket) -Capture
 if ($shown.Code -ne 0) { exit 2 }
-$shownLines = Get-Lines $shown.Output
+$shownLines = @(Get-Lines $shown.Output)
 $branch = Get-Field $shownLines branch
 $revision = Get-Field $shownLines revision
 $short = Get-Short $revision
@@ -156,7 +156,7 @@ $lines.AddRange([string[]]@(
     '```'
     ''
   ))
-$lines.AddRange([string[]](Get-Lines ($review['summary'] + "`n")))
+$lines.AddRange([string[]]@(Get-Lines ($review['summary'] + "`n")))
 if ($total -gt 0) {
   $lines.Add('')
   foreach ($finding in $findings) {

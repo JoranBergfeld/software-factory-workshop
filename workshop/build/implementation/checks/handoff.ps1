@@ -45,7 +45,7 @@ $shown = Invoke-Workshop $candidate @('show', $ticket) -Capture -NoErrors
 if ($shown.Code -ne 0) {
   Exit-Refused "there is no candidate. Commit the change and its tests to the branch candidate/$ticket first."
 }
-$shownLines = Get-Lines $shown.Output
+$shownLines = @(Get-Lines $shown.Output)
 $branch = Get-Field $shownLines branch
 $revision = Get-Field $shownLines revision
 $base = Get-Field $shownLines base

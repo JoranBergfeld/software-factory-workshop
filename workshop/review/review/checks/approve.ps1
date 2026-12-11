@@ -17,7 +17,7 @@ $name = [string]$args[1]
 if ($name.Contains(',')) { Write-ErrorLine 'approve.sh: a name cannot contain a comma'; exit 2 }
 $shown = Invoke-Workshop (Join-Path $PSScriptRoot ../../candidate.ps1) @('show', $ticket) -Capture
 if ($shown.Code -ne 0) { exit 2 }
-$lines = Get-Lines $shown.Output
+$lines = @(Get-Lines $shown.Output)
 $branch = Get-Field $lines branch
 $revision = Get-Field $lines revision
 

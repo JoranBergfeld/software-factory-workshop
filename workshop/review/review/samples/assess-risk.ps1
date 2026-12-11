@@ -33,7 +33,7 @@ $eligible = Invoke-Workshop (Join-Path $PSScriptRoot ../../../escalation/eligibl
 if ($eligible.Code -ne 0) { Write-ErrorLine "assess-risk: $(Get-Trimmed $eligible.Output)"; exit 2 }
 $shown = Invoke-Workshop (Join-Path $PSScriptRoot ../../candidate.ps1) @('show', $ticket) -Capture
 if ($shown.Code -ne 0) { exit 2 }
-$shownLines = Get-Lines $shown.Output
+$shownLines = @(Get-Lines $shown.Output)
 $branch = Get-Field $shownLines branch
 $revision = Get-Field $shownLines revision
 $base = Get-Field $shownLines base

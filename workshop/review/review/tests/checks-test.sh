@@ -19,6 +19,7 @@
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 root=$(pwd)
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -40,22 +41,24 @@ tracker() { bash workshop/tracker/tracker.sh "$@"; }
 
 # The skeleton in checks/ stays as the Review tracer left it: the participant adds
 # the sample checks during the lab.
-[ "$(ls "$review/checks/required")" = tests.sh ] || fail "checks/required/ holds more than tests.sh: $(ls "$review/checks/required" | paste -s -d ' ' -)"
+[ "$(ls "$review/checks/required" | paste -s -d ' ' -)" = "tests.ps1 tests.sh" ] || fail "checks/required/ holds more than tests.sh and tests.ps1: $(ls "$review/checks/required" | paste -s -d ' ' -)"
 for name in coverage security; do
-  [ -f "$review/samples/required/$name.sh" ] || fail "there is no sample check samples/required/$name.sh"
+  for ext in sh ps1; do
+    [ -f "$review/samples/required/$name.$ext" ] || fail "there is no sample check samples/required/$name.$ext"
+  done
 done
 
 # A copy of the checkpoint with the sample checks active.
 active=$work/active
 mkdir -p "$active/workshop"
 cp -R workshop/tracker workshop/escalation workshop/review "$active/workshop/"
-cp "$review"/samples/required/*.sh "$active/$review/checks/required/"
+cp "$review"/samples/required/*.sh "$review"/samples/required/*.ps1 "$active/$review/checks/required/"
 run_checks() {
-  output=$(bash "$active/$review/checks/run-checks.sh" "${1:-1}" 2>&1)
+  output=$(ws_run "$active/$review/checks/run-checks.sh" "${1:-1}" 2>&1)
   code=$?
 }
 run_gate() {
-  output=$(bash "$active/$review/checks/merge-gate.sh" 1 --policy "$work/policy.yml" 2>&1)
+  output=$(ws_run "$active/$review/checks/merge-gate.sh" 1 --policy "$work/policy.yml" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -66,7 +69,7 @@ last_checks() {
   tracker show 1 | awk '/^```checks$/ { block = ""; inside = 1; next } inside && /^```$/ { inside = 0; last = block; next } inside { block = block $0 "\n" } END { printf "%s", last }'
 }
 approve() {
-  bash "$active/$review/checks/approve.sh" 1 reviewer > /dev/null || fail "approve.sh failed"
+  ws_run "$active/$review/checks/approve.sh" 1 reviewer > /dev/null || fail "approve.sh failed"
 }
 
 # A fresh small repository with no remote, and the clean change's ticket on
@@ -220,14 +223,17 @@ eshop() {
   git -C "$REVIEW_REPO" commit -q -m "main"
   tracker import "$review/seed/$name.md" > /dev/null
   tracker set-labels 1 ready-for-review
-  bash workshop/review/candidate.sh create 1 "$review/seed/$name.patch" > /dev/null ||
+  ws_run workshop/review/candidate.sh create 1 "$review/seed/$name.patch" > /dev/null ||
     fail "seed/$name.patch does not apply to the Catalog API"
 }
 for name in clean-change uncovered-change vulnerable-change; do
   [ -f "$recorded/$name.sarif" ] || fail "there is no recorded SARIF for $name"
 done
+# The scan stands in for CodeQL by copying the recorded SARIF. It is a bash script, so
+# the same command runs from the bash checks and from the PowerShell checks.
+printf '%s\n' 'cp "$1" "$SCAN_OUTPUT"' > "$work/recorded-scan.sh"
 eshop vulnerable-change
-REVIEW_SCAN_COMMAND="cp $recorded/vulnerable-change.sarif \$SCAN_OUTPUT" REVIEW_COVERAGE_COMMAND=true run_checks
+REVIEW_SCAN_COMMAND="bash $work/recorded-scan.sh $recorded/vulnerable-change.sarif" REVIEW_COVERAGE_COMMAND=true run_checks
 last_checks | grep -q -x -F "check security: failed" || fail "seeded vulnerable change: the scan passed on CodeQL's recorded output"
 case "$(tracker show 1)" in
   *"src/Catalog.API/Apis/CatalogApi.cs:103 cs/sql-injection (error)"*) ;;
@@ -235,7 +241,7 @@ case "$(tracker show 1)" in
 esac
 for name in clean-change uncovered-change; do
   eshop "$name"
-  REVIEW_SCAN_COMMAND="cp $recorded/$name.sarif \$SCAN_OUTPUT" REVIEW_COVERAGE_COMMAND=true run_checks
+  REVIEW_SCAN_COMMAND="bash $work/recorded-scan.sh $recorded/$name.sarif" REVIEW_COVERAGE_COMMAND=true run_checks
   last_checks | grep -q -x -F "check security: passed" || fail "seeded $name: the scan failed on CodeQL's recorded output: $output"
 done
 

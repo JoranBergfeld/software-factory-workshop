@@ -9,8 +9,9 @@
 # the candidate did not touch was already on the target branch: the check counts it and
 # does not fail for it.
 #
-# REVIEW_SCAN_COMMAND replaces the scan. It runs with SCAN_OUTPUT set and must write
-# one SARIF file there. Another scanner that writes SARIF, such as Semgrep, fits here.
+# REVIEW_SCAN_COMMAND replaces the scan. Here it is a bash command. It runs with
+# SCAN_OUTPUT set and must write one SARIF file there. security.ps1 is the PowerShell
+# version. Another scanner that writes SARIF, such as Semgrep, fits here.
 # CODEQL names the CodeQL CLI (the default is codeql on the PATH).
 
 set -u
@@ -20,6 +21,10 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 SCAN_OUTPUT=$scratch/scan.sarif
 export SCAN_OUTPUT SCAN_DATABASE="$scratch/database"
+if [ -z "${REVIEW_SCAN_COMMAND:-}" ] && ! command -v "${CODEQL:-codeql}" > /dev/null; then
+  echo "The security scan needs the CodeQL CLI, and ${CODEQL:-codeql} is not installed. Install it, or set CODEQL to its path."
+  exit 1
+fi
 command=${REVIEW_SCAN_COMMAND:-'"${CODEQL:-codeql}" database create "$SCAN_DATABASE" --language=csharp --build-mode=manual --source-root . --command "dotnet build src/Catalog.API/Catalog.API.csproj" > /dev/null &&
   "${CODEQL:-codeql}" database analyze "$SCAN_DATABASE" codeql/csharp-queries --format=sarif-latest --output="$SCAN_OUTPUT"'}
 echo "running: $command"
@@ -38,7 +43,7 @@ results=$(jq -r '.runs[]? |
   [ "\($where.artifactLocation.uri // "unknown"):\($where.region.startLine // 0)",
     $rule, (.level // $levels[$rule] // "warning"),
     (.message.text // "" | split("\n")[0]) ] | @tsv' "$SCAN_OUTPUT" | tr -d '\r') ||
-  { echo "The scan's output is not SARIF that jq can read."; exit 1; }
+  { echo "The scan's output is not SARIF that the check can read."; exit 1; }
 
 # Every line the candidate added or changed, as "<file>:<line>".
 changed=$(git diff -U0 --no-color --no-renames "$CANDIDATE_BASE" HEAD | tr -d '\r' | awk '

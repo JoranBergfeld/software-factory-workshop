@@ -11,6 +11,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -66,7 +67,7 @@ candidate() {
 }
 
 assess() {
-  output=$(bash "$assess" 1 2>&1)
+  output=$(ws_run "$assess" 1 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -141,7 +142,7 @@ assess
 policy="$work/policy.yml"
 printf 'required-checks: tests\nreview-findings: required\napprovals: 1\nauto-merge: bug/small\nauto-merge-risk: low\n' > "$policy"
 run_gate() {
-  output=$(bash "$review/checks/merge-gate.sh" 1 --policy "${1:-$policy}" 2>&1)
+  output=$(ws_run "$review/checks/merge-gate.sh" 1 --policy "${1:-$policy}" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -151,9 +152,9 @@ last_provenance() {
 }
 # Runs the checks, records findings with no blocking finding and assesses the risk.
 reviewed() {
-  bash "$review/checks/run-checks.sh" 1 > /dev/null
-  bash "$review/checks/record-findings.sh" 1 "$recorded/clean-change.json" > /dev/null || fail "$1: record-findings failed"
-  bash "$assess" 1 > /dev/null || fail "$1: the assessment failed"
+  ws_run "$review/checks/run-checks.sh" 1 > /dev/null
+  ws_run "$review/checks/record-findings.sh" 1 "$recorded/clean-change.json" > /dev/null || fail "$1: record-findings failed"
+  ws_run "$assess" 1 > /dev/null || fail "$1: the assessment failed"
 }
 
 # A low-risk candidate in the allowed category, with green checks and no blocking
@@ -183,7 +184,7 @@ run_gate "$work/medium.yml"
 [ "$(tracker show 1)" = "$before" ] || fail "high risk: the gate changed the ticket"
 case "$output" in *"waiting for 1 approval"*"risk high"*) ;; *) fail "high risk: the gate printed '$output'" ;; esac
 # With an approval it merges as usual.
-bash "$review/checks/approve.sh" 1 reviewer > /dev/null
+ws_run "$review/checks/approve.sh" 1 reviewer > /dev/null
 run_gate "$work/medium.yml"
 [ "$code" = 0 ] || fail "high risk, approved: the gate exited $code, expected 0: $output"
 last_provenance | grep -q -x -F "approvals: reviewer" || fail "high risk, approved: the provenance does not name the approver"
@@ -214,8 +215,8 @@ case "$output" in *"bug/small"*) ;; *) fail "other category: the gate does not n
 # A candidate with no risk assessment for its current revision waits for approval.
 fresh auto-unassessed type:bug size:small
 candidate src/Catalog.API/CatalogApi.cs
-bash "$review/checks/run-checks.sh" 1 > /dev/null
-bash "$review/checks/record-findings.sh" 1 "$recorded/clean-change.json" > /dev/null
+ws_run "$review/checks/run-checks.sh" 1 > /dev/null
+ws_run "$review/checks/record-findings.sh" 1 "$recorded/clean-change.json" > /dev/null
 run_gate
 [ "$code" = 3 ] || fail "no risk assessed: the gate exited $code, expected 3: $output"
 case "$output" in *"assess-risk.sh"*) ;; *) fail "no risk assessed: the gate does not say how to assess the risk: $output" ;; esac
@@ -247,7 +248,7 @@ done
 guide=$review/README.md
 optional=$(tr -d '\r' < "$guide" | awk '/^## Optional$/ { inside = 1; next } /^## / { inside = 0 } inside')
 printf '%s\n' "$optional" | grep -q -F 'workshop/review/review/checks/risk-paths.txt' || fail "the Optional section does not say where the risk-path list is"
-printf '%s\n' "$optional" | grep -q -F 'cp workshop/review/review/samples/assess-risk.sh workshop/review/review/checks/' || fail "the Optional section does not say where the risk assessment is copied"
+printf '%s\n' "$optional" | grep -q -F 'cp workshop/review/review/samples/assess-risk.sh workshop/review/review/samples/assess-risk.ps1 workshop/review/review/checks/' || fail "the Optional section does not say where the risk assessment and its PowerShell version are copied"
 for hosted in hosted-github.md hosted-azure-repos.md; do
   file=$review/$hosted
   if [ ! -f "$file" ]; then

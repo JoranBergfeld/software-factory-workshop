@@ -89,6 +89,9 @@ to_state_labels() {
 if [ "$kind" != markdown ]; then
   set -o pipefail
   command -v jq > /dev/null || die "the $kind tracker needs jq"
+  tool=curl
+  [ "$kind" = github ] && tool=gh
+  command -v "$tool" > /dev/null || die "the $kind tracker needs $tool"
   repository=${setting[repository]:-}
   organization=${setting[organization]:-}
   project=${setting[project]:-}

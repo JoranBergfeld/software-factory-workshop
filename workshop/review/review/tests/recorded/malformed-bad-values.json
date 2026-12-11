@@ -1,0 +1,13 @@
+{
+  "summary": "The search endpoint builds its SQL from the request.",
+  "severity": "high",
+  "findings": [
+    {
+      "dimension": "style",
+      "blocking": "yes",
+      "file": "",
+      "line": 0,
+      "message": "The name parameter is concatenated into the SQL text."
+    }
+  ]
+}

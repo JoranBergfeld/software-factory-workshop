@@ -194,6 +194,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Handoff, escalation and invocation of the implementation agent | `bash workshop/build/implementation/tests/implementation-test.sh` |
 | Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Diff-coverage check and security scan | `bash workshop/review/review/tests/checks-test.sh` |
+| Review findings and the merge gate reading them | `bash workshop/review/review/tests/findings-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |

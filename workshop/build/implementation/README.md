@@ -204,7 +204,7 @@ This needs Copilot CLI signed in and Docker running. On a resumed ticket from st
 bash workshop/build/implementation/samples/implement.sh "$n"
 ```
 
-You should see the agent create `candidate/<n>`, change `src/Catalog.API/Apis/CatalogApi.cs`, add a functional test, run your checks and end with `ready-for-build -> ready-for-review (candidate/<n> at <commit>)`. `bash workshop/review/candidate.sh show "$n"` prints the candidate. When the agent escalates instead, read its record: it may have met a limit you wrote. The [Review lab](../../review/review/README.md#lab) starts from a ticket on `ready-for-review`, from step 3.
+You should see the agent create `candidate/<n>`, change `src/Catalog.API/Apis/CatalogApi.cs`, add a functional test, run your checks and end with `ready-for-build -> ready-for-review (candidate/<n> at <commit>)`. `bash workshop/review/candidate.sh show "$n"` prints the candidate. When the agent escalates instead, read its record: it may have met a limit you wrote. The [Review lab](../../review/review/README.md#lab) starts from a ticket on `ready-for-review`, from step 6.
 
 The invocation was composed from Copilot CLI's documented flags and has not been run against a model in this repository.
 

@@ -1,13 +1,18 @@
 # The merge-gate policy. A person owns this file: an agent reads it and never edits it.
 # See workshop/review/review/README.md.
 #
-# Whatever this file says, a candidate with a failed check does not merge. The policy
-# can add requirements to a merge. It cannot remove one.
+# Whatever this file says, a candidate with a failed check or a blocking review finding
+# does not merge. The policy can add requirements to a merge. It cannot remove one.
 
 # The checks that must have run on the candidate's revision and passed. A check named
 # here that did not run holds the merge. Every check the runner ran must pass too,
 # whether or not it is named here.
-required-checks: tests
+required-checks: tests, coverage, security
+
+# Whether the review agent's findings must be recorded for the candidate's revision
+# before it merges: required or optional. A blocking finding sends the ticket back to
+# Build either way.
+review-findings: required
 
 # How many people must approve the candidate's revision. At least 1.
 approvals: 1

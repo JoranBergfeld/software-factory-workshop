@@ -1,0 +1,11 @@
+{
+  "summary": "The search endpoint builds its SQL from the request.",
+  "findings": [
+    {
+      "dimension": "security",
+      "file": "src/Catalog.API/Apis/CatalogApi.cs",
+      "line": 102,
+      "message": "The name parameter is concatenated into the SQL text passed to FromSqlRaw, so a request can inject SQL."
+    }
+  ]
+}

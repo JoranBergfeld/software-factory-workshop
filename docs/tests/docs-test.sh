@@ -96,8 +96,8 @@ for lane in $lanes; do
   [ -d "workshop/$lane" ] && { [ -f "workshop/$lane/README.md" ] || fail "missing lane README: workshop/$lane/README.md"; }
 done
 
-# The triage and classification lab guides have a subsection for each of their four maturity steps.
-for guide in workshop/intake/triage/README.md workshop/intake/classification/README.md; do
+# The triage, classification and review lab guides have a subsection for each of their four maturity steps.
+for guide in workshop/intake/triage/README.md workshop/intake/classification/README.md workshop/review/review/README.md; do
   for step in baseline decoration augmentation graduation; do
     tr -d '\r' 2> /dev/null < "$guide" | grep -q -i -E "^### [0-9. ]*$step" ||
       fail "$guide has no subsection for the $step maturity step"

@@ -1,0 +1,12 @@
+{
+  "summary": "The change caps a batch request at 50 ids and returns 400 above that. The limit works as the ticket asks, and no test sends more than 50 ids.",
+  "findings": [
+    {
+      "dimension": "quality",
+      "blocking": false,
+      "file": "src/Catalog.API/Apis/CatalogApi.cs",
+      "line": 214,
+      "message": "No test sends more than 50 ids, so the 400 response is never exercised. Add a functional test that sends 51 ids and expects 400."
+    }
+  ]
+}

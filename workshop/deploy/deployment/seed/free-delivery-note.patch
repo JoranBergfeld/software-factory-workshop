@@ -1,0 +1,12 @@
+diff --git a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
+index 1549a80..dbe8e66 100644
+--- a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
++++ b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
+@@ -24,6 +24,7 @@ public record OrderDraftDTO
+ {
+     public IEnumerable<OrderItemDTO> OrderItems { get; init; }
+     public decimal Total { get; init; }
++    public string Note { get; init; } = "Free delivery on this order";
+ 
+     public static OrderDraftDTO FromOrder(Order order)
+     {

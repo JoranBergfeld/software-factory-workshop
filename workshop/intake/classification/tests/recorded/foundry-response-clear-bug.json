@@ -1,0 +1,16 @@
+{
+  "id": "chatcmpl-recorded-1",
+  "object": "chat.completion",
+  "created": 1796979600,
+  "model": "gpt-4.1-mini",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"size\":\"small\",\"examples\":[\"PP-03\"],\"rationale\":\"One endpoint in the Catalog API gets an input check and a test, like PP-03, which the team sized small.\"}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "app": "ordering-api",
+  "revision": "ordering-api--note",
+  "trafficWeight": 10,
+  "collectedAt": "2026-12-11T10:01:00Z",
+  "probe": { "runs": 10, "passed": 10 },
+  "requests": null
+}

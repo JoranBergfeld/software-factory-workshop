@@ -1,0 +1,11 @@
+name: Expression in run
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash workshop/demo/run-activity.sh mirror triage ${{ github.event.issue.number }}

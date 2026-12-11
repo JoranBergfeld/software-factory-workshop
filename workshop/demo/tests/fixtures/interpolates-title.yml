@@ -1,0 +1,14 @@
+name: Interpolates the title
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Echo the title
+        run: |
+          echo "Triaging"
+          echo "${{ github.event.issue.title }}"

@@ -1,0 +1,6 @@
+{
+  "size": "medium",
+  "route": "spec",
+  "examples": ["PP-02", "PP-07"],
+  "rationale": "A new query parameter on the Catalog API, a sort control in the web app and paging tests for both. PP-02, a price filter of the same shape, was sized medium."
+}

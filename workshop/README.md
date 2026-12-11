@@ -170,3 +170,4 @@ A test is a script in a `tests/` folder. It runs with `bash <path>` from any fol
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
+| Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |

@@ -94,6 +94,19 @@ else
   fail "missing file: workshop/deploy/README.md"
 fi
 
+# The Azure provisioning README covers the path without Azure, each step, the
+# resources and their cost, and how to confirm teardown.
+if [ -f workshop/azure/README.md ]; then
+  for heading in '## Without Azure' '## Provision' '## What it creates' '## Cost per day' '## Tear down' '## Runs on a real subscription'; do
+    grep -q -x -F "$heading" workshop/azure/README.md || fail "workshop/azure/README.md has no section: $heading"
+  done
+  for command in 'bash workshop/azure/provision.sh' 'bash workshop/azure/teardown.sh'; do
+    grep -q -F "$command" workshop/azure/README.md || fail "workshop/azure/README.md does not give the command: $command"
+  done
+else
+  fail "missing file: workshop/azure/README.md"
+fi
+
 # Every lab guide has the sections of the lab guide layout, in order.
 for guide in workshop/deploy/deployment/README.md; do
   if [ ! -f "$guide" ]; then

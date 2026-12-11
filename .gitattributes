@@ -78,3 +78,7 @@
 ###############################################################################
 /.devcontainer/** text=auto eol=lf
 /workshop/** text=auto eol=lf
+# Workshop setup writes .github/mcp.json, and its tests compare it and the installed
+# workshop-setup skill byte for byte with what setup writes and with the skill's source.
+/.github/mcp.json text eol=lf
+/.github/skills/workshop-setup/** text=auto eol=lf

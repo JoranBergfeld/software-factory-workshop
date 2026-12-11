@@ -1,0 +1,24 @@
+# Workshop configuration, written by workshop setup: bash workshop/setup/setup.sh
+# Run setup again to change it. workshop/setup/README.md describes every field.
+# No secret belongs in this file.
+tracker: markdown
+tracker-token-variable: none
+remote: none
+lanes:
+  azure: false
+  playwright-mcp: false
+  hosted-review: false
+labels:
+  field: labels
+  map:
+    "needs-triage": "needs-triage"
+    "needs-info": "needs-info"
+    "ready-for-classification": "ready-for-classification"
+    "size:small": "size:small"
+    "size:medium": "size:medium"
+    "size:large": "size:large"
+    "ready-for-spec": "ready-for-spec"
+    "ready-for-build": "ready-for-build"
+    "ready-for-review": "ready-for-review"
+    "ready-for-deploy": "ready-for-deploy"
+    "escalate to human": "escalate to human"

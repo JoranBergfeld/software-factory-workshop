@@ -10,6 +10,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -23,7 +24,7 @@ export TRACKER_NOW=2026-12-11T09:00:00Z
 triage=workshop/intake/triage
 classification=workshop/intake/classification
 recorded=$classification/tests/recorded
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 labels_of() { tracker labels "$1" | paste -s -d '|' -; }
 
 # Imports a triage seed into a fresh tracker as ticket 1 and triages it with the
@@ -36,13 +37,13 @@ triaged() {
   mkdir -p "$work/$name"
   : > "$SIZE_LOG"
   tracker import "$triage/seed/$seed" > /dev/null
-  bash "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/$triage_recording" > /dev/null
+  ws_run "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/$triage_recording" > /dev/null
 }
 
 # Runs the classification gate on ticket 1 with a recorded output.
 # Leaves the gate's output in $output, its exit code in $code, the ticket in $ticket.
 classify() {
-  output=$(bash "$classification/checks/classification-gate.sh" 1 "$recorded/$1" 2>&1)
+  output=$(ws_run "$classification/checks/classification-gate.sh" 1 "$recorded/$1" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(labels_of 1)
@@ -142,7 +143,7 @@ classify cross-cutting-change.json
 # stays as it was. Everything the ticket held before, apart from its labels line, is
 # still there unchanged.
 override() {
-  output=$(bash "$classification/checks/size-override.sh" "$@" 2>&1)
+  output=$(ws_run "$classification/checks/size-override.sh" "$@" 2>&1)
   code=$?
   labels=$(labels_of 1)
 }
@@ -201,14 +202,14 @@ git check-ignore -q "$log" 2> /dev/null && fail "$log is ignored by git"
 
 # A missing output file is malformed output too.
 triaged 1-clear-bug.md clear-bug.json missing
-output=$(bash "$classification/checks/classification-gate.sh" 1 "$work/no-such-file.json" 2>&1)
+output=$(ws_run "$classification/checks/classification-gate.sh" 1 "$work/no-such-file.json" 2>&1)
 code=$?
 [ "$code" = 1 ] || fail "missing output: the gate exited $code, expected 1"
 [ "$(labels_of 1)" = "escalate to human|type:bug" ] || fail "missing output: the ticket did not escalate"
 
 # The agent's name in the comment and the provenance comes from --agent.
 triaged 1-clear-bug.md clear-bug.json agent
-bash "$classification/checks/classification-gate.sh" 1 "$recorded/clear-bug.json" --agent my-classifier > /dev/null
+ws_run "$classification/checks/classification-gate.sh" 1 "$recorded/clear-bug.json" --agent my-classifier > /dev/null
 tracker show 1 | grep -q -x -F 'agent: my-classifier' || fail "--agent does not name the agent in the provenance"
 tracker show 1 | grep -q '^### my-classifier, ' || fail "--agent does not name the author of the prediction comment"
 

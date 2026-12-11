@@ -119,6 +119,54 @@ handoff
 [ "$code" = 2 ] || fail "handoff, escalated ticket: exited $code, expected 2"
 [ "$(labels)" = "escalate to human|size:small|type:bug" ] || fail "handoff, escalated ticket: labels are '$(labels)'"
 
+
+# A recorded run that ends in escalation: the agent used up its retries and wrote the
+# three-part record. The escalation command replaces ready-for-build with escalate to
+# human and puts the record on the ticket.
+escalate() {
+  output=$(bash "$build/checks/escalate.sh" 1 "$@" 2>&1)
+  code=$?
+}
+recorded=$build/tests/recorded
+
+fresh escalation
+escalate "$recorded/retries-used-up.md"
+[ "$code" = 0 ] || fail "escalate, recorded run: exited $code, expected 0: $output"
+[ "$(labels)" = "escalate to human|size:small|type:bug" ] || fail "escalate, recorded run: labels are '$(labels)'"
+ticket=$(tracker show 1)
+case "$ticket" in *"### implementation, 2026-12-11T09:00:00Z"*) ;; *) fail "escalate, recorded run: no comment from implementation" ;; esac
+# The three parts, each on its own line, in order.
+parts=$(printf '%s\n' "$ticket" | grep -E '^(What happened|What was tried|Decision needed): .' | cut -d : -f 1 | paste -s -d '|' -)
+[ "$parts" = "What happened|What was tried|Decision needed" ] || fail "escalate, recorded run: the record's parts are '$parts'"
+case "$ticket" in *"replace \`escalate to human\` with \`ready-for-build\`"*) ;; *) fail "escalate, recorded run: the record does not say how to resume" ;; esac
+case "$output" in *"ready-for-build -> escalate to human"*) ;; *) fail "escalate, recorded run: printed '$output'" ;; esac
+bash workshop/escalation/eligible.sh 1 implementation > /dev/null && fail "escalate: the escalated ticket is still eligible for implementation"
+bash "$build/checks/handoff.sh" 1 > /dev/null 2>&1
+[ "$?" = 2 ] || fail "escalate: the handoff command did not refuse the escalated ticket"
+
+# A person resumes by replacing escalate to human with ready-for-build.
+tracker set-labels 1 ready-for-build size:small type:bug
+bash workshop/escalation/eligible.sh 1 implementation > /dev/null || fail "escalate: the relabelled ticket is not eligible for implementation"
+
+# A record without its three parts changes nothing.
+for broken in missing-decision.md empty-what-was-tried.md; do
+  fresh "broken-$broken"
+  before=$(tracker show 1)
+  escalate "$recorded/$broken"
+  [ "$code" = 2 ] || fail "escalate, $broken: exited $code, expected 2"
+  [ "$(tracker show 1)" = "$before" ] || fail "escalate, $broken: the ticket changed"
+done
+fresh no-record
+escalate "$work/no-such-record.md"
+[ "$code" = 2 ] || fail "escalate, no record file: exited $code, expected 2"
+
+# A ticket that is not on ready-for-build is not escalated by Build.
+fresh not-eligible
+tracker set-labels 1 ready-for-review size:small type:bug
+escalate "$recorded/retries-used-up.md"
+[ "$code" = 2 ] || fail "escalate, ticket on ready-for-review: exited $code, expected 2"
+[ "$(labels)" = "ready-for-review|size:small|type:bug" ] || fail "escalate, ticket on ready-for-review: labels are '$(labels)'"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"
   exit 1

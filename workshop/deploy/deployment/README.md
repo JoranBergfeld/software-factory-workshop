@@ -123,4 +123,4 @@ A developer asks the agent to deploy, and the agent runs the command and reports
 ## Optional
 
 - Turn watch mode on with `aspire config set features.defaultWatchEnabled true`, restart eShop with `aspire start`, and repeat steps 2 to 4. The edit now reaches the service without the deploy command. Set it back to `false` afterwards.
-- With the Azure lane on, the Azure walkthrough deploys a prepared revision to Azure Container Apps and builds the rollout gate for rollout verification and release control.
+- With the Azure lane on and the environment from [workshop/azure/](../../azure/README.md) provisioned, the Azure walkthrough deploys a prepared revision to Azure Container Apps and builds the rollout gate for rollout verification and release control.

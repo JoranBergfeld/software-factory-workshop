@@ -78,6 +78,41 @@ esac
 # An unknown ticket is an error.
 tracker labels 99 > /dev/null 2>&1 && fail "labels accepted an unknown ticket"
 
+# The tracker reads and writes state labels through the label mapping in the workshop
+# configuration: the field it names, and the value each state label is stored as.
+# Labels that are not in the mapping are stored as they are.
+export TRACKER_DIR="$work/mapped"
+export WORKSHOP_CONFIG="$work/config.yml"
+cat > "$WORKSHOP_CONFIG" <<'CONFIG'
+tracker: markdown
+labels:
+  field: state
+  map:
+    "needs-triage": "state/triage"
+    "ready-for-classification": "state/classify"
+    "escalate to human": "state/human"
+CONFIG
+tracker create bug "Mapped labels" > /dev/null
+mapped=$(cat "$TRACKER_DIR"/1-*.md)
+case "$mapped" in
+  *$'\nstate: state/triage\n'*) ;;
+  *) fail "a new ticket does not store needs-triage as state/triage in the state field: $mapped" ;;
+esac
+case "$mapped" in
+  *$'\nlabels:'*) fail "a ticket has a labels field when the mapping names the state field" ;;
+esac
+[ "$(tracker labels 1)" = "needs-triage" ] || fail "labels read '$(tracker labels 1)' through the mapping, expected needs-triage"
+tracker set-labels 1 ready-for-classification type:bug "escalate to human"
+grep -q -x -F 'state: state/classify, type:bug, state/human' "$TRACKER_DIR"/1-*.md ||
+  fail "set-labels did not store labels through the mapping: $(grep '^state' "$TRACKER_DIR"/1-*.md)"
+expected=$'ready-for-classification\ntype:bug\nescalate to human'
+[ "$(tracker labels 1)" = "$expected" ] || fail "labels read '$(tracker labels 1)' after set-labels through the mapping"
+case "$(tracker list)" in
+  *"1  ready-for-classification, type:bug, escalate to human  Mapped labels"*) ;;
+  *) fail "list does not show the state labels through the mapping: $(tracker list)" ;;
+esac
+unset WORKSHOP_CONFIG
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"
   exit 1

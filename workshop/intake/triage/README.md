@@ -24,7 +24,7 @@ Triage starts on `needs-triage`. Every new ticket has it.
 
 `needs-info` waits on the reporter. It is not an escalation. When the reporter answers, a person sets `needs-triage` again and triage runs again.
 
-`escalate to human` pauses the ticket until a person deals with it. No state label advances: the ticket never gets `ready-for-classification` from malformed output. The escalation record says what happened, what was tried and the decision needed. To run triage again, the person replaces `escalate to human` with `needs-triage`, the trigger label of triage. Relabelling is the authorization.
+`escalate to human` pauses the ticket until a person deals with it. No state label advances: the ticket never gets `ready-for-classification` from malformed output. The escalation record says what happened, what was tried and the decision needed. To run triage again, the person replaces `escalate to human` with `needs-triage`, the trigger label of triage. Relabelling is the authorization. The [escalation contract](../../escalation/README.md) is the same in every lane.
 
 ## What the checkpoint provides
 
@@ -52,7 +52,7 @@ The agent writes one JSON object to `workshop/tracker/runs/<number>-triage.json`
 
 `type`, `clarity` and `crossCutting` are the decision. `question` is required when `clarity` is `needs-info`, and `rationale` is required always. Any other field, such as `priority`, fails the gate.
 
-The gate is run as `bash workshop/intake/triage/checks/triage-gate.sh <number> <output file>`. It exits 0 when it moved the ticket, 1 when it escalated it and 2 when the command was wrong, in which case it changed nothing. `--agent <name>` names the agent in the provenance comment. The default is `triage`.
+The gate is run as `bash workshop/intake/triage/checks/triage-gate.sh <number> <output file>`. It exits 0 when it moved the ticket, 1 when it escalated it, and 2 when the command was wrong or the ticket does not carry `needs-triage` or carries `escalate to human`. On exit 2 it changes nothing. `--agent <name>` names the agent in the provenance comment. The default is `triage`.
 
 ### The provenance comment
 
@@ -176,7 +176,7 @@ Run every command from the repository root in the dev container. The lab works a
     bash workshop/tracker/tracker.sh set-labels 4 needs-triage
     ```
 
-    You should see `tracker.sh list` show ticket 4 on `needs-triage` alone. Triage can run on it again.
+    You should see `tracker.sh list` show ticket 4 on `needs-triage` alone. Triage can run on it again: `bash workshop/escalation/eligible.sh 4 triage` prints `ticket 4 is eligible for triage: it carries needs-triage.` Before the relabel it said the ticket carries `escalate to human`, and the gate refused to run on it.
 
 11. Answer the question on ticket 2 as its reporter, and send the ticket back to triage.
 

@@ -17,7 +17,7 @@ Intake consumes `needs-triage`, which every new ticket starts with, including th
 
 It sets `needs-info`, `ready-for-classification`, `size:small`, `size:medium` or `size:large`, `ready-for-build` and `ready-for-spec`. `needs-info` waits on the reporter and is not an escalation.
 
-Both activities return structured output, and a schema gate checks it before any label changes. When the gate fails, no state label advances: `escalate to human` replaces the trigger label, with a record of what happened, what was tried and the decision needed. That is the escalation every lane uses. Intake has no escalation label of its own.
+Both activities return structured output, and a schema gate checks it before any label changes. When the gate fails, no state label advances: `escalate to human` replaces the trigger label, with a record of what happened, what was tried and the decision needed. That is the escalation every lane uses, and [the escalation contract](../escalation/README.md) describes it: the record, who is told, the limits and how a person resumes the work. Intake has no escalation label of its own.
 
 ## Priority
 

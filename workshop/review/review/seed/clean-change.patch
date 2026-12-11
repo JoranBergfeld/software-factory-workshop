@@ -1,0 +1,68 @@
+diff --git a/src/Catalog.API/Apis/CatalogApi.cs b/src/Catalog.API/Apis/CatalogApi.cs
+index 9f6589a..7376c9a 100644
+--- a/src/Catalog.API/Apis/CatalogApi.cs
++++ b/src/Catalog.API/Apis/CatalogApi.cs
+@@ -14,9 +14,9 @@ public static class CatalogApi
+     {
+         // RouteGroupBuilder for catalog endpoints
+         var vApi = app.NewVersionedApi("Catalog");
+-        var api = vApi.MapGroup("api/catalog").HasApiVersion(1, 0).HasApiVersion(2, 0);
+-        var v1 = vApi.MapGroup("api/catalog").HasApiVersion(1, 0);
+-        var v2 = vApi.MapGroup("api/catalog").HasApiVersion(2, 0);
++        var api = vApi.MapGroup("api/catalog").HasApiVersion(1, 0).HasApiVersion(2, 0).AddEndpointFilter(RejectNegativePageIndex);
++        var v1 = vApi.MapGroup("api/catalog").HasApiVersion(1, 0).AddEndpointFilter(RejectNegativePageIndex);
++        var v2 = vApi.MapGroup("api/catalog").HasApiVersion(2, 0).AddEndpointFilter(RejectNegativePageIndex);
+ 
+         // Routes for querying catalog items.
+         v1.MapGet("/items", GetAllItemsV1)
+@@ -452,6 +452,23 @@ public static class CatalogApi
+         return TypedResults.NoContent();
+     }
+ 
++    // A negative page index would reach the database as a negative OFFSET and fail with a 500.
++    private static async ValueTask<object?> RejectNegativePageIndex(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
++    {
++        foreach (var argument in context.Arguments)
++        {
++            if (argument is PaginationRequest { PageIndex: < 0 })
++            {
++                return TypedResults.BadRequest<ProblemDetails>(new()
++                {
++                    Detail = "The page index must be 0 or more."
++                });
++            }
++        }
++
++        return await next(context);
++    }
++
+     private static string GetImageMimeTypeFromImageFileExtension(string extension) => extension switch
+     {
+         ".png" => "image/png",
+diff --git a/tests/Catalog.FunctionalTests/CatalogApiTests.cs b/tests/Catalog.FunctionalTests/CatalogApiTests.cs
+index 9046442..5ad5b8c 100644
+--- a/tests/Catalog.FunctionalTests/CatalogApiTests.cs
++++ b/tests/Catalog.FunctionalTests/CatalogApiTests.cs
+@@ -46,6 +46,22 @@ public sealed class CatalogApiTests : IClassFixture<CatalogApiFixture>
+         Assert.Equal(5, result.PageSize);
+     }
+ 
++    [Theory]
++    [InlineData(1.0)]
++    [InlineData(2.0)]
++    public async Task GetCatalogItemsRejectsNegativePageIndex(double version)
++    {
++        var _httpClient = CreateHttpClient(new ApiVersion(version));
++
++        // Act
++        var response = await _httpClient.GetAsync("/api/catalog/items?pageIndex=-1&pageSize=5", TestContext.Current.CancellationToken);
++
++        // Assert
++        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
++        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
++        Assert.Contains("The page index must be 0 or more.", body);
++    }
++
+     [Theory]
+     [InlineData(1.0)]
+     [InlineData(2.0)]

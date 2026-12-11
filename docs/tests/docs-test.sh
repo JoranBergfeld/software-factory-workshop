@@ -80,6 +80,30 @@ else
 fi
 grep -q -F '](workshop/README.md)' README.md 2> /dev/null || fail "README.md does not link to workshop/README.md"
 [ -f workshop/preflight/README.md ] || fail "missing file: workshop/preflight/README.md"
+
+# Every activity's lab guide has the sections of the lab guide layout, in that order,
+# and its maturity steps section has one subsection per maturity step.
+lanes="intake specification build test review deploy operate"
+for lane in $lanes; do
+  for guide in workshop/"$lane"/*/README.md; do
+    [ -f "$guide" ] || continue
+    headings=$(tr -d '\r' < "$guide" | grep -E '^## ')
+    expected=$'## What this activity owns\n## State labels\n## What the checkpoint provides\n## Maturity steps\n## Lab\n## Extra work\n## Optional'
+    [ "$headings" = "$expected" ] || fail "$guide does not have the sections of the lab guide layout in order"
+    steps=$(tr -d '\r' < "$guide" | awk '/^## Maturity steps$/ { inside = 1; next } /^## / { inside = 0 } inside && /^### /' | wc -l)
+    [ "$steps" -ge 2 ] || fail "$guide has fewer than two maturity step subsections"
+  done
+  [ -d "workshop/$lane" ] && { [ -f "workshop/$lane/README.md" ] || fail "missing lane README: workshop/$lane/README.md"; }
+done
+
+# The triage lab guide has a subsection for each of its four maturity steps.
+for step in baseline decoration augmentation graduation; do
+  tr -d '\r' 2> /dev/null < workshop/intake/triage/README.md | grep -q -i -E "^### [0-9. ]*$step" ||
+    fail "workshop/intake/triage/README.md has no subsection for the $step maturity step"
+done
+
+# The workshop README names the one command that runs every test under workshop/.
+grep -q -F 'bash workshop/run-tests.sh' workshop/README.md || fail "workshop/README.md does not name bash workshop/run-tests.sh"
 [ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"
 
 # The Deploy lane README lists its three activities in the maturity table.

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workshop/intake/triage/checks/triage-output.schema.json",
+  "title": "Triage output",
+  "description": "What the triage agent returns for one ticket. triage-gate.sh checks an output against these rules before it changes any label. Priority is not here: a person sets it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "clarity", "crossCutting", "rationale"],
+  "properties": {
+    "type": {
+      "description": "The kind of work.",
+      "enum": ["bug", "feature", "chore"]
+    },
+    "clarity": {
+      "description": "clear when someone could act on the ticket as written; needs-info when the reporter must answer a question first.",
+      "enum": ["clear", "needs-info"]
+    },
+    "crossCutting": {
+      "description": "true when the change reaches beyond one service or touches code every service shares.",
+      "type": "boolean"
+    },
+    "question": {
+      "description": "The question for the reporter. Required when clarity is needs-info.",
+      "type": "string",
+      "minLength": 1
+    },
+    "rationale": {
+      "description": "One or two sentences on why. It goes into the provenance comment.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "if": {
+    "properties": { "clarity": { "const": "needs-info" } }
+  },
+  "then": {
+    "required": ["question"]
+  }
+}

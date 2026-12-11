@@ -17,7 +17,7 @@ bash workshop/tracker/tracker.sh show <number>
 
 Work only on a ticket labelled `wayfinder:decision`. For any other ticket, say so and stop.
 
-Read the code the question is about. The application is eShop, at the repository root. Read `GLOSSARY.md`, the ADRs under `docs/adr/` and the answers of the map's other decision tickets that are already closed.
+Read the code the question is about. The application is the shop in `app/`. Read `GLOSSARY.md`, the ADRs under `docs/adr/` and the answers of the map's other decision tickets that are already closed.
 
 ## Ask
 

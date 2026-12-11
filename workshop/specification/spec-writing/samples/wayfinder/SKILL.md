@@ -18,7 +18,7 @@ bash workshop/tracker/tracker.sh labels <number>
 
 Map only a ticket on `ready-for-spec` that is `size:large` or labelled `cross-cutting`. For any other ticket, say which labels it has and stop: medium and small work gets a short spec from `to-spec`.
 
-Read the code the ticket is about. The application is eShop, at the repository root. Read the ticket's comments: a resize comment says why the ticket became large. Read `GLOSSARY.md` and the ADRs under `docs/adr/`, if there are any.
+Read the code the ticket is about. The application is the shop in `app/`. Read the ticket's comments: a resize comment says why the ticket became large. Read `GLOSSARY.md` and the ADRs under `docs/adr/`, if there are any.
 
 ## Find the decisions
 

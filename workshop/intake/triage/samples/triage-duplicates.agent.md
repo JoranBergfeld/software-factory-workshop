@@ -6,7 +6,7 @@ tools: ["read", "search", "edit"]
 
 You triage one ticket from the local Markdown tracker in `workshop/tracker/tickets/`. The person names the ticket by its number. The ticket file is the one whose name starts with that number and a hyphen.
 
-Read the ticket. Read the code it points to when that helps you judge it. The application is eShop, at the repository root.
+Read the ticket. Read the code it points to when that helps you judge it. The application is the shop in `app/`.
 
 Before you decide anything else, look for a duplicate. Read the title and body of every other ticket in `workshop/tracker/tickets/` that is still open: one whose labels do not include `ready-for-build`, `ready-for-spec` or a later state label. A ticket is a likely duplicate when both describe the same behaviour of the same part of eShop, even in other words: the same endpoint and input, the same page and action, the same error. Two tickets about the same service that ask for different changes are not duplicates.
 

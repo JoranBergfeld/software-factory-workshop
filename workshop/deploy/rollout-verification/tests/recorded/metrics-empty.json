@@ -1,0 +1,14 @@
+{
+  "cost": 0,
+  "interval": "PT1M",
+  "namespace": "Microsoft.App/containerApps",
+  "timespan": "2026-12-11T09:51:00Z/2026-12-11T10:01:00Z",
+  "value": [
+    {
+      "name": { "localizedValue": "Requests", "value": "Requests" },
+      "type": "Microsoft.Insights/metrics",
+      "unit": "Count",
+      "timeseries": []
+    }
+  ]
+}

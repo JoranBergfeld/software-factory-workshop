@@ -40,7 +40,7 @@ A row gets a link to its lab guide when the guide is added.
 | Intake | Classification | `workshop/intake/classification/` |
 | Specification | Spec writing | `workshop/specification/spec-writing/` |
 | Build | Implementation | `workshop/build/implementation/` |
-| Review | Review | `workshop/review/review/` |
+| Review | Review | [workshop/review/review/](review/review/README.md) |
 | Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
 | Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
 | Deploy | Release control | `workshop/deploy/release-control/` |
@@ -180,6 +180,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
+| Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |

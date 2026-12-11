@@ -1,0 +1,42 @@
+# Sample: emails the code owners a link to an issue when `escalate to human` is applied.
+# The checkpoint does not run it. To use it, copy it to .github/workflows/ and set the
+# repository secret ESCALATION_SMTP_URL. See workshop/escalation/README.md.
+
+name: Escalation email
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  email:
+    if: github.event.label.name == 'escalate to human'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            codeowners.md
+            workshop/escalation
+
+      - name: Read the code owners
+        id: owners
+        run: echo "to=$(bash workshop/escalation/recipients.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Send the email
+        uses: dawidd6/action-send-mail@v24
+        with:
+          connection_url: ${{ secrets.ESCALATION_SMTP_URL }}
+          from: ${{ vars.ESCALATION_MAIL_FROM || 'Software factory <factory@example.com>' }}
+          to: ${{ steps.owners.outputs.to }}
+          subject: "Escalated to a human: #${{ github.event.issue.number }} ${{ github.event.issue.title }}"
+          body: |
+            ${{ github.event.sender.login }} applied `escalate to human` to #${{ github.event.issue.number }}.
+
+            ${{ github.event.issue.html_url }}
+
+            The escalation record on the issue says what happened, what was tried and the decision needed.
+            To resume the work, replace `escalate to human` with the lane's trigger label.

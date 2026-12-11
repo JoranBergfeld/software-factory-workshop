@@ -35,7 +35,7 @@ A row gets a link to its lab guide when the guide is added.
 | --- | --- | --- |
 | | Workshop setup | `workshop/setup/` |
 | | Preflight | [workshop/preflight/](preflight/README.md) |
-| | Greenfield introduction | `workshop/greenfield/` |
+| | Greenfield introduction | [workshop/greenfield/](greenfield/README.md) |
 | Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
 | Intake | Classification | `workshop/intake/classification/` |
 | Specification | Spec writing | [workshop/specification/spec-writing/](specification/spec-writing/README.md) |
@@ -47,7 +47,7 @@ A row gets a link to its lab guide when the guide is added.
 | Operate | Investigation | `workshop/operate/investigation/` |
 | Operate | Mitigation | `workshop/operate/mitigation/` |
 | Operate | Prevention handoff | `workshop/operate/prevention-handoff/` |
-| | Escalation | `workshop/escalation/` |
+| | Escalation | [workshop/escalation/](escalation/README.md) |
 
 ## The eShop snapshot
 
@@ -181,7 +181,10 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
+| Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
+| Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
 | Slides | `bash workshop/slides/tests/slides-test.sh` |
+| Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |

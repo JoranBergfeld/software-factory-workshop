@@ -11,7 +11,9 @@ public static class OrdersApi
         api.MapPut("/ship", ShipOrderAsync);
         api.MapGet("{orderId:int}", GetOrderAsync);
         api.MapGet("/", GetOrdersByUserAsync);
-        api.MapPost("/draft", CreateOrderDraftAsync);
+        // Workshop change: the Deployment lab asks this endpoint for its response
+        // without signing in. It prices the items in the request and stores nothing.
+        api.MapPost("/draft", CreateOrderDraftAsync).AllowAnonymous();
         api.MapPost("/", CreateOrderAsync);
 
         return api;

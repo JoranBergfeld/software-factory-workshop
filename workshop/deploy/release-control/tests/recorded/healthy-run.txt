@@ -1,0 +1,85 @@
+$ bash workshop/deploy/deployment/samples/deploy-revision.sh deploy --suffix note --change workshop/deploy/deployment/seed/free-delivery-note.patch
+1/4 ordering-api--first keeps 100% of the traffic while ordering-api--note starts
+2/4 building the Ordering API with free-delivery-note.patch
+3/4 creating ordering-api--note from workshopacr.azurecr.io/ordering-api:note
+4/4 waiting for ordering-api--note to run (at most 300 s)
+DEPLOYED: ordering-api--note, image workshopacr.azurecr.io/ordering-api:note, 0% of traffic; ordering-api--first keeps 100%
+
+$ bash workshop/deploy/release-control/samples/rollout.sh --ticket 1 --revision ordering-api--note --settle 0
+rollout of ordering-api--note for ticket 1, in steps of 10, 50, 100%
+PROPOSED: give ordering-api--note 10% of the traffic. Approve? [y/N] y
+TRAFFIC: ordering-api--note 10%, ordering-api--first 90%
+probe: 10 of 10 passed against ordering-api--note
+EVIDENCE: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx; written to workshop/tracker/runs/1-ordering-api--note-10.json
+WIDEN: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx
+PROPOSED: give ordering-api--note 50% of the traffic. Approve? [y/N] y
+TRAFFIC: ordering-api--note 50%, ordering-api--first 50%
+probe: 10 of 10 passed against ordering-api--note
+EVIDENCE: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx; written to workshop/tracker/runs/1-ordering-api--note-50.json
+WIDEN: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx
+PROPOSED: give ordering-api--note 100% of the traffic. Approve? [y/N] y
+TRAFFIC: ordering-api--note 100%, ordering-api--first 0%
+probe: 10 of 10 passed against ordering-api--note
+EVIDENCE: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx; written to workshop/tracker/runs/1-ordering-api--note-100.json
+WIDEN: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx
+ROLLED OUT: ordering-api--note has 100% of the traffic. Ticket 1 is closed.
+
+$ bash workshop/tracker/tracker.sh show 1
+---
+id: 1
+title: Show a free delivery note on the draft order
+labels:
+state: closed
+---
+
+## The problem
+
+Buyers learn about free delivery only after they place the order. The draft order that the checkout page asks for has no room to tell them earlier.
+
+## The outcome you want
+
+`POST /api/orders/draft` returns `"note":"Free delivery on this order"` next to the total.
+
+## How you will know it works
+
+The checkout probe gets a 200 with a priced order, and the response has the note.
+
+## Accepted revision
+
+Review merged this change as `free-delivery-note.patch` in `workshop/deploy/deployment/seed/`. Deploy it with the revision suffix `note`.
+
+## Comments
+
+### rollout, 2026-12-11T10:06:00Z
+
+Rolled out. ordering-api--note has 100% of the traffic. ordering-api--first has 0% and stays active as the revision to recover to.
+
+| Step | Decision | Evidence |
+| --- | --- | --- |
+| 10% | WIDEN: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx | `workshop/tracker/runs/1-ordering-api--note-10.json` |
+| 50% | WIDEN: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx | `workshop/tracker/runs/1-ordering-api--note-50.json` |
+| 100% | WIDEN: ordering-api--note: 10 of 10 probes passed, 0 of 48 requests 5xx | `workshop/tracker/runs/1-ordering-api--note-100.json` |
+
+Health evidence at 100%:
+
+```json
+{
+  "app": "ordering-api",
+  "revision": "ordering-api--note",
+  "trafficWeight": 100,
+  "collectedAt": "2026-12-11T10:06:00Z",
+  "probe": {
+    "runs": 10,
+    "passed": 10
+  },
+  "requests": {
+    "from": "2026-12-11T09:56:00Z",
+    "to": "2026-12-11T10:06:00Z",
+    "total": 48,
+    "2xx": 48,
+    "4xx": 0,
+    "5xx": 0
+  }
+}
+```
+

@@ -1,0 +1,28 @@
+diff --git a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
+index 1549a80..2473389 100644
+--- a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
++++ b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
+@@ -24,6 +24,7 @@ public record OrderDraftDTO
+ {
+     public IEnumerable<OrderItemDTO> OrderItems { get; init; }
+     public decimal Total { get; init; }
++    public string DeliveryEstimate { get; init; }
+ 
+     public static OrderDraftDTO FromOrder(Order order)
+     {
+@@ -38,9 +39,14 @@ public record OrderDraftDTO
+                 Units = oi.Units,
+                 ProductName = oi.ProductName
+             }),
+-            Total = order.GetTotal()
++            Total = order.GetTotal(),
++            DeliveryEstimate = EstimateDelivery(order)
+         };
+     }
++
++    // The delivery estimate service is not wired up yet.
++    private static string EstimateDelivery(Order order) =>
++        throw new InvalidOperationException("No delivery estimate service is configured");
+ }
+ 
+ public record OrderItemDTO

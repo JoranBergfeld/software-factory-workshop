@@ -16,7 +16,7 @@ Specification consumes `ready-for-spec`, which Classification sets on everything
 
 The lane can resize a ticket either way, by replacing its `size:` label, without sending it back to Intake. Every resize joins the predicted-versus-actual signal that Classification is measured on.
 
-When an agent in this lane cannot go on, it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes the work by replacing `escalate to human` with `ready-for-spec`. Every lane escalates this way.
+When an agent in this lane cannot go on, it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes the work by replacing `escalate to human` with `ready-for-spec`. Every lane escalates this way: see [escalation](../escalation/README.md).
 
 ## Spec depth follows size
 

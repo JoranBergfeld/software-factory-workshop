@@ -27,7 +27,7 @@ Spec writing starts on `ready-for-spec`.
 
 `spec-critic` changes no label. In this lab a person sets `ready-for-build` by hand once the spec is build-ready. The `size:` and `type:` labels stay as they are, unless the person resizes the ticket.
 
-The build-ready check changes nothing either. It prints its result and exits 0 or 1. From augmentation on, an agent that cannot get a spec past it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes by replacing `escalate to human` with `ready-for-spec`.
+The build-ready check changes nothing either. It prints its result and exits 0 or 1. From augmentation on, an agent that cannot get a spec past it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes by replacing `escalate to human` with `ready-for-spec`, as the [escalation contract](../../escalation/README.md) says.
 
 ## What the checkpoint provides
 

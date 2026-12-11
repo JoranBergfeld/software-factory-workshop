@@ -7,7 +7,7 @@
 # The checks runner runs the tests, the diff-coverage check and the security scan, and
 # sets one commit status per check on the pull request. The review agent writes its
 # findings, the findings check records them, the risk assessment reads the diff, and the
-# merge gate decides with the demonstration's policy in
+# merge check decides with the demonstration's policy in
 # workshop/demo/policy/merge-policy.yml. A merge sets ready-for-deploy on the issue.
 #
 # Every script comes from main: the job checks out main, never the pull request, so a
@@ -69,7 +69,7 @@ jobs:
           npm install --global "@github/copilot@$COPILOT_CLI_VERSION"
           copilot --version
 
-      - name: Set the identity of the merge gate's local merge
+      - name: Set the identity of the merge check's local merge
         run: |
           git config --global user.name "eShop factory"
           git config --global user.email "factory@users.noreply.github.com"
@@ -99,7 +99,7 @@ jobs:
           git clean -f -d -e workshop/tracker/
           git status --short
 
-      - name: Record the findings, run the merge gate and move the labels
+      - name: Record the findings, run the merge check and move the labels
         env:
           # The merge, the statuses and the labels set with this token start the next workflows.
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}

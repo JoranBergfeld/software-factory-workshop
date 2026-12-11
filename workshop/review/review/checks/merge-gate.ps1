@@ -1,5 +1,5 @@
 #Requires -Version 7
-# The merge gate. The PowerShell version of merge-gate.sh: the same arguments, decisions,
+# The merge check. The PowerShell version of merge-gate.sh: the same arguments, decisions,
 # output, exit codes and comments. merge-gate.sh describes the decisions in full.
 #
 #   pwsh workshop/review/review/checks/merge-gate.ps1 <ticket number> [--policy <file>]
@@ -10,7 +10,7 @@
 #   Review's round limit is reached.
 # Exit 3: held, and nothing changed: a result, the review findings or approvals are missing.
 # Exit 2: a usage error, a ticket that is not eligible for review, a ticket with no
-#   candidate or a policy the gate cannot use, and nothing changed.
+#   candidate or a policy the merge check cannot use, and nothing changed.
 # REVIEW_REPO and REVIEW_TARGET pass through to workshop/review/candidate.ps1. LIMITS_FILE
 # passes through to workshop/escalation/limit.ps1. TRACKER_DIR and TRACKER_NOW pass
 # through to the tracker.
@@ -76,7 +76,7 @@ foreach ($rule in $rules) {
       elseif ($value -ceq 'high') { $problems.Add('auto-merge-risk is high: a high-risk candidate never merges without approval') }
       else { $problems.Add("auto-merge-risk is '$value': it must be low or medium") }
     }
-    default { $problems.Add("'$key' is not a rule of the merge-gate policy: the rules are required-checks, review-findings, approvals, auto-merge and auto-merge-risk") }
+    default { $problems.Add("'$key' is not a rule of the merge policy: the rules are required-checks, review-findings, approvals, auto-merge and auto-merge-risk") }
   }
 }
 if ($approvalsNeeded -eq '' -and $problems.Count -eq 0) { $problems.Add('the policy has no approvals rule') }
@@ -227,7 +227,7 @@ $sizeLabel = @($before | Where-Object { $_.StartsWith('size:', [StringComparison
 $category = if ($typeLabel -and $sizeLabel) { "$typeLabel/$sizeLabel" } else { '' }
 $autoMerge = ''
 
-# The times the gate has returned the ticket to Build since it last escalated it.
+# The times the merge check has returned the ticket to Build since it last escalated it.
 $rounds = 0
 $insideProvenance = $false
 $activity = ''
@@ -281,14 +281,12 @@ function Write-Indented([string]$Text) {
 
 if ($findings -ne '') {
   if ($rounds -ge [int]$limit) {
-    $null = Invoke-Workshop $tracker (@('set-labels', $ticket, 'escalate to human') + $kept)
-    $text = "Escalated to a human by the merge gate.`n`n"
-    $text += "What happened: the merge gate found problems with ``$branch`` at ``$short`` again, after returning the ticket to Build $rounds times. Review's round limit is $limit, in ``workshop/escalation/limits.yml``.`n`n"
+    $text = "What happened: the merge check found problems with ``$branch`` at ``$short`` again, after returning the ticket to Build $rounds times. Review's round limit is $limit, in ``workshop/escalation/limits.yml``.`n`n"
     $text += $findings
     if ($runnerText -ne '') { $text += "`n$runnerText`n" }
-    $text += "`nWhat was tried: the checks runner ran the checks on ``$short``, and the merge gate returned the ticket to ``ready-for-build`` with findings $rounds times before this run. No state label advanced: ``ready-for-review`` was replaced by ``escalate to human``.`n"
+    $text += "`nWhat was tried: the checks runner ran the checks on ``$short``, and the merge check returned the ticket to ``ready-for-build`` with findings $rounds times before this run. No state label advanced: ``ready-for-review`` was replaced by ``escalate to human``.`n"
     $text += "`nDecision needed: decide how this change goes on. Fix it on ``$branch`` and replace ``escalate to human`` with ``ready-for-review``, send it back to Build with ``ready-for-build``, or close the ticket. The round count starts again after the relabel.`n"
-    $null = Invoke-Workshop $tracker @('comment', $ticket, 'merge-gate') -InputText $text
+    $null = Invoke-Workshop (Join-Path $PSScriptRoot ../../../escalation/escalate.ps1) @($ticket, 'ready-for-review', 'merge-gate', '--by', 'the merge check') -InputText $text -Silent
     Add-Provenance escalated
     Write-Line "ticket ${ticket}: ready-for-review -> escalate to human (round limit $limit reached)"
     Write-Indented $findings
@@ -296,7 +294,7 @@ if ($findings -ne '') {
   }
   $rounds++
   $null = Invoke-Workshop $tracker (@('set-labels', $ticket, 'ready-for-build') + $kept)
-  $text = "Returned to Build by the merge gate, round $rounds of $limit.`n`nFindings:`n`n"
+  $text = "Returned to Build by the merge check, round $rounds of $limit.`n`nFindings:`n`n"
   $text += $findings
   if ($runnerText -ne '') { $text += "`n$runnerText`n" }
   if ($otherFindings -ne '') { $text += "`nFindings that do not block:`n`n$otherFindings`n" }
@@ -326,7 +324,7 @@ if ($approvals -lt [decimal]$approvalsNeeded) {
   }
   if (-not $autoMerge) {
     $noun = if ([decimal]$approvalsNeeded -gt 1) { 'approvals' } else { 'approval' }
-    Exit-Held "every check passed, and the gate is waiting for $approvalsNeeded $noun of $branch at $short; it has $approvals. Approve with bash workshop/review/review/checks/approve.sh $ticket <your name>.$whyNot"
+    Exit-Held "every check passed, and the merge check is waiting for $approvalsNeeded $noun of $branch at $short; it has $approvals. Approve with bash workshop/review/review/checks/approve.sh $ticket <your name>.$whyNot"
   }
 }
 

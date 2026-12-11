@@ -1,0 +1,6 @@
+{
+  "size": "small",
+  "route": "spec",
+  "examples": ["PP-03"],
+  "rationale": "Small, but sent to spec without saying that its acceptance criteria are unclear."
+}

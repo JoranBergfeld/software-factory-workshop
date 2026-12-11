@@ -140,20 +140,9 @@ switch ($command) {
     if ($rest.Count -ne 6) {
       Stop-Incident 'usage: escalate <number> <author> <label to remove> <what happened> <what was tried> <decision needed>'
     }
-    $number, $author, $remove = $rest[0], $rest[1], $rest[2]
-    $labels = Invoke-Tracker labels, $number -Capture
-    $kept = @($labels -split "`n" | Where-Object { $_ -and $_ -ne $remove -and $_ -ne 'escalate to human' })
-    Invoke-Tracker (@('set-labels', $number, 'escalate to human') + $kept)
-    $comment = @(
-      "Escalated to a human by ``$author``."
-      ''
-      "What happened: $($rest[3])"
-      ''
-      "What was tried: $($rest[4])"
-      ''
-      "Decision needed: $($rest[5])"
-    ) -join "`n"
-    Invoke-Workshop $tracker comment, $number, $author -Stdin "$comment`n"
+    $record = "What happened: $($rest[3])`n`nWhat was tried: $($rest[4])`n`nDecision needed: $($rest[5])`n"
+    $null = Invoke-Workshop (Join-Path $here '../escalation/escalate.ps1') $rest[0], $rest[2], $rest[1] -Stdin $record -Capture
+    exit $LASTEXITCODE
   }
   { $_ -in 'list', 'show', 'path', 'labels', 'set-labels', 'comment' } {
     Invoke-Tracker (@($command) + $rest)

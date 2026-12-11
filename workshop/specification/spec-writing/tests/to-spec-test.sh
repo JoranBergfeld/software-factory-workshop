@@ -168,6 +168,48 @@ echo "Some text that is not a spec." | ws_run "$activity/checks/write-spec.sh" 1
 [ $? = 2 ] || fail "writing text without a \"## Spec\" heading did not exit 2"
 [ "$(tracker show 1)" = "$before" ] || fail "a refused write changed the ticket"
 
+# The rounds between the drafter and spec-critic are limited by Specification's limit
+# in workshop/escalation/limits.yml. A draft written after more critiques than the limit
+# escalates instead: the draft is not written, escalate to human replaces
+# ready-for-spec, and the record says why. A person resumes by relabelling.
+round_draft() {
+  output=$(ws_run "$activity/checks/write-spec.sh" 1 < "$recorded/$1" 2>&1)
+  code=$?
+}
+critique() { tracker comment 1 spec-critic < "$recorded/out-of-stock-draft-critique.md"; }
+printf 'specification: 1\n' > "$work/limits.yml"
+fresh round-limit
+export LIMITS_FILE="$work/limits.yml"
+round_draft out-of-stock-draft.md
+[ "$code" = 0 ] || fail "round limit: the first draft exited $code: $output"
+critique
+round_draft out-of-stock-draft.md
+[ "$code" = 0 ] || fail "round limit: the redraft within the limit exited $code: $output"
+critique
+before_spec=$(tracker show 1 | sed -n '/^## Spec$/,/^## Comments$/p')
+round_draft out-of-stock-small-draft.md
+[ "$code" = 1 ] || fail "round limit: the draft past the limit exited $code, expected 1: $output"
+[ "$(labels 1)" = "escalate to human|size:medium|type:feature" ] || fail "round limit: labels are '$(labels 1)'"
+printf '%s\n' "$output" | grep -q -x -F "ticket 1: ready-for-spec -> escalate to human (round limit 1 reached)" ||
+  fail "round limit: printed '$output'"
+[ "$(tracker show 1 | sed -n '/^## Spec$/,/^## Comments$/p')" = "$before_spec" ] || fail "round limit: the draft past the limit was written"
+ticket=$(tracker show 1)
+parts=$(printf '%s\n' "$ticket" | grep -E '^(What happened|What was tried|Decision needed): .' | cut -d : -f 1 | paste -s -d '|' -)
+[ "$parts" = "What happened|What was tried|Decision needed" ] || fail "round limit: the record's parts are '$parts'"
+case "$ticket" in *"replace \`escalate to human\` with \`ready-for-spec\`"*) ;; *) fail "round limit: the record does not say how to resume" ;; esac
+# Relabelled, the drafter starts counting again.
+tracker set-labels 1 ready-for-spec size:medium type:feature
+round_draft out-of-stock-draft.md
+[ "$code" = 0 ] || fail "round limit: after the relabel the draft exited $code: $output"
+unset LIMITS_FILE
+# The limit in limits.yml is 2: two critiques still allow a redraft.
+fresh round-limit-default
+round_draft out-of-stock-draft.md
+critique
+critique
+round_draft out-of-stock-draft.md
+[ "$code" = 0 ] || fail "round limit 2: a redraft after two critiques exited $code: $output"
+
 # A resize in either direction replaces the size label, keeps the ticket on
 # ready-for-spec, and appends one line to the predicted-versus-actual log.
 tab=$(printf '\t')
@@ -191,7 +233,7 @@ done
 # The predicted size in the log is the classification agent's, when the ticket has one,
 # even after a size override changed the label.
 fresh resize-predicted
-printf 'Classified.\n\n```provenance\nschema-gate: passed\nsize: small\n```\n' | tracker comment 1 classification-gate
+printf 'Classified.\n\n```provenance\nschema-check: passed\nsize: small\n```\n' | tracker comment 1 classification-gate
 ws_run "$activity/checks/resize.sh" 1 large --by ana > /dev/null 2>&1 || fail "resize after a classification failed"
 [ "$(cut -f 4,5 "$SIZE_LOG")" = "small${tab}large" ] || fail "resize after a classification logged: $(cat "$SIZE_LOG")"
 

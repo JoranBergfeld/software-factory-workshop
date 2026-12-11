@@ -21,6 +21,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $utf8
 $tracker = Join-Path $PSScriptRoot '../../../tracker/tracker.ps1'
 $eligible = Join-Path $PSScriptRoot '../../../escalation/eligible.ps1'
+$escalate = Join-Path $PSScriptRoot '../../../escalation/escalate.ps1'
 $schemaName = 'workshop/intake/triage/checks/triage-output.schema.json'
 
 function Write-Line([string]$Text) { [Console]::Out.Write("$Text`n") }
@@ -96,7 +97,7 @@ function Get-Problems {
   }
   $root = Read-Output
   if ($null -eq $root) {
-    return 'the output is not valid JSON: the gate expects exactly one JSON object'
+    return 'the output is not valid JSON: the schema check expects exactly one JSON object'
   }
   if ($root.ValueKind -ne 'Object') { return 'the output is not a JSON object' }
   $fields = Get-Fields $root
@@ -137,7 +138,7 @@ function Get-Value([string]$Name) {
   $text.Replace("`r", '').TrimEnd("`n")
 }
 
-function Add-Provenance([string]$Gate, [string]$Decision, [string]$Rationale) {
+function Add-Provenance([string]$Result, [string]$Decision, [string]$Rationale) {
   $digest = 'none'
   if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
     $digest = 'sha256:' + (Get-FileHash -LiteralPath $outputFile -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -150,7 +151,7 @@ function Add-Provenance([string]$Gate, [string]$Decision, [string]$Rationale) {
     '```provenance'
     'activity: triage'
     "agent: $agent"
-    "schema-gate: $Gate"
+    "schema-check: $Result"
     "decision: $Decision"
     "labels-before: $($before -join ', ')"
     "labels-after: $($after -join ', ')"
@@ -165,20 +166,18 @@ $problems = @(Get-Problems | ForEach-Object { $_.Replace("`r", '') -split "`n" }
 $kept = @($before | Where-Object { $_ -ne 'needs-triage' })
 
 if ($problems.Count -gt 0) {
-  [void](Invoke-Workshop $tracker (@('set-labels', $ticket, 'escalate to human') + $kept))
-  Add-Comment 'triage-gate' (@(
-      'Escalated to a human by the triage schema gate.'
-      ''
-      "What happened: the output of the agent ``$agent`` in ``$outputFile`` failed the schema gate."
+  $record = (@(
+      "What happened: the output of the agent ``$agent`` in ``$outputFile`` failed the schema check."
       ''
     ) + ($problems | ForEach-Object { "- $_" }) + @(
       ''
-      "What was tried: the gate checked the output against ``$schemaName``. No state label advanced: ``needs-triage`` was replaced by ``escalate to human``."
+      "What was tried: the schema check checked the output against ``$schemaName``. No state label advanced: ``needs-triage`` was replaced by ``escalate to human``."
       ''
       'Decision needed: set the type, whether the ticket is clear and whether it is cross-cutting by hand, or run the triage agent again. To run triage again, replace `escalate to human` with `needs-triage`.'
-    ))
+    )) -join "`n"
+  [void](Invoke-Workshop $escalate @($ticket, 'needs-triage', 'triage-gate', '--by', 'the triage schema check') -InputText "$record`n")
   Add-Provenance failed escalated (($problems -join ';').Replace(';', '; '))
-  Write-Line "ticket ${ticket}: needs-triage -> escalate to human (schema gate failed)"
+  Write-Line "ticket ${ticket}: needs-triage -> escalate to human (schema check failed)"
   foreach ($problem in $problems) { Write-Line "  $problem" }
   exit 1
 }

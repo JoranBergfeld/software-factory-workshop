@@ -1,4 +1,4 @@
-# The merge-gate policy. A person owns this file: an agent reads it and never edits it.
+# The merge policy. A person owns this file: an agent reads it and never edits it.
 # See workshop/review/review/README.md.
 #
 # Whatever this file says, a candidate with a failed check or a blocking review finding

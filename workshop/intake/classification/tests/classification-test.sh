@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the classification schema gate and the size override on the seeded tickets
+# Tests the classification schema check and the size override on the seeded tickets
 # from the triage lab, with recorded agent output.
 # Run from anywhere: bash workshop/intake/classification/tests/classification-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
@@ -65,7 +65,7 @@ assert_provenance() {
   local block
   block=$(printf '%s\n' "$ticket" | awk '/^### classification-gate, / { found = 1 } found && /^```provenance$/ { inside = 1; next } inside && /^```$/ { exit } inside')
   [ -n "$block" ] || { fail "$name: no classification provenance comment"; return; }
-  for line in "activity: classification" "agent: classification" "schema-gate: $gate" "decision: $decision" \
+  for line in "activity: classification" "agent: classification" "schema-check: $gate" "decision: $decision" \
     "labels-before: $before" "labels-after: $after" "at: 2026-12-11T09:00:00Z"; do
     printf '%s\n' "$block" | grep -q -x -F "$line" || fail "$name: provenance has no line '$line'"
   done
@@ -102,14 +102,27 @@ case "$output" in *"ticket 1 is not eligible for classification: it does not car
 [ -s "$SIZE_LOG" ] && fail "vague feature: the gate wrote to the log"
 
 
+# Small work whose acceptance criteria are unclear goes to Specification, which writes
+# them into the ticket. The agent says so with acceptanceCriteria: unclear.
+triaged 1-clear-bug.md clear-bug.json small-unclear
+classify small-unclear-criteria.json
+[ "$code" = 0 ] || fail "small, unclear criteria: the gate exited $code: $output"
+[ "$labels" = "ready-for-spec|type:bug|size:small" ] || fail "small, unclear criteria: labels are '$labels'"
+case "$output" in *"ticket 1: ready-for-classification -> ready-for-spec (size:small)"*) ;;
+  *) fail "small, unclear criteria: the gate printed '$output'" ;; esac
+case "$ticket" in *"Acceptance criteria: unclear"*) ;; *) fail "small, unclear criteria: the prediction does not say the criteria are unclear" ;; esac
+
 # Malformed output advances no state label: ready-for-classification is replaced by
 # escalate to human, and the gate writes the three-part record. No size label is set
 # and the log is not touched.
 for case_ in "1-clear-bug.md|clear-bug.json|malformed-prose.txt|not valid JSON" \
   "1-clear-bug.md|clear-bug.json|malformed-bad-values.json|size must be one of small, medium, large" \
   "1-clear-bug.md|clear-bug.json|malformed-bad-values.json|route must be build or spec" \
+  "1-clear-bug.md|clear-bug.json|malformed-bad-values.json|acceptanceCriteria must be clear or unclear" \
   "1-clear-bug.md|clear-bug.json|malformed-bad-values.json|priority is not a field of the classification output" \
   "1-clear-bug.md|clear-bug.json|malformed-medium-to-build.json|route must be spec when the size is medium" \
+  "1-clear-bug.md|clear-bug.json|malformed-small-to-spec.json|route must be build for a small ticket that is not cross-cutting and has clear acceptance criteria" \
+  "1-clear-bug.md|clear-bug.json|malformed-unclear-to-build.json|route must be spec when the acceptance criteria are unclear" \
   "3-cross-cutting-change.md|cross-cutting-change.json|malformed-cross-cutting-to-build.json|route must be spec for a cross-cutting ticket"; do
   IFS='|' read -r seed triage_recording recording reason <<< "$case_"
   triaged "$seed" "$triage_recording" malformed
@@ -215,7 +228,7 @@ tracker show 1 | grep -q '^### my-classifier, ' || fail "--agent does not name t
 
 # The schema file the agent is given parses and lists the fields the gate accepts.
 schema=$classification/checks/classification-output.schema.json
-jq -e '.properties | has("size") and has("route") and has("examples") and has("rationale")' \
+jq -e '.properties | has("size") and has("route") and has("acceptanceCriteria") and has("examples") and has("rationale")' \
   "$schema" > /dev/null 2>&1 || fail "$schema does not describe the classification output"
 
 # The sample agent and the planning-poker examples it reads are in the folder, and every

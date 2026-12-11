@@ -460,10 +460,8 @@ function Invoke-Checks {
 
 # Replaces the trigger label with escalate to human and writes the three-part record.
 function Invoke-Escalate([string]$Author, [string]$Trigger, [string]$What, [string]$Tried, [string]$Decision) {
-  $kept = @(Get-TrackerLabels | Where-Object { $_ -cne $Trigger })
-  $null = Invoke-Script $tracker (@('set-labels', $issue, 'escalate to human') + $kept)
-  $record = "Escalated to a human by the $activity workflow of the demonstration.`n`nWhat happened: $What`n`nWhat was tried: $Tried`n`nDecision needed: $Decision`n"
-  $null = Invoke-Script $tracker @('comment', $issue, $Author) -InputText $record
+  $record = "What happened: $What`n`nWhat was tried: $Tried`n`nDecision needed: $Decision`n"
+  $null = Invoke-Script "$root/workshop/escalation/escalate.ps1" @($issue, $Trigger, $Author, '--by', "the $activity workflow of the demonstration") -InputText $record -Silent
   Write-Line "issue ${issue}: $Trigger -> escalate to human"
 }
 
@@ -491,6 +489,11 @@ function Invoke-DecideSpec {
     return 0
   }
   $written = Invoke-Script "$specChecks/write-spec.ps1" @($issue) -InputText (Join-Text $spec) -Merge
+  # Exit 1: the round limit was reached, and the command escalated the ticket itself.
+  if ($written.Code -eq 1) {
+    Write-Line (Get-Trimmed $written.Output)
+    return 0
+  }
   if ($written.Code -ne 0) {
     Invoke-Escalate spec-writing ready-for-spec "the spec could not be written into the ticket: $(Get-Trimmed $written.Output)" $tried $decision
     return 0
@@ -558,8 +561,8 @@ function Invoke-DecideBuild {
   return 0
 }
 
-# Review: the findings check, the risk assessment and the merge gate with the
-# demonstration's policy. A merge the gate decides is made on GitHub.
+# Review: the findings check, the risk assessment and the merge check with the
+# demonstration's policy. A merge the merge check decides is made on GitHub.
 function Invoke-DecideReview {
   $status = (Invoke-Script "$reviewChecks/record-findings.ps1" @($issue, "$runs/$issue-review.json")).Code
   if ($status -eq 1) { return 0 }
@@ -582,12 +585,12 @@ function Invoke-DecideReview {
       $null = Invoke-Script $tracker @('comment', $issue, 'demo-runner') -InputText "Accepted revision ``$revision`` of ``candidate/$issue``: pull request #$number merged into ``main``.`n"
     }
     { $_ -in 1, 3 } { }
-    default { Write-ErrorLine 'run-activity: the merge gate changed nothing'; return 1 }
+    default { Write-ErrorLine 'run-activity: the merge check changed nothing'; return 1 }
   }
   return 0
 }
 
-# Deploy: the accepted revision is the one in the merge gate's last provenance block
+# Deploy: the accepted revision is the one in the merge check's last provenance block
 # with decision: ready-for-deploy. It is built and deployed as a new revision of the
 # Catalog API with no traffic, and the rollout command takes it through the steps in
 # the deploy policy, under the grants there. A revision that exists is not deployed
@@ -724,7 +727,7 @@ function Invoke-Apply {
       $result = Invoke-Script $gate @($issue, "$runs/$issue-$activity.json", '--agent', $activity) -Merge
       Write-Line (Get-Trimmed $result.Output)
       if ($result.Code -eq 2) {
-        Write-ErrorLine 'run-activity: the gate changed nothing'
+        Write-ErrorLine 'run-activity: the schema check changed nothing'
         return 1
       }
     }

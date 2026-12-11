@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests the optional Foundry classifier: the sample tool that asks a Foundry decision
-# model for a size and writes the classification output the schema gate checks.
+# model for a size and writes the classification output the schema check checks.
 # Run from anywhere: bash workshop/intake/classification/tests/foundry-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
@@ -74,7 +74,7 @@ for case_ in "1-clear-bug.md|clear-bug.json|clear-bug.json|foundry-response-clea
   output=$(ws_run "$tool" 1 --recorded "$recorded/$response" --out "$out" 2>&1)
   code=$?
   [ "$code" = 0 ] || fail "$seed: the tool exited $code: $output"
-  ws_run "$gate" 1 "$out" --agent classification-foundry > /dev/null 2>&1 || fail "$seed: the schema gate refused the tool's output"
+  ws_run "$gate" 1 "$out" --agent classification-foundry > /dev/null 2>&1 || fail "$seed: the schema check refused the tool's output"
   [ "$(labels_of)" = "$expected" ] || fail "$seed: the Foundry path ends on '$(labels_of)', expected '$expected'"
   [ "$(labels_of)" = "$agent_labels" ] || fail "$seed: the Foundry path ends on '$(labels_of)', the agent path on '$agent_labels'"
   tracker show 1 | grep -q -x -F 'agent: classification-foundry' || fail "$seed: the provenance does not name classification-foundry"

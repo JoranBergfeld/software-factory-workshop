@@ -8,10 +8,18 @@
 # replaces the ticket's "## Spec" section when it has one. Otherwise it goes in before
 # "## Comments", or at the end of a ticket with no comments. The command changes no label.
 #
-# Exit 0 when it wrote the spec. Exit 2 when the command was wrong, the ticket is not on
-# ready-for-spec, or the input does not start with "## Spec"; then nothing changed.
+# Each comment from spec-critic since the ticket last escalated ends a round between the
+# drafter and the critic. When there have been more rounds than Specification's limit in
+# workshop/escalation/limits.yml, the command writes no spec and escalates instead:
+# escalate to human replaces ready-for-spec, with the three-part record
+# (workshop/escalation/README.md).
 #
-# TRACKER_DIR passes through to the tracker.
+# Exit 0 when it wrote the spec. Exit 1 when it escalated. Exit 2 when the command was
+# wrong, the ticket is not on ready-for-spec, or the input does not start with "## Spec";
+# then nothing changed.
+#
+# TRACKER_DIR and TRACKER_NOW pass through to the tracker. LIMITS_FILE passes through
+# to workshop/escalation/limit.ps1.
 
 $ErrorActionPreference = 'Stop'
 $utf8 = [Text.UTF8Encoding]::new($false)
@@ -72,6 +80,39 @@ if ($first -cne '## Spec') {
   exit 2
 }
 $spec = $lines[([array]::IndexOf($lines, '## Spec'))..($lines.Count - 1)]
+
+# The critiques since the ticket last escalated: the comments from spec-critic after the
+# last comment with an escalation record.
+$limitRun = Invoke-Workshop (Join-Path $PSScriptRoot '../../../escalation/limit.ps1') @('specification')
+if ($limitRun.Code -ne 0) { exit 2 }
+$limit = [int]$limitRun.Text
+$rounds = 0
+$inComments = $false
+$fence = ''
+foreach ($line in (Invoke-Workshop $tracker @('show', $ticket)).Lines) {
+  $line = $line.Replace("`r", '')
+  if (-not $inComments) { if ($line -ceq '## Comments') { $inComments = $true }; continue }
+  if ($fence -eq '' -and $line.StartsWith('### ', [StringComparison]::Ordinal)) {
+    if ($line.StartsWith('### spec-critic, ', [StringComparison]::Ordinal)) { $rounds++ }
+    continue
+  }
+  if ($fence -eq '' -and $line.StartsWith('Escalated to a human', [StringComparison]::Ordinal)) { $rounds = 0 }
+  if ($fence -eq '' -and $line -match '^`{3,}') { $fence = $Matches[0] }
+  elseif ($fence -ne '' -and $line -ceq $fence) { $fence = '' }
+}
+if ($rounds -gt $limit) {
+  $record = @(
+    "What happened: spec-critic has critiqued $rounds drafts of this spec, and Specification's round limit is $limit, in ``workshop/escalation/limits.yml``. The new draft was not written."
+    ''
+    "What was tried: the drafter wrote a draft and spec-critic critiqued it, $rounds times. No state label advanced: ``ready-for-spec`` was replaced by ``escalate to human``."
+    ''
+    'Decision needed: read the newest critique, then finish the spec by hand, or add what the drafter is missing to the ticket. To have the drafter draft again, replace `escalate to human` with `ready-for-spec`. The round count starts again after the relabel.'
+  ) -join "`n"
+  $escalated = Invoke-Workshop (Join-Path $PSScriptRoot '../../../escalation/escalate.ps1') @($ticket, 'ready-for-spec', 'write-spec') -InputText "$record`n"
+  if ($escalated.Code -ne 0) { exit 2 }
+  Write-Line "ticket ${ticket}: ready-for-spec -> escalate to human (round limit $limit reached)"
+  exit 1
+}
 
 # Drops the old "## Spec" section, then puts the new one before "## Comments" or at the end.
 $result = [Collections.Generic.List[string]]::new()

@@ -146,7 +146,7 @@ esac
 approve
 run_gate
 [ "$code" = 1 ] && [ "$labels" = ready-for-build ] || fail "uncovered change: the gate exited $code with labels '$labels', expected 1 and ready-for-build"
-case "$ticket" in *"Returned to Build by the merge gate"*'The check `coverage` failed'*"Missing lines 4"*) ;; *) fail "uncovered change: the gate's findings do not name the coverage failure" ;; esac
+case "$ticket" in *"Returned to Build by the merge check"*'The check `coverage` failed'*"Missing lines 4"*) ;; *) fail "uncovered change: the gate's findings do not name the coverage failure" ;; esac
 
 # The vulnerable change fails the scan, which names the rule and the line.
 fresh vulnerable

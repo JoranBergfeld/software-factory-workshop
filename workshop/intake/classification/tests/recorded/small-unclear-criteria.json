@@ -1,0 +1,7 @@
+{
+  "size": "small",
+  "route": "spec",
+  "acceptanceCriteria": "unclear",
+  "examples": ["PP-03"],
+  "rationale": "A small input check like PP-03, but the ticket does not say which values the endpoint should refuse, so the acceptance criteria get written in Specification first."
+}

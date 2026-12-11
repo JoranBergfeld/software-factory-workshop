@@ -167,6 +167,51 @@ escalate "$recorded/retries-used-up.md"
 [ "$code" = 2 ] || fail "escalate, ticket on ready-for-review: exited $code, expected 2"
 [ "$(labels)" = "ready-for-review|size:small|type:bug" ] || fail "escalate, ticket on ready-for-review: labels are '$(labels)'"
 
+# The invocation runs Copilot CLI with the implementation agent on an eligible ticket,
+# with the tool limits as flags. A stand-in for copilot records its arguments.
+stub="$work/copilot"
+printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$@" > "$COPILOT_ARGS"' > "$stub"
+export IMPLEMENT_COPILOT="bash $stub" COPILOT_ARGS="$work/copilot-args"
+implement() {
+  rm -f "$COPILOT_ARGS"
+  output=$(bash "$build/samples/implement.sh" 1 2>&1)
+  code=$?
+}
+
+fresh invocation
+implement
+[ "$code" = 0 ] || fail "invocation: exited $code, expected 0: $output"
+if [ -f "$COPILOT_ARGS" ]; then
+  args=$(cat "$COPILOT_ARGS")
+  for arg in --agent=implementation --no-ask-user "--deny-tool=shell(git push:*)" "--deny-tool=shell(git commit --amend:*)" "--deny-tool=shell(git commit --no-verify:*)"; do
+    printf '%s\n' "$args" | grep -q -x -F -- "$arg" || fail "invocation: copilot was not given $arg"
+  done
+  printf '%s\n' "$args" | grep -q -F 'ticket 1' || fail "invocation: the prompt does not name ticket 1"
+else
+  fail "invocation: copilot was not run"
+fi
+
+tracker set-labels 1 "escalate to human" size:small type:bug
+implement
+[ "$code" = 2 ] || fail "invocation, escalated ticket: exited $code, expected 2"
+[ -f "$COPILOT_ARGS" ] && fail "invocation, escalated ticket: copilot was run"
+
+
+# The samples: the agent and its configuration name each other and the commands above.
+agent=$build/samples/implementation.agent.md
+config=$build/samples/implementation-config/SKILL.md
+grep -q -x 'name: implementation' "$agent" 2> /dev/null || fail "samples: the agent is not named implementation"
+grep -q -x 'name: implementation-config' "$config" 2> /dev/null || fail "samples: the configuration is not the skill implementation-config"
+for text in implementation-config checks/handoff.sh checks/escalate.sh 'limit.sh build' 'eligible.sh'; do
+  grep -q -F "$text" "$agent" 2> /dev/null || fail "samples: the agent does not mention $text"
+done
+for heading in '## Service context' '## Limits' '## Checks' '## Handoff'; do
+  grep -q -x -F "$heading" "$config" 2> /dev/null || fail "samples: the configuration has no section $heading"
+done
+for name in $(ls .github/skills); do
+  [ "$name" != implementation-config ] || fail "samples: eShop or the checkpoint already has a skill named implementation-config"
+done
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"
   exit 1

@@ -34,7 +34,7 @@ echo "dotnet $* handler=$revision" >> "$STUB_STATE/calls"
 STUB
 chmod +x "$work/bin"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
-for stub in "$work/bin"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
+ws_shim "$work/bin"
 export PATH="$work/bin:$PATH"
 export STUB_STATE="$work/state"
 export STUB_FIXTURES="$work/fixtures"

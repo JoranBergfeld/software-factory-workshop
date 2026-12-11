@@ -29,6 +29,7 @@ export PATH="$work/bin:$PATH"
 export STAND_IN_GITHUB_TOKEN=github-token-1 STAND_IN_ADO_TOKEN=ado-token-2 STAND_IN_JIRA_TOKEN=jira-token-3
 export GITHUB_MCP_TOKEN=$STAND_IN_GITHUB_TOKEN ADO_MCP_PAT=$STAND_IN_ADO_TOKEN JIRA_MCP_AUTH=$STAND_IN_JIRA_TOKEN
 printf 'exit 0\n' > "$work/preflight.sh"
+printf 'exit 0\n' > "$work/preflight.ps1"
 
 tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
@@ -42,7 +43,7 @@ use_tracker() {
   esac
   mkdir -p "$work/setup-$name"
   SETUP_ROOT="$work/setup-$name" SETUP_PREFLIGHT="$work/preflight.sh" \
-    bash workshop/setup/setup.sh --tracker "$name" "${answers[@]}" > /dev/null || fail "setup for $name failed"
+    ws_run workshop/setup/setup.sh --tracker "$name" "${answers[@]}" > /dev/null || fail "setup for $name failed"
   export WORKSHOP_CONFIG="$work/setup-$name/workshop/config.yml"
   export STAND_IN_STATE="$work/state-$name"
   rm -rf "$STAND_IN_STATE"
@@ -156,7 +157,7 @@ unset WORKSHOP_CONFIG
 export TRACKER_DIR="$work/markdown"
 for index in "${!outputs[@]}"; do
   number=$(tracker create bug "Ticket $index")
-  bash workshop/intake/triage/checks/triage-gate.sh "$number" "$recorded/${outputs[$index]}" > /dev/null 2>&1
+  ws_run workshop/intake/triage/checks/triage-gate.sh "$number" "$recorded/${outputs[$index]}" > /dev/null 2>&1
   printf '%s\n' "$(tracker labels "$number" | sort | paste -s -d ',' -)" >> "$work/markdown-result"
 done
 unset TRACKER_DIR
@@ -166,7 +167,7 @@ for name in github azure-devops jira; do
     number=$((index + 1))
     initial=needs-triage
     seed_ticket "$name" "$number" "$initial"
-    bash workshop/intake/triage/checks/triage-gate.sh "$number" "$recorded/${outputs[$index]}" > /dev/null 2>&1
+    ws_run workshop/intake/triage/checks/triage-gate.sh "$number" "$recorded/${outputs[$index]}" > /dev/null 2>&1
     printf '%s\n' "$(tracker labels "$number" | sort | paste -s -d ',' -)" >> "$work/$name-result"
   done
   diff -q "$work/markdown-result" "$work/$name-result" > /dev/null ||

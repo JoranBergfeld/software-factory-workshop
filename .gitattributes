@@ -82,3 +82,6 @@
 # workshop-setup skill byte for byte with what setup writes and with the skill's source.
 /.github/mcp.json text eol=lf
 /.github/skills/workshop-setup/** text=auto eol=lf
+# The PowerShell versions of the workshop scripts write and compare LF lines, and the
+# tests run them on Windows too, so every .ps1 keeps LF line endings wherever it is.
+*.ps1 text eol=lf

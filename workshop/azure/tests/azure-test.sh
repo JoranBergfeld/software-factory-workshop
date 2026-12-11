@@ -178,7 +178,7 @@ exit 2
 STUB
 chmod +x "$stubs"/*
 # pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
-for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
+ws_shim "$stubs"
 # checkout-revision.sh builds an image from a copy of the handler, not from eShop's source.
 export ORDERING_HANDLER_PATH="$work/CreateOrderDraftCommandHandler.cs"
 echo 'original handler' > "$ORDERING_HANDLER_PATH"

@@ -134,10 +134,16 @@ These scripts have no PowerShell version:
 | Script | Why |
 | --- | --- |
 | `workshop/**/tests/*.sh` | The tests. Each test file is Bash and runs against both versions, as the next section describes. |
+| `workshop/run-tests.sh` | Runs the tests, which are Bash. It starts each test file once per shell. |
+| `workshop/test-helpers.sh` | Sourced by the tests, which are Bash. |
 | `.devcontainer/check-tools.sh` | A build script of the dev container. CI runs it inside the Linux image before it publishes the image. |
 | `.devcontainer/load-eshop-images.sh` | A build script of the dev container. It runs as the container's `onCreateCommand`, inside the Linux container. |
 
-The dev container has Bash, PowerShell 7, `jq`, `git` and `curl`, so a check in either shell runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. Bash checks that read JSON, such as agent output, use `jq`.
+`workshop/preflight/tests/powershell-versions-test.sh` fails when a script outside this table has no `.ps1` beside it.
+
+One `.ps1` has no Bash version: `workshop/review/common.ps1`. The PowerShell versions of the Build and Review scripts dot-source it, and it is not run on its own. It defines `Write-Line` and `Write-ErrorLine`, which write a line that ends in LF, `Invoke-Program`, which runs a program found on the `PATH` and returns its exit code and output, and `Invoke-Workshop`, which runs another workshop script's `.ps1` in a new PowerShell process. The Bash versions need no such file, because Bash does these things itself. The other areas' `.ps1` files define the few helpers they use at their top.
+
+The dev container has Bash, PowerShell 7, `jq`, `git` and `curl`, so a check in either shell runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. A check that reads JSON, such as agent output, reads it with `jq` in its Bash version and with `ConvertFrom-Json` in its PowerShell version.
 
 Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The dev container image has both. The test of those checks runs diff-cover and not CodeQL. CI runs the tests on a runner, outside the image, so it installs diff-cover with `pipx` first.
 
@@ -158,7 +164,14 @@ ws_run workshop/tracker/tracker.sh list
 WORKSHOP_SHELL=pwsh bash workshop/preflight/tests/preflight-test.sh
 ```
 
-A test that puts a stand-in for a tool first on the `PATH`, such as `gh`, `curl` or `docker`, writes it as a Bash script. PowerShell on Windows does not run an extensionless script, so the test then calls `ws_shim <folder>`, from `workshop/test-helpers.sh`, which writes a `<tool>.ps1` beside each stand-in that runs it with Bash. The Bash run ignores the `.ps1` files.
+A test that puts a stand-in for a tool first on the `PATH`, such as `gh`, `curl`, `az` or `docker`, writes it as a Bash script without an extension, or copies one from a `tests/stubs/` folder. PowerShell on Windows does not run an extensionless script, so the test then calls `ws_shim <folder>`, from `workshop/test-helpers.sh`:
+
+```bash
+cp workshop/azure/tests/stubs/az "$work/bin/"
+ws_shim "$work/bin"
+```
+
+For each file without an extension in the folder, `ws_shim` writes a `<tool>.ps1` beside it, which PowerShell finds on the `PATH` and which runs the stand-in with Bash. The shim passes on the arguments, standard input and exit code. It hands the arguments to Bash in a temporary file, because Git Bash on Windows rewrites quotes, `\` and `*` on its command line. The Bash run ignores the `.ps1` files. A `.ps1` written by `ws_shim` is not committed: call `ws_shim` again after adding a stand-in to the folder.
 
 One command runs every test under `workshop/`:
 
@@ -166,7 +179,9 @@ One command runs every test under `workshop/`:
 bash workshop/run-tests.sh
 ```
 
-It runs each `*.sh` file directly inside a `tests/` folder twice, once with `WORKSHOP_SHELL=bash` and once with `WORKSHOP_SHELL=pwsh`, several at a time. It prints `PASS` or `FAIL`, the shell and the file name for each run, and exits 1 when any run fails. `bash workshop/run-tests.sh bash` or `bash workshop/run-tests.sh pwsh` runs one shell only. A new `tests/` folder is picked up with nothing to register.
+It runs each `*.sh` file directly inside a `tests/` folder twice, once with `WORKSHOP_SHELL=bash` and once with `WORKSHOP_SHELL=pwsh`, eight at a time. `WORKSHOP_TEST_JOBS` sets another number. It prints `PASS` or `FAIL`, the shell and the file name for each run, and exits 1 when any run fails. `bash workshop/run-tests.sh bash` or `bash workshop/run-tests.sh pwsh` runs one shell only. A new `tests/` folder is picked up with nothing to register.
+
+The runs happen at the same time, so they must not share files. `run-tests.sh` gives each run a temporary folder of its own and points `TMPDIR`, `TMP` and `TEMP` at it, so `mktemp`, PowerShell's `New-TemporaryFile` and a script's default path under the temporary folder land in that run's folder. A test writes only there. After the runs, `run-tests.sh` compares `git status` with what it was before: when a run left a file in the repository changed, added or removed, it names the file and exits 1. A test that runs a script whose default output path is inside the repository, such as `workshop/tracker/runs/`, gives the script a path under its temporary folder instead.
 
 CI runs it on every pull request and on every push to `main` and the integration branches: see `.github/workflows/workshop-tests.yml`. On Ubuntu it runs both shells and the document tests. On Windows it runs `bash workshop/run-tests.sh pwsh` from Git Bash, so the PowerShell versions are tested on both systems.
 
@@ -195,6 +210,7 @@ Every row of the table below also runs against the PowerShell versions with `WOR
 | Risk assessment and the merge check's auto-merge rules | `bash workshop/review/review/tests/risk-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Dev container definition and tools check | `bash workshop/preflight/tests/devcontainer-test.sh` |
+| Every script has a PowerShell version, and none runs `jq` | `bash workshop/preflight/tests/powershell-versions-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |

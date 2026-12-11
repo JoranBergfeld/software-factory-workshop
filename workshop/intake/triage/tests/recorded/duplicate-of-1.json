@@ -1,0 +1,7 @@
+{
+  "type": "bug",
+  "clarity": "needs-info",
+  "crossCutting": false,
+  "question": "Ticket 1 reports that the Catalog API answers 500 to a negative page index, and your request is GET /api/catalog/items?pageIndex=-1. Is this the same problem as ticket 1, or is the previous-page link going below the first page a separate bug in the web app?",
+  "rationale": "Likely a duplicate of ticket 1: both report the same 500 from the same Catalog API request. The previous-page link may be a second bug in the web app."
+}

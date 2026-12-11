@@ -136,6 +136,8 @@ for name in github azure-devops jira; do
   # The commands that only the Markdown tracker has are refused.
   tracker create bug "Nope" > /dev/null 2>&1 && fail "$name: create was accepted"
   tracker list > /dev/null 2>&1 && fail "$name: list was accepted"
+  tracker state 7 > /dev/null 2>&1 && fail "$name: state was accepted"
+  tracker close 7 > /dev/null 2>&1 && fail "$name: close was accepted"
 done
 
 # A Jira label cannot contain a space, so a label outside the mapping with one is refused.

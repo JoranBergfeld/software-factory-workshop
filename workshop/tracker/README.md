@@ -41,8 +41,10 @@ Run them from the repository root.
 | `bash workshop/tracker/tracker.sh labels <number>` | Prints the ticket's labels, one per line. |
 | `bash workshop/tracker/tracker.sh set-labels <number> <label>...` | Replaces every label on the ticket with the ones given. Quote a label with a space in it. |
 | `echo "<text>" \| bash workshop/tracker/tracker.sh comment <number> <author>` | Adds a comment, stamped with the author and the time in UTC. |
+| `bash workshop/tracker/tracker.sh state <number>` | Prints `open` or `closed`. |
+| `bash workshop/tracker/tracker.sh close <number>` | Closes the ticket. It keeps its labels and comments. |
 
-A new ticket, created or imported, starts with `needs-triage` and no other label.
+A new ticket, created or imported, starts with `needs-triage` and no other label. It is open until it is closed. A closed ticket has the line `state: closed` in its front matter, under the labels. Deploy closes a ticket when its rollout finishes.
 
 `TRACKER_DIR` points the commands at another tickets folder. The tests use it so that they never touch `tickets/`.
 
@@ -62,7 +64,7 @@ When workshop setup records GitHub Issues, Azure DevOps or Jira as the tracker, 
 | `path <number>` | Prints the ticket's address, and fails when the tracker has no such ticket |
 | `probe` | Prints the number of one ticket. Preflight's `tracker` check runs it. |
 
-The labs call only these commands, so the triage lab runs the same way on every tracker and ends with the same state labels. `create`, `import`, `list` and `show` are commands of the Markdown tracker only: on a hosted tracker, create and read tickets in the tracker itself.
+The triage lab calls only these commands, so it runs the same way on every tracker and ends with the same state labels. `create`, `import`, `list`, `show`, `state` and `close` are commands of the Markdown tracker only: on a hosted tracker, create, read and close tickets in the tracker itself. Closing a ticket on Azure DevOps or Jira moves it through a workflow that each project defines, and the workshop does not use those workflows.
 
 The commands read labels and write them through the same label mapping. On Azure DevOps the labels are tags, and on Jira `escalate to human` is stored as `escalate-to-human`. The token comes from the environment variable that `tracker-token-variable` in `workshop/config.yml` names. `hosted/` holds one script per tracker with the REST requests it makes. The pages in [workshop/setup/](../setup/README.md#tracker) describe each tracker.
 

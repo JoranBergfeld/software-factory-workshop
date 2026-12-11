@@ -11,6 +11,8 @@
 #   bash workshop/tracker/tracker.sh set-labels <number> [<label>...]     replaces every label
 #   bash workshop/tracker/tracker.sh comment <number> <author>            reads the comment from stdin
 #   bash workshop/tracker/tracker.sh probe                                hosted tracker: prints one ticket
+#   bash workshop/tracker/tracker.sh state <number>                       prints open or closed
+#   bash workshop/tracker/tracker.sh close <number>                       closes the ticket
 #
 # With a hosted tracker in the configuration (github, azure-devops or jira), labels,
 # set-labels, comment, path and probe go to that tracker through hosted/<tracker>.sh.
@@ -142,11 +144,11 @@ if [ "$kind" != markdown ]; then
       [ -n "$item" ] || die "the $kind token in $token_variable lists no ticket; create one ticket first"
       echo "$item"
       ;;
-    create | import | list | show)
-      die "$command is a command of the Markdown tracker. On the $kind tracker, create and read tickets in $kind itself. The tracker commands read labels, replace labels, add comments and probe."
+    create | import | list | show | state | close)
+      die "$command is a command of the Markdown tracker. On the $kind tracker, create, read and close tickets in $kind itself. The tracker commands read labels, replace labels, add comments and probe."
       ;;
     *)
-      sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
       [ -z "$command" ] || exit 2
       ;;
   esac
@@ -269,8 +271,24 @@ case "$command" in
       printf '\n### %s, %s\n\n%s\n' "$2" "$now" "$text"
     } >> "$path"
     ;;
+  state)
+    path=$(ticket_path "${1:-}") || exit 2
+    state=$(field "$path" state)
+    echo "${state:-open}"
+    ;;
+  close)
+    path=$(ticket_path "${1:-}") || exit 2
+    # A closed ticket has the line state: closed after its labels.
+    awk '
+      NR == 1 && $0 == "---" { inside = 1; print; next }
+      inside && index($0, "state:") == 1 { next }
+      inside && $0 == "---" { if (!written) print "state: closed"; inside = 0; print; next }
+      { print }
+      inside && ($0 == "labels:" || index($0, "labels: ") == 1) { print "state: closed"; written = 1 }
+    ' "$path" > "$path.new" && mv "$path.new" "$path"
+    ;;
   *)
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     [ -z "$command" ] || exit 2
     ;;
 esac

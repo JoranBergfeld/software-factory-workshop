@@ -38,16 +38,16 @@ A row gets a link to its lab guide when the guide is added.
 | | Preflight | [workshop/preflight/](preflight/README.md) |
 | | Greenfield introduction | [workshop/greenfield/](greenfield/README.md) |
 | Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
-| Intake | Classification | `workshop/intake/classification/` |
+| Intake | Classification | [workshop/intake/classification/](intake/classification/README.md) |
 | Specification | Spec writing | [workshop/specification/spec-writing/](specification/spec-writing/README.md) |
 | Build | Implementation | `workshop/build/implementation/` |
-| Review | Review | `workshop/review/review/` |
+| Review | Review | [workshop/review/review/](review/review/README.md) |
 | Deploy | Deployment | [workshop/deploy/deployment/](deploy/deployment/README.md) |
 | Deploy | Rollout verification | `workshop/deploy/rollout-verification/` |
 | Deploy | Release control | `workshop/deploy/release-control/` |
-| Operate | Investigation | `workshop/operate/investigation/` |
-| Operate | Mitigation | `workshop/operate/mitigation/` |
-| Operate | Prevention handoff | `workshop/operate/prevention-handoff/` |
+| Operate | Investigation | [workshop/operate/investigation/](operate/investigation/README.md) |
+| Operate | Mitigation and recovery verification | [workshop/operate/mitigation/](operate/mitigation/README.md) |
+| Operate | Prevention handoff | [workshop/operate/prevention-handoff/](operate/prevention-handoff/README.md) |
 | | Escalation | [workshop/escalation/](escalation/README.md) |
 
 ## The eShop snapshot
@@ -117,7 +117,6 @@ workshop/
     prevention-handoff/
   azure/               provisioning and teardown
   demo/                the instructor demonstration
-  slides/
 ```
 
 The eShop snapshot's files and folders sit at the root next to these.
@@ -181,13 +180,17 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Tracker commands on GitHub Issues, Azure DevOps and Jira | `bash workshop/tracker/tests/hosted-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
+| Classification schema gate and size override | `bash workshop/intake/classification/tests/classification-test.sh` |
 | Build-ready check | `bash workshop/specification/spec-writing/tests/build-ready-test.sh` |
 | Sample `spec-critic` | `bash workshop/specification/spec-writing/tests/spec-critic-test.sh` |
 | Escalation | `bash workshop/escalation/tests/escalation-test.sh` |
+| Candidate, checks runner and merge gate | `bash workshop/review/review/tests/review-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
 | Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
 | Azure provisioning | `bash workshop/azure/tests/azure-test.sh` |
-| Slides | `bash workshop/slides/tests/slides-test.sh` |
 | Greenfield ticket and its check | `bash workshop/greenfield/tests/greenfield-test.sh` |
+| Operate: investigation | `bash workshop/operate/investigation/tests/investigation-test.sh` |
+| Operate: mitigation | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
+| Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |

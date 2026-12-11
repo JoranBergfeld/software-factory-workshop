@@ -1,0 +1,3 @@
+# The merge-gate policy. A person owns this file: an agent reads it and never edits it.
+# It starts empty, and the merge gate decides nothing until you fill it in during the lab.
+# samples/merge-policy.yml is a complete policy. See workshop/review/review/README.md.

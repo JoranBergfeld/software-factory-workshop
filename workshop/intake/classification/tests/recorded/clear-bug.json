@@ -1,0 +1,6 @@
+{
+  "size": "small",
+  "route": "build",
+  "examples": ["PP-03"],
+  "rationale": "One endpoint in the Catalog API gets an input check and a test, like PP-03, which the team sized small."
+}

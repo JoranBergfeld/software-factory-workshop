@@ -1,0 +1,10 @@
+{
+  "conclusive": true,
+  "service": "ordering-api",
+  "endpoint": "POST /api/orders/draft",
+  "activeRevision": "checkout-3",
+  "knownGoodRevision": "checkout-2",
+  "failingRequests": ["req-7c07", "req-7c09", "req-7c0b", "req-7c0c"],
+  "exceptions": ["exc-3e01", "exc-3e02", "exc-3e03", "exc-3e04"],
+  "rationale": "Every 500 in the alert window is on POST /api/orders/draft on checkout-3, for a basket with two or more products, and each has a System.NotImplementedException thrown in CreateOrderDraftCommandHandler.Handle. checkout-3 went live at 09:30:12. checkout-2, the revision before it, priced baskets of two and three products with 200."
+}

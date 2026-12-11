@@ -75,7 +75,7 @@ A person resumes escalated work by replacing `escalate to human` with the trigge
 | Review | Review | `ready-for-review` |
 | Deploy | Deployment | `ready-for-deploy` |
 
-Operate's activities start on an alert, not a state label. Their lab guides say how an escalated incident resumes.
+Operate's activities start on an alert, not a state label on a ticket. An incident record carries Operate's own labels, and the [Operate lane README](../operate/README.md#state-labels) lists the label each of its activities resumes on.
 
 On the Markdown tracker the relabel is an edit to the labels field of the ticket file. Edit the file by hand, or run:
 
@@ -91,7 +91,7 @@ An activity runs only on an eligible ticket: one that carries its trigger label 
 bash workshop/escalation/eligible.sh 4 triage
 ```
 
-It exits 0 and prints `ticket 4 is eligible for triage: it carries needs-triage.` when the ticket is eligible. It exits 1 with the reason when it is not, and 2 for an unknown activity or ticket. The triage schema gate runs it first and changes nothing on a ticket that is not eligible. The activity names are `triage`, `classification`, `spec-writing`, `implementation`, `review` and `deployment`.
+It exits 0 and prints `ticket 4 is eligible for triage: it carries needs-triage.` when the ticket is eligible. It exits 1 with the reason when it is not, and 2 for an unknown activity or ticket. The triage and classification schema gates run it first and change nothing on a ticket that is not eligible. The activity names are `triage`, `classification`, `spec-writing`, `implementation`, `review` and `deployment`.
 
 ## needs-info is not an escalation
 

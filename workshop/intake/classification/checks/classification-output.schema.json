@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workshop/intake/classification/checks/classification-output.schema.json",
+  "title": "Classification output",
+  "description": "What the classification agent returns for one ticket. classification-gate.sh checks an output against these rules, and against the routing rule, before it changes any label. The routing rule: a small ticket that is not cross-cutting goes to build, and every other ticket goes to spec. Whether the ticket is cross-cutting comes from its cross-cutting label, which triage set.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["size", "route", "rationale"],
+  "properties": {
+    "size": {
+      "description": "The predicted size of the work.",
+      "enum": ["small", "medium", "large"]
+    },
+    "route": {
+      "description": "build sends the ticket to ready-for-build, spec to ready-for-spec.",
+      "enum": ["build", "spec"]
+    },
+    "examples": {
+      "description": "The ids of the planning-poker examples, such as PP-03, that the prediction leans on.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "rationale": {
+      "description": "One or two sentences on why. It goes into the agent's comment and the provenance comment.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

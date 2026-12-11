@@ -8,11 +8,11 @@ Specification has one activity.
 
 | Activity | Starts on | Sets | Lab guide |
 | --- | --- | --- | --- |
-| Spec writing | `ready-for-spec` | `ready-for-build`, once the spec is build-ready and approved | [spec-writing/](spec-writing/README.md) |
+| Spec writing | `ready-for-spec` | `ready-for-build`, once the spec is build-ready and approved, or build-ready in a graduated category | [spec-writing/](spec-writing/README.md) |
 
 ## State labels
 
-Specification consumes `ready-for-spec`, which Classification sets on everything that is not small and clear. It sets `ready-for-build`, the label Build starts on. A person sets it by approving the spec, and approval sets it only when the build-ready check passes. Approval does not set priority.
+Specification consumes `ready-for-spec`, which Classification sets on everything that is not small and clear. It sets `ready-for-build`, the label Build starts on. A person sets it by approving the spec, and approval sets it only when the build-ready check passes. For a category of work a person has graduated, the [graduation command](spec-writing/README.md#graduation) sets it without approval, when the graduation policy grants the category and the ledger is within the policy's thresholds. Neither sets priority.
 
 The lane can resize a ticket either way, by replacing its `size:` label, without sending it back to Intake. A person resizes with [resize.sh](spec-writing/README.md#resizing), and every resize is appended to the [predicted-versus-actual log](../intake/classification/predicted-vs-actual.tsv) that Classification is measured on.
 
@@ -39,4 +39,6 @@ A decision that outlives the ticket goes to the repository. A decision that is h
 
 ## Shared assets
 
-The tickets live in the [Markdown tracker](../tracker/README.md). The lane's skills for large work, `wayfinder` and `grilling`, are not in this folder yet.
+The tickets live in the [Markdown tracker](../tracker/README.md). The lane's skills for large work, `wayfinder` and `grilling`, are samples of the spec writing activity, in [spec-writing/samples/](spec-writing/samples/). The [lab guide](spec-writing/README.md#wayfinder-maps) describes them.
+
+[wayfinder-demo.md](wayfinder-demo.md) is the instructor script of the lane's demonstration: a resize to large hands off to a Wayfinder map. It lists each step and what the room sees.

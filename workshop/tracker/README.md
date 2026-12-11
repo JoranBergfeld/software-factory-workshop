@@ -46,6 +46,10 @@ A new ticket, created or imported, starts with `needs-triage` and no other label
 
 `TRACKER_DIR` points the commands at another tickets folder. The tests use it so that they never touch `tickets/`.
 
+## The label mapping
+
+The commands read and write labels through the label mapping that workshop setup writes to `workshop/config.yml`. Its `labels` section names the front matter field that holds the labels and the value each state label is stored as. The checkpoint's mapping stores every state label as itself in the `labels` field, so a ticket looks as shown above. A label the mapping does not name, such as `type:bug`, is stored as it is. [workshop/setup/README.md](../setup/README.md#the-configuration-file) describes the fields. `WORKSHOP_CONFIG` points the commands at another configuration file.
+
 ## Issue forms
 
 `forms/` holds the three issue forms: [bug](forms/bug.md), [feature](forms/feature.md) and [chore](forms/chore.md). A form is the body a new ticket starts with. Fill in its sections in the ticket file.

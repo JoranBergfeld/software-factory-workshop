@@ -102,6 +102,23 @@ for step in baseline decoration augmentation graduation; do
     fail "workshop/intake/triage/README.md has no subsection for the $step maturity step"
 done
 
+# The spec-writing lab guide has a subsection for each of its four maturity steps,
+# including augmentation and graduation, which the lab does not build.
+for step in baseline decoration augmentation graduation; do
+  tr -d '\r' 2> /dev/null < workshop/specification/spec-writing/README.md | grep -q -i -E "^### [0-9. ]*$step" ||
+    fail "workshop/specification/spec-writing/README.md has no subsection for the $step maturity step"
+done
+
+# The Specification lane README sets spec depth by size and says where specs and
+# durable decisions live.
+if [ -f workshop/specification/README.md ]; then
+  for phrase in 'size:small' 'size:medium' 'size:large' 'short spec' 'Wayfinder map' 'tracker' 'ADR' 'GLOSSARY.md'; do
+    grep -q -F "$phrase" workshop/specification/README.md || fail "workshop/specification/README.md does not mention $phrase"
+  done
+else
+  fail "missing file: workshop/specification/README.md"
+fi
+
 # The workshop README names the one command that runs every test under workshop/.
 grep -q -F 'bash workshop/run-tests.sh' workshop/README.md || fail "workshop/README.md does not name bash workshop/run-tests.sh"
 [ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"
@@ -131,6 +148,19 @@ if [ -f workshop/operate/README.md ]; then
   [ "$lab_steps" -ge 10 ] || fail "workshop/operate/README.md has $lab_steps numbered lab steps"
 else
   fail "missing file: workshop/operate/README.md"
+fi
+
+# The Azure provisioning README covers the path without Azure, each step, the
+# resources and their cost, and how to confirm teardown.
+if [ -f workshop/azure/README.md ]; then
+  for heading in '## Without Azure' '## Provision' '## What it creates' '## Cost per day' '## Tear down' '## Runs on a real subscription'; do
+    grep -q -x -F "$heading" workshop/azure/README.md || fail "workshop/azure/README.md has no section: $heading"
+  done
+  for command in 'bash workshop/azure/provision.sh' 'bash workshop/azure/teardown.sh'; do
+    grep -q -F "$command" workshop/azure/README.md || fail "workshop/azure/README.md does not give the command: $command"
+  done
+else
+  fail "missing file: workshop/azure/README.md"
 fi
 
 # Every lab guide has the sections of the lab guide layout, in order.

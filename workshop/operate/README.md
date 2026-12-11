@@ -32,7 +32,7 @@ The approval is a relabel, like every other authorization in the workshop. The r
 
 Operate sets one label outside its own folder: the follow-up ticket starts with `needs-triage` in the tracker, like every new ticket.
 
-When an activity cannot go on, it replaces its trigger label with `escalate to human` and writes the record every lane writes: what happened, what was tried and the decision needed. A person resumes the incident by replacing `escalate to human` with the trigger label of the activity to run again. The record names it.
+When an activity cannot go on, it replaces its trigger label with `escalate to human` and writes the record every lane writes: what happened, what was tried and the decision needed. The [escalation contract](../escalation/README.md) describes both. Operate's limit in `limits.yml` is 0: after the first rollback no tool tries a second recovery action, and a failed recovery check escalates. A person resumes the incident by replacing `escalate to human` with the trigger label of the activity to run again. The record names it.
 
 | Escalated in | Relabel to |
 | --- | --- |

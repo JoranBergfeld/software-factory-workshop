@@ -10,7 +10,6 @@ bash workshop/setup/setup.sh --tracker azure-devops --organization <organization
 
 - An Azure DevOps organization and a project in it, with at least one work item. Preflight's `tracker` check lists one work item, and it fails on a project with none.
 - A personal access token scoped to that organization, with the Work Items scope set to read and write. Global personal access tokens stop working on 2027-01-27, so create one for the organization.
-- Node.js 20 or later for the MCP server, which starts with `npx`. The dev container does not install Node.js yet.
 
 The remote Azure DevOps MCP server signs in with OAuth and needs an organization backed by Microsoft Entra ID. Setup writes the local server instead, which works with a personal access token.
 

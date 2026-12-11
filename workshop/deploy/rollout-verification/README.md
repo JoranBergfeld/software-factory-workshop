@@ -99,7 +99,7 @@ These steps are step 4 of the lane's walkthrough, for this activity's part. They
    - wait before it asks Azure Monitor, and ask for this revision's requests only;
    - count only time series whose `revisionName` is the revision, because the answer can hold others;
    - write `"requests": null` when Azure Monitor has nothing, never a guessed number;
-   - use `jq` to read and write JSON. The dev container has no Python and no Node.js.
+   - write it in Bash and use `jq` to read and write JSON, as every check in the workshop does.
 
    Put it in `workshop/deploy/rollout-verification/` under a name of your choice.
 

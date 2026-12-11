@@ -62,6 +62,23 @@ cat > "$stubs/copilot" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_STATE/copilot-calls"
 STUB
+
+cat > "$stubs/az" <<'STUB'
+#!/usr/bin/env bash
+case "$1 ${2:-}" in
+  "account show")
+    [ -n "${STUB_AZ_SIGNED_IN:-}" ] || { echo "ERROR: Please run 'az login' to setup account." >&2; exit 1; }
+    echo "Workshop subscription" ;;
+esac
+STUB
+
+cat > "$stubs/codeql" <<'STUB'
+#!/usr/bin/env bash
+case "$1 ${2:-}" in
+  "version "*) echo "CodeQL command-line toolchain release 2.27.6." ;;
+  "resolve qlpacks") printf '%s\n' "${STUB_CODEQL_PACKS-codeql/csharp-queries (/opt/codeql/qlpacks/codeql/csharp-queries/1.6.0)}" ;;
+esac
+STUB
 chmod +x "$stubs"/*
 
 all_images="ankane/pgvector:latest rabbitmq:4.4 redis:8.10 mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview mcr.microsoft.com/azurelinux/base/core:3.0"
@@ -84,7 +101,7 @@ run_preflight
 for check in dotnet aspire docker eshop-images web-app; do
   echo "$output" | grep -q "^PASS $check: " || fail "healthy container: no PASS line for $check"
 done
-[ "$(echo "$output" | wc -l)" -eq 6 ] || fail "healthy container: expected 6 lines, one per check, got: $output"
+[ "$(echo "$output" | wc -l)" -eq 9 ] || fail "healthy container: expected 9 lines, one per check, got: $output"
 echo "$output" | grep -q -x "SKIP tracker: the Markdown tracker needs no token" ||
   fail "healthy container: the tracker check does not skip the Markdown tracker, got: $output"
 
@@ -93,6 +110,8 @@ run_preflight STUB_DOCKER_IMAGES="ankane/pgvector:latest rabbitmq:4.4 mcr.micros
 [ "$code" -ne 0 ] || fail "missing image: exit code 0, expected non-zero"
 echo "$output" | grep "^FAIL eshop-images: " | grep -q -F "redis:8.10" ||
   fail "missing image: no FAIL line for eshop-images that names redis:8.10, got: $output"
+echo "$output" | grep "^FAIL eshop-images: " | grep -q -F "bash .devcontainer/load-eshop-images.sh" ||
+  fail "missing image: the FAIL line does not point to the step that loads the images, got: $output"
 [ "$(echo "$output" | grep -c "^PASS ")" -eq 4 ] || fail "missing image: the other four checks should pass, got: $output"
 
 # A web app that does not answer fails the run. The line names the check.
@@ -203,6 +222,61 @@ output=$(env PATH="$stubs:$PATH" STUB_STATE="$work/state" STAND_IN_STATE="$work/
   STUB_DOCKER_IMAGES="$all_images" PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$github_config" \
   GITHUB_MCP_TOKEN=wrong-token bash workshop/preflight/preflight.sh 2> /dev/null)
 echo "$output" | grep -q "^FAIL tracker: " || fail "preflight with a wrong tracker token has no FAIL line for tracker, got: $output"
+
+# The optional lanes. With the defaults every lane is off, and each lane's check skips.
+run_preflight
+for check in azure scanner chromium; do
+  echo "$output" | grep -q "^SKIP $check: " || fail "defaults: the $check check does not skip, got: $output"
+done
+
+# Workshop setup writes the configuration that turns the lanes on.
+mkdir -p "$work/lanes-setup"
+SETUP_ROOT="$work/lanes-setup" SETUP_PREFLIGHT="$work/no-preflight.sh" \
+  bash workshop/setup/setup.sh --remote github --lanes azure,playwright-mcp,hosted-review > /dev/null
+lanes_config="$work/lanes-setup/workshop/config.yml"
+browsers="$work/browsers"
+mkdir -p "$browsers/chromium-1200/chrome-linux"
+run_lanes() {
+  run_preflight WORKSHOP_CONFIG="$lanes_config" PLAYWRIGHT_BROWSERS_PATH="$browsers" STUB_AZ_SIGNED_IN=1 "$@"
+}
+
+# Every lane on, and every lane's tools present and signed in: each lane's check passes.
+run_lanes
+[ "$code" -eq 0 ] || fail "lanes on: exit code $code, expected 0, got: $output"
+echo "$output" | grep -q "^PASS azure: .*Workshop subscription" || fail "lanes on: no PASS line for azure that names the subscription, got: $output"
+echo "$output" | grep -q "^PASS scanner: " || fail "lanes on: no PASS line for scanner, got: $output"
+echo "$output" | grep -q "^PASS chromium: " || fail "lanes on: no PASS line for chromium, got: $output"
+
+# Azure: az account show fails when nobody signed in. The line names the check and says how to sign in.
+run_lanes STUB_AZ_SIGNED_IN=
+[ "$code" -ne 0 ] || fail "Azure not signed in: exit code 0, expected non-zero"
+echo "$output" | grep "^FAIL azure: " | grep -q -F "az login" ||
+  fail "Azure not signed in: no FAIL line for azure that says to run az login, got: $output"
+
+# Hosted review: the scanner's query pack for C# is missing.
+run_lanes STUB_CODEQL_PACKS="codeql/java-queries (/opt/codeql/qlpacks/codeql/java-queries/1.6.0)"
+[ "$code" -ne 0 ] || fail "no C# queries: exit code 0, expected non-zero"
+echo "$output" | grep "^FAIL scanner: " | grep -q -F "codeql/csharp-queries" ||
+  fail "no C# queries: no FAIL line for scanner that names codeql/csharp-queries, got: $output"
+
+# Hosted review: the CodeQL CLI is not on the PATH.
+nocodeql="$work/nocodeql"
+mkdir -p "$nocodeql"
+for tool in "$stubs"/*; do [ "$(basename "$tool")" = codeql ] || ln -s "$tool" "$nocodeql/"; done
+output=$(env PATH="$nocodeql:/usr/bin:/bin" STUB_STATE="$work/state" STUB_DOCKER_IMAGES="$all_images" STUB_AZ_SIGNED_IN=1 \
+  PREFLIGHT_DETAILS_DIR="$work/details" WORKSHOP_CONFIG="$lanes_config" PLAYWRIGHT_BROWSERS_PATH="$browsers" \
+  bash workshop/preflight/preflight.sh 2> /dev/null)
+echo "$output" | grep -q "^FAIL scanner: .*CodeQL" || fail "no CodeQL CLI: no FAIL line for scanner that names CodeQL, got: $output"
+
+# Playwright MCP: no Chromium in the browsers folder.
+mkdir -p "$work/no-browsers"
+run_lanes PLAYWRIGHT_BROWSERS_PATH="$work/no-browsers"
+[ "$code" -ne 0 ] || fail "no Chromium: exit code 0, expected non-zero"
+echo "$output" | grep -q "^FAIL chromium: " || fail "no Chromium: no FAIL line for chromium, got: $output"
+
+# A lane that is off is not checked, whatever its tools.
+run_preflight PLAYWRIGHT_BROWSERS_PATH="$work/no-browsers" STUB_CODEQL_PACKS=
+[ "$code" -eq 0 ] || fail "lanes off with no tools: exit code $code, expected 0, got: $output"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

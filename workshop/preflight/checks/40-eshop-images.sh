@@ -9,7 +9,7 @@ while read -r image; do
 done < "$PREFLIGHT_REPO_ROOT/.devcontainer/eshop-images.txt"
 
 if [ -n "$missing" ]; then
-  echo "missing from the container's Docker daemon:$missing. Pull them with: bash .devcontainer/pull-eshop-images.sh"
+  echo "missing from the container's Docker daemon:$missing. Load them with: bash .devcontainer/load-eshop-images.sh"
   exit 1
 fi
 echo "all $count eShop images are in the container's Docker daemon"

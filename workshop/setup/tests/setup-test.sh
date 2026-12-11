@@ -170,6 +170,17 @@ if command -v jq > /dev/null; then
   jq -e '.mcpServers | length == 2' "$root/.github/mcp.json" > /dev/null || fail ".github/mcp.json is not valid JSON with two servers"
 fi
 
+# A local MCP server starts from a command that the dev container image installs, at the
+# version the image pins, so it needs no download when Copilot starts it. The image's
+# tools are listed in .devcontainer/tools.txt.
+# shellcheck disable=SC2046
+run_setup local-servers --tracker azure-devops $(hosted_answers azure-devops) --lanes azure,playwright-mcp
+grep -q -F '"npx"' "$root/.github/mcp.json" && fail "a local MCP server starts with npx, which downloads the server when Copilot starts it"
+for command in $(sed -n 's/.*"command": "\([^"]*\)".*/\1/p' "$root/.github/mcp.json"); do
+  grep -q "^$command " .devcontainer/tools.txt || fail "the MCP server command $command is not in .devcontainer/tools.txt"
+done
+[ "$(grep -c '"command": ' "$root/.github/mcp.json")" -eq 3 ] || fail "expected three local MCP servers, got: $(cat "$root/.github/mcp.json")"
+
 # A remote on another host is recorded as none.
 run_setup gitlab --remote gitlab
 [ "$(config_value remote)" = none ] || fail "a gitlab remote was recorded as '$(config_value remote)', expected none"

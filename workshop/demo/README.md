@@ -249,12 +249,20 @@ The demo repository is a copy of this repository: the agents read eShop's code, 
     bash workshop/azure/provision.sh
     ```
 
+    ```powershell
+    pwsh workshop/azure/provision.ps1
+    ```
+
     You should see a last line that starts with `PROVISIONED:` and ends with `checkout-2 takes all traffic; checkout-3 is ready to deploy`. It takes most of an hour, so do it the day before.
 
 11. Create a second fine-grained token for the alert relay, owned by your account, with repository access to `<owner>/eshop-factory-demo` only and the repository permission Contents, Read and write. The relay sends the `repository_dispatch` event with it, which needs that permission. Then connect Azure to the repository:
 
     ```bash
     DEMO_DISPATCH_TOKEN=<the token> bash workshop/demo/connect-azure.sh --repo <owner>/eshop-factory-demo
+    ```
+
+    ```powershell
+    $env:DEMO_DISPATCH_TOKEN = '<the token>'; pwsh workshop/demo/connect-azure.ps1 --repo <owner>/eshop-factory-demo
     ```
 
     You should see the steps `1/5` to `5/5` and a last line that starts with `CONNECTED:`. `gh secret list` now also lists `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`, and `gh variable list` lists `AZURE_RESOURCE_GROUP`.
@@ -349,6 +357,10 @@ The third part follows on from step 14, again with no one touching the issue.
     bash workshop/demo/trigger-fault.sh
     ```
 
+    ```powershell
+    pwsh workshop/demo/trigger-fault.ps1
+    ```
+
     You see `DEPLOYED: ordering-api--checkout-3 takes 100% of traffic`, three lines `FAIL: POST /api/orders/draft answered 500`, and a last line that starts with `FAULT:`.
 
     Say: this is the one thing a person does in this part. `checkout-3` is a prepared faulty revision of the Ordering API. It prices a basket of one product, which is what its deploy checked, and throws on a basket of two. It has nothing to do with the change that just rolled out.
@@ -397,9 +409,9 @@ Before each delivery, run these from the demo repository's checkout in the works
 1. `gh secret list` lists `FACTORY_TOKEN`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`. In your GitHub settings, neither `FACTORY_TOKEN`'s token nor the dispatch token expires before the session ends, and your account has Copilot requests left for the month.
 2. `git ls-remote origin main` prints the same commit as `git rev-list -n 1 demo-start`, and `gh issue list --state all` lists no issue from an earlier run.
 3. `gh run list --limit 5` shows no run in progress.
-4. `bash workshop/azure/checkout-probe.sh` prints a line that starts with `PASS:` and contains `"revision":"checkout-2"`.
+4. `bash workshop/azure/checkout-probe.sh`, or `pwsh workshop/azure/checkout-probe.ps1`, prints a line that starts with `PASS:` and contains `"revision":"checkout-2"`.
 5. `ORDERING_API_URL=$(bash workshop/azure/checkout-probe.sh --print-url) bash workshop/operate/mitigation/checks/checkout-probe.sh` prints `PASS: POST /api/orders/draft answered 200`: the known-good revision serves a basket of two products.
-6. `bash workshop/demo/catalog-probe.sh` prints a line that starts with `FAIL:`. The Catalog API that serves does not have the change yet, and the probe tells the difference.
+6. `bash workshop/demo/catalog-probe.sh`, or `pwsh workshop/demo/catalog-probe.ps1`, prints a line that starts with `FAIL:`. The Catalog API that serves does not have the change yet, and the probe tells the difference.
 7. `az containerapp ingress traffic show --name catalog-api --resource-group rg-software-factory-workshop --output table` shows one revision at 100.
 8. In the portal, Monitor > Alerts shows no `checkout-5xx` alert in the state Fired. A fired alert does not fire again until it resolves.
 9. The relay reaches GitHub. Send it one request by hand:
@@ -434,11 +446,19 @@ Run these after a delivery or a rehearsal, from the demo repository's checkout, 
    bash workshop/azure/checkout-revision.sh deploy checkout-2
    ```
 
+   ```powershell
+   pwsh workshop/azure/checkout-revision.ps1 deploy checkout-2
+   ```
+
    You should see `DEPLOYED: ordering-api--checkout-2 takes 100% of traffic`.
 3. Give the Catalog API's provisioned revision all traffic again and deactivate the demonstration's revision. Its name is in the issue's deploy comment, `catalog-api--t<n>-<commit>`:
 
    ```bash
    DEPLOY_APP=catalog-api bash workshop/deploy/deployment/samples/deploy-revision.sh rollback --revision catalog-api--t<n>-<commit>
+   ```
+
+   ```powershell
+   $env:DEPLOY_APP = 'catalog-api'; pwsh workshop/deploy/deployment/samples/deploy-revision.ps1 rollback --revision catalog-api--t<n>-<commit>
    ```
 
    You should see `ROLLED BACK:` with the provisioned revision at 100%. If the rollout rolled back by itself, skip this step: the provisioned revision has all traffic already.
@@ -460,7 +480,7 @@ Run these after a delivery or a rehearsal, from the demo repository's checkout, 
 6. Wait until Monitor > Alerts shows `checkout-5xx` as Resolved. It resolves by itself once the checkout requests in its window stop failing, within about ten minutes of step 2.
 7. Run the [rehearsal checklist](#rehearsal-checklist) before the next delivery.
 
-To start from nothing instead, delete the demo repository with `gh repo delete <owner>/eshop-factory-demo --yes`, tear the environment down with `bash workshop/azure/teardown.sh`, and follow [Setup](#setup) again. Teardown also deletes the Logic App. The app registration `eshop-factory-demo` is outside the resource group and stays; delete it with `az ad app delete --id <its application id>` when you no longer give the demonstration.
+To start from nothing instead, delete the demo repository with `gh repo delete <owner>/eshop-factory-demo --yes`, tear the environment down with `bash workshop/azure/teardown.sh` (or `pwsh workshop/azure/teardown.ps1`), and follow [Setup](#setup) again. Teardown also deletes the Logic App. The app registration `eshop-factory-demo` is outside the resource group and stays; delete it with `az ad app delete --id <its application id>` when you no longer give the demonstration.
 
 ## Skills and MCP in headless mode
 

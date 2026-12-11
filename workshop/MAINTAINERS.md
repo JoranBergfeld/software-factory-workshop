@@ -140,7 +140,6 @@ These scripts have no PowerShell version:
 | `workshop/test-helpers.sh` | Sourced by the tests, which are Bash. |
 | `.devcontainer/check-tools.sh` | A build script of the dev container. CI runs it inside the Linux image before it publishes the image. |
 | `.devcontainer/load-eshop-images.sh` | A build script of the dev container. It runs as the container's `onCreateCommand`, inside the Linux container. |
-| `workshop/demo/*.sh` | The instructor demonstration. Its workflows run the runners on Ubuntu runners, and the instructor runs its setup and fault scripts in the dev container. Participants do not run them. |
 
 `workshop/preflight/tests/powershell-versions-test.sh` fails when a script outside this table has no `.ps1` beside it.
 

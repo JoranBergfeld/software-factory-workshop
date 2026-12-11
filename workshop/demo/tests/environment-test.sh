@@ -9,9 +9,11 @@
 # No test calls GitHub or Azure. connect-azure.sh runs against stand-ins for az and gh
 # that log every call. trigger-fault.sh runs against the az stand-in of the Azure
 # Operate walkthrough and the curl stand-in of the Operate lab.
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts (workshop/test-helpers.sh).
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -78,11 +80,12 @@ printf '\n' >> "$STUB_STATE/calls"
 exit 0
 EOF
 chmod +x "$work/connect/bin"/*
+ws_shim "$work/connect/bin"
 
 export STUB_STATE="$work/connect/state"
 mkdir -p "$STUB_STATE"
 connect() {
-  output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN=github_pat_dispatch bash "$demo/connect-azure.sh" "$@" 2>&1)
+  output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN=github_pat_dispatch ws_run "$demo/connect-azure.sh" "$@" 2>&1)
   code=$?
   calls=$(cat "$STUB_STATE/calls")
 }
@@ -139,9 +142,9 @@ STUB_SIGNED_OUT=1 connect --repo owner/eshop-factory-demo
 has "connect signed out" "$output" "NOT SIGNED IN"
 
 # No dispatch token, or no repository: a usage error.
-output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN= bash "$demo/connect-azure.sh" --repo owner/eshop-factory-demo 2>&1)
+output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN= ws_run "$demo/connect-azure.sh" --repo owner/eshop-factory-demo 2>&1)
 [ $? = 64 ] || fail "connect without a token: not a usage error: $output"
-output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN=x bash "$demo/connect-azure.sh" 2>&1)
+output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN=x ws_run "$demo/connect-azure.sh" 2>&1)
 [ $? = 64 ] || fail "connect without a repository: not a usage error: $output"
 
 # ---------------------------------------------------------------------------
@@ -151,11 +154,12 @@ output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN=x bash "$demo/connec
 mkdir -p "$work/fault/bin" "$work/fault/state"
 cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl "$work/fault/bin/"
 chmod +x "$work/fault/bin"/*
+ws_shim "$work/fault/bin"
 export STUB_STATE="$work/fault/state"
 printf 'ordering-api--checkout-2 2026-12-11T08:00:00Z\n' > "$STUB_STATE/revisions"
 echo 'ordering-api--checkout-2 100' > "$STUB_STATE/traffic"
 echo checkout-2 > "$STUB_STATE/served-revision"
-output=$(PATH="$work/fault/bin:$PATH" bash "$demo/trigger-fault.sh" 2>&1)
+output=$(PATH="$work/fault/bin:$PATH" ws_run "$demo/trigger-fault.sh" 2>&1)
 code=$?
 [ "$code" = 0 ] || fail "fault: exit code $code: $output"
 has "fault" "$output" "DEPLOYED: ordering-api--checkout-3 takes 100% of traffic"
@@ -174,7 +178,7 @@ printf '{"orderItems":[],"total":10,"revision":"checkout-3"}'
 [ -n "$format" ] && printf '%b' "${format//%\{http_code\}/200}"
 exit 0
 EOF
-output=$(PATH="$work/fault/bin:$PATH" bash "$demo/trigger-fault.sh" 2>&1)
+output=$(PATH="$work/fault/bin:$PATH" ws_run "$demo/trigger-fault.sh" 2>&1)
 [ $? = 1 ] || fail "fault without failures: expected exit code 1: $output"
 has "fault without failures" "$output" "NOT TRIGGERED: 0 of 3"
 
@@ -189,9 +193,10 @@ for arg in "$@"; do printf ' [%s]' "$arg" >> "$FAKE_GH_LOG"; done
 printf '\n' >> "$FAKE_GH_LOG"
 EOF
 chmod +x "$work/labels/bin/gh"
+ws_shim "$work/labels/bin"
 export FAKE_GH_LOG="$work/labels/gh.log"
 : > "$FAKE_GH_LOG"
-PATH="$work/labels/bin:$PATH" bash "$demo/labels.sh" > /dev/null 2>&1 || fail "labels: labels.sh failed"
+PATH="$work/labels/bin:$PATH" ws_run "$demo/labels.sh" > /dev/null 2>&1 || fail "labels: labels.sh failed"
 for label in ready-for-deploy incident ready-for-investigation rollback-proposed rollback-approved rolled-back recovered follow-up-filed; do
   grep -q -F "gh [label] [create] [$label]" "$FAKE_GH_LOG" || fail "labels: no label created named $label"
 done
@@ -199,7 +204,7 @@ done
 # ---------------------------------------------------------------------------
 # The Deploy and Operate workflows.
 
-lint=$(bash "$demo/workflow-lint.sh" "$demo"/workflows/*.yml 2>&1) || fail "lint: the demo workflows fail the lint: $lint"
+lint=$(ws_run "$demo/workflow-lint.sh" "$demo"/workflows/*.yml 2>&1) || fail "lint: the demo workflows fail the lint: $lint"
 deploy_workflow=$(tr -d '\r' < "$demo/workflows/deploy-rollout.yml" 2> /dev/null)
 has "deploy workflow" "$deploy_workflow" "if: github.event.label.name == 'ready-for-deploy'"
 has "deploy workflow" "$deploy_workflow" "run: bash workshop/demo/run-activity.sh mirror deployment \"\$ISSUE\""

@@ -8,6 +8,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -19,7 +20,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 activity=workshop/specification/spec-writing
 tickets=$activity/tests/tickets
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
 # Imports a file as ticket 1 of a fresh tracker and runs the check on it.
 # Leaves the check's output in $output and its exit code in $code.
@@ -29,7 +30,7 @@ run_check() {
   tracker import "$1" > /dev/null
   tracker set-labels 1 ready-for-spec size:medium type:feature
   before=$(tracker show 1)
-  output=$(bash "$activity/checks/build-ready.sh" 1 2>&1)
+  output=$(ws_run "$activity/checks/build-ready.sh" 1 2>&1)
   code=$?
   [ "$(tracker show 1)" = "$before" ] || fail "$(basename "$1"): the check changed the ticket"
 }
@@ -99,9 +100,9 @@ run_check "$work/seed-with-link.md"
 [ "$code" = 0 ] || fail "seed with its link: the check exited $code: $output"
 
 # A wrong command line is a usage error, exit 2.
-bash "$activity/checks/build-ready.sh" > /dev/null 2>&1
+ws_run "$activity/checks/build-ready.sh" > /dev/null 2>&1
 [ $? = 2 ] || fail "no ticket number: the check did not exit 2"
-bash "$activity/checks/build-ready.sh" 9 > /dev/null 2>&1
+ws_run "$activity/checks/build-ready.sh" 9 > /dev/null 2>&1
 [ $? = 2 ] || fail "unknown ticket: the check did not exit 2"
 
 if [ "$failures" -gt 0 ]; then

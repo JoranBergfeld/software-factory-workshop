@@ -7,6 +7,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -23,7 +24,7 @@ seed=$activity/seed/out-of-stock-item.md
 recorded=$activity/tests/recorded
 write_map=$activity/checks/write-map.sh
 script=workshop/specification/wayfinder-demo.md
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 labels() { tracker labels "$1" | paste -s -d '|' -; }
 
 front() { tr -d '\r' < "$1" | awk 'NR == 1 && $0 == "---" { inside = 1; next } inside && $0 == "---" { exit } inside'; }
@@ -68,7 +69,8 @@ body "$activity/samples/grilling/SKILL.md" | grep -q -F 'close' && ! body "$acti
 map() {
   command=$(printf '%s\n' "$wayfinder_body" | grep -E '^bash workshop/specification/spec-writing/checks/write-map\.sh ' | head -1)
   command=$(printf '%s' "${command% <<*}" | sed 's/<number>/1/')
-  bash -c "$command" < "$1"
+  # The command is split into words on purpose: the script path and its arguments.
+  ws_run ${command#bash } < "$1"
 }
 
 # A fresh tracker with the seeded medium ticket as ticket 1, drafted, then resized to large.
@@ -78,8 +80,8 @@ fresh() {
   : > "$SIZE_LOG"
   tracker import "$seed" > /dev/null
   tracker set-labels 1 ready-for-spec size:medium type:feature
-  bash "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-draft.md" > /dev/null
-  bash "$activity/checks/resize.sh" 1 large --by ana > /dev/null
+  ws_run "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-draft.md" > /dev/null
+  ws_run "$activity/checks/resize.sh" 1 large --by ana > /dev/null
 }
 
 # The resize to large hands off to a Wayfinder map: one decision ticket per decision,
@@ -114,11 +116,11 @@ comments_line=$(grep -n -x '## Comments' "$path" | cut -d: -f1)
 grep -q -F 'Spec resize: medium -> large.' "$path" || fail "writing the map lost the resize comment"
 
 # A mapped ticket is never approved and never graduates, whatever the policy says.
-bash "$activity/checks/approve.sh" 1 --by ana > /dev/null 2>&1
+ws_run "$activity/checks/approve.sh" 1 --by ana > /dev/null 2>&1
 [ $? = 1 ] || fail "a mapped ticket was not refused approval"
 export GRADUATION_POLICY="$work/policy.yml"
 printf 'feature/large:\n  grant: yes\n  minimum-drafts: 1\n  maximum-override-percent: 100\n' > "$GRADUATION_POLICY"
-bash "$activity/checks/graduate.sh" 1 2>&1 | grep -q -F "Wayfinder maps never graduate" || fail "a mapped ticket was not refused graduation"
+ws_run "$activity/checks/graduate.sh" 1 2>&1 | grep -q -F "Wayfinder maps never graduate" || fail "a mapped ticket was not refused graduation"
 [ "$(labels 1)" = "ready-for-spec|size:large|type:feature" ] || fail "approval or graduation moved the mapped ticket: $(labels 1)"
 
 # A person answers a decision. The grilling skill's recorded resolution, posted as a
@@ -134,7 +136,7 @@ grep -q -x -F 'Decided by: ana' "$recorded/out-of-stock-resolution.md" || fail "
 refused() {
   local name=$1 input=$2 before
   before=$(tracker list; tracker show 1)
-  printf '%s\n' "$input" | bash "$write_map" 1 > /dev/null 2>&1
+  printf '%s\n' "$input" | ws_run "$write_map" 1 > /dev/null 2>&1
   [ $? = 2 ] || fail "$name: write-map.sh did not exit 2"
   [ "$(tracker list; tracker show 1)" = "$before" ] || fail "$name: a refused map changed the tracker"
 }
@@ -144,13 +146,13 @@ fresh medium
 tracker set-labels 1 ready-for-spec size:medium type:feature
 refused "medium ticket" "$recorded_map"
 tracker set-labels 1 ready-for-spec size:medium type:feature cross-cutting
-printf '%s\n' "$recorded_map" | bash "$write_map" 1 > /dev/null 2>&1 || fail "a cross-cutting medium ticket was refused a map"
+printf '%s\n' "$recorded_map" | ws_run "$write_map" 1 > /dev/null 2>&1 || fail "a cross-cutting medium ticket was refused a map"
 fresh guards
 refused "not a map" "Some text that is not a map."
 refused "no decision" "$(printf '## Wayfinder map\n\n### Destination\n\nSomewhere.\n\n### Decisions\n')"
 tracker set-labels 1 ready-for-build size:large type:feature
 refused "not on ready-for-spec" "$recorded_map"
-bash "$write_map" > /dev/null 2>&1 < /dev/null
+ws_run "$write_map" > /dev/null 2>&1 < /dev/null
 [ $? = 2 ] || fail "write-map.sh without a ticket number did not exit 2"
 
 # The instructor script lists each step of the demonstration and what the room sees.

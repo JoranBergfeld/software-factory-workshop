@@ -1,0 +1,53 @@
+# The graduation policy of spec writing. A person owns this file: an agent reads it and
+# never edits it. See workshop/specification/spec-writing/README.md#graduation.
+#
+# One entry per category of work, <type>/<size>. A draft in a category graduates, and
+# goes to ready-for-build without a person's approval, only when both hold:
+#
+#   - grant is yes: a person has granted graduation to the category;
+#   - the ledger for the category is within the thresholds below.
+#
+# The draft must still pass the build-ready check, and spec-critic must find every
+# criterion verifiable. Large and cross-cutting work gets a Wayfinder map and never
+# graduates: an entry for a large category has no effect, so there is none.
+#
+#   grant                     yes or no. Only a person changes it.
+#   minimum-drafts            the fewest drafts the ledger must hold for the category
+#   maximum-override-percent  the highest share of drafts a person overrode, in percent
+#   edits-count-as-overrides  yes to count edited drafts as overridden ones
+
+bug/small:
+  grant: no
+  minimum-drafts: 20
+  maximum-override-percent: 10
+  edits-count-as-overrides: no
+
+feature/small:
+  grant: no
+  minimum-drafts: 20
+  maximum-override-percent: 10
+  edits-count-as-overrides: no
+
+chore/small:
+  grant: no
+  minimum-drafts: 20
+  maximum-override-percent: 10
+  edits-count-as-overrides: no
+
+bug/medium:
+  grant: no
+  minimum-drafts: 20
+  maximum-override-percent: 10
+  edits-count-as-overrides: no
+
+feature/medium:
+  grant: no
+  minimum-drafts: 20
+  maximum-override-percent: 10
+  edits-count-as-overrides: no
+
+chore/medium:
+  grant: no
+  minimum-drafts: 20
+  maximum-override-percent: 10
+  edits-count-as-overrides: no

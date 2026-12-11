@@ -51,7 +51,7 @@ done
 # A copy of the checkpoint with the sample checks active.
 active=$work/active
 mkdir -p "$active/workshop"
-cp -R workshop/tracker workshop/escalation workshop/review "$active/workshop/"
+cp -R workshop/tracker workshop/escalation workshop/review workshop/setup "$active/workshop/"
 cp "$review"/samples/required/*.sh "$review"/samples/required/*.ps1 "$active/$review/checks/required/"
 run_checks() {
   output=$(ws_run "$active/$review/checks/run-checks.sh" "${1:-1}" 2>&1)

@@ -9,8 +9,5 @@
 set -u
 lane=${1:?usage: lane-on.sh <lane>}
 config=${WORKSHOP_CONFIG:-$(cd "$(dirname "$0")/.." && pwd)/config.yml}
-[ -f "$config" ] || exit 1
-tr -d '\r' < "$config" | awk -v lane="$lane" '
-  /^[^ #]/ { inside = ($0 ~ /^lanes:/); next }
-  inside && $1 == lane ":" && $2 == "true" { on = 1 }
-  END { exit !on }'
+. "$(dirname "$0")/../setup/config.sh"
+ws_config_lane_on "$config" "$lane"

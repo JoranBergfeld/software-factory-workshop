@@ -102,6 +102,23 @@ for step in baseline decoration augmentation graduation; do
     fail "workshop/intake/triage/README.md has no subsection for the $step maturity step"
 done
 
+# The spec-writing lab guide has a subsection for each of its four maturity steps,
+# including augmentation and graduation, which the lab does not build.
+for step in baseline decoration augmentation graduation; do
+  tr -d '\r' 2> /dev/null < workshop/specification/spec-writing/README.md | grep -q -i -E "^### [0-9. ]*$step" ||
+    fail "workshop/specification/spec-writing/README.md has no subsection for the $step maturity step"
+done
+
+# The Specification lane README sets spec depth by size and says where specs and
+# durable decisions live.
+if [ -f workshop/specification/README.md ]; then
+  for phrase in 'size:small' 'size:medium' 'size:large' 'short spec' 'Wayfinder map' 'tracker' 'ADR' 'GLOSSARY.md'; do
+    grep -q -F "$phrase" workshop/specification/README.md || fail "workshop/specification/README.md does not mention $phrase"
+  done
+else
+  fail "missing file: workshop/specification/README.md"
+fi
+
 # The workshop README names the one command that runs every test under workshop/.
 grep -q -F 'bash workshop/run-tests.sh' workshop/README.md || fail "workshop/README.md does not name bash workshop/run-tests.sh"
 [ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"

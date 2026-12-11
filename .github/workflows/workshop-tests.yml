@@ -29,6 +29,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install diff-cover, which the diff-coverage check runs
+        run: pipx install diff-cover==12.0.0
+
       - name: Run every test under workshop/
         run: bash workshop/run-tests.sh
 

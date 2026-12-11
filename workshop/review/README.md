@@ -43,4 +43,4 @@ No remote is involved: nothing is pushed or fetched, and the branch name is the 
 
 ## Shared assets
 
-The tickets live in the [Markdown tracker](../tracker/README.md). The round limit is in [limits.yml](../escalation/limits.yml), which a person owns.
+The tickets live in the [Markdown tracker](../tracker/README.md). The round limit is in [limits.yml](../escalation/limits.yml), which a person owns. The diff-coverage threshold is in [coverage.yml](coverage.yml), which a person owns too: only a person changes it, with a commit to `main`, and the coverage check fails a candidate that changes it.

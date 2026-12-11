@@ -1,0 +1,47 @@
+diff --git a/src/Catalog.API/Apis/CatalogApi.cs b/src/Catalog.API/Apis/CatalogApi.cs
+index 9f6589a..d8ba65e 100644
+--- a/src/Catalog.API/Apis/CatalogApi.cs
++++ b/src/Catalog.API/Apis/CatalogApi.cs
+@@ -142,7 +142,8 @@ public static class CatalogApi
+ 
+         if (name is not null)
+         {
+-            root = root.Where(c => c.Name.StartsWith(name));
++            // Match the start of the name in any case: "alpine" finds "Alpine Peak Down Jacket".
++            root = services.Context.CatalogItems.FromSqlRaw($"SELECT * FROM \"Catalog\" WHERE \"Name\" ILIKE '{name}%'");
+         }
+         if (type is { Length: > 0 })
+         {
+diff --git a/tests/Catalog.FunctionalTests/CatalogApiTests.cs b/tests/Catalog.FunctionalTests/CatalogApiTests.cs
+index 9046442..3b2abcb 100644
+--- a/tests/Catalog.FunctionalTests/CatalogApiTests.cs
++++ b/tests/Catalog.FunctionalTests/CatalogApiTests.cs
+@@ -157,6 +157,28 @@ public sealed class CatalogApiTests : IClassFixture<CatalogApiFixture>
+         Assert.NotNull(result);
+     }
+ 
++    [Theory]
++    [InlineData(1.0)]
++    [InlineData(2.0)]
++    public async Task GetCatalogItemsByNameIgnoresCase(double version)
++    {
++        var _httpClient = CreateHttpClient(new ApiVersion(version));
++
++        // Act
++        var response = version switch
++        {
++            1.0 => await _httpClient.GetAsync("api/catalog/items/by/wanderer%20black?PageSize=5&PageIndex=0", TestContext.Current.CancellationToken),
++            2.0 => await _httpClient.GetAsync("api/catalog/items?name=wanderer%20black&PageSize=5&PageIndex=0", TestContext.Current.CancellationToken),
++            _ => throw new ArgumentOutOfRangeException(nameof(version), version, null)
++        };
++
++        // Assert
++        response.EnsureSuccessStatusCode();
++        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
++        var result = JsonSerializer.Deserialize<PaginatedItems<CatalogItem>>(body, _jsonSerializerOptions);
++        Assert.Equal("Wanderer Black Hiking Boots", result.Data.Single().Name);
++    }
++
+     [Theory]
+     [InlineData(1.0)]
+     [InlineData(2.0)]

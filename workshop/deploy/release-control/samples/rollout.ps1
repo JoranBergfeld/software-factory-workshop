@@ -39,7 +39,8 @@
 #   NOT STARTED  the ticket is not on ready-for-deploy. Exit code 5.
 # A usage error exits 64.
 #
-# TRACKER_DIR and TRACKER_NOW pass through to the tracker.
+# TRACKER_DIR and TRACKER_NOW pass through to the tracker. DEPLOY_APP and DEPLOY_PROBE
+# pass through to the deployment script and the evidence collector.
 # The PowerShell version of rollout.sh: same arguments, output, tracker changes and exit
 # codes. It runs the PowerShell versions of the scripts it calls and needs no jq.
 
@@ -88,7 +89,7 @@ $policy = Join-Path $root workshop/deploy/release-control/samples/release-policy
 $tracker = Join-Path $root workshop/tracker/tracker.ps1
 $limit = Join-Path $root workshop/escalation/limit.ps1
 $author = 'rollout'
-$app = 'ordering-api'
+$app = if ($env:DEPLOY_APP) { $env:DEPLOY_APP } else { 'ordering-api' }
 
 $ticket = ''
 $revision = ''

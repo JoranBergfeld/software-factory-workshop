@@ -1,0 +1,15 @@
+# The rollback policy of the instructor demonstration. A person owns this file: an agent
+# reads it and never edits it. The Operate runner, workshop/demo/run-operate.sh, reads it.
+#
+# One line per incident class and service, auto-rollback: <alert rule> on <service>.
+# For a listed class, a rollback that the diagnosis check proposed is approved with no
+# person asked: the Operate lane's mitigation at its highest maturity step, automatic
+# rollback for a defined incident class. The incident-response agent then restores the
+# known-good revision and runs the recovery check. The diagnosis check still decides
+# whether a rollback is proposed at all, and an inconclusive diagnosis still escalates.
+# Any other incident waits for a person on rollback-proposed.
+#
+# The demonstration has no rehearsal evidence that would earn this grant, and a run of
+# it makes none.
+
+auto-rollback: checkout-5xx on ordering-api

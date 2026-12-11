@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Tests the local Markdown tracker through its command line.
 # Run from anywhere: bash workshop/tracker/tests/tracker-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell version, tracker.ps1, instead.
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # Each test works in its own empty tracker folder, set with TRACKER_DIR.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -17,7 +19,7 @@ fail() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export TRACKER_DIR="$work/tickets"
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
 # A new ticket is one Markdown file and starts with needs-triage.
 id=$(tracker create bug "Basket total ignores quantity")

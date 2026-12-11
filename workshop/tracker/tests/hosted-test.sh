@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests the tracker commands against the hosted trackers: GitHub Issues, Azure DevOps and Jira.
 # Run from anywhere: bash workshop/tracker/tests/hosted-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell version, tracker.ps1, instead.
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # No test reaches a real tracker. Stand-ins for gh and curl, in stand-ins/, go first on the
@@ -9,6 +10,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 command -v jq > /dev/null || { echo "FAIL: the hosted tracker tests need jq"; exit 1; }
 
 failures=0
@@ -22,12 +24,13 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
 cp workshop/tracker/tests/stand-ins/gh workshop/tracker/tests/stand-ins/curl "$work/bin/"
 chmod +x "$work/bin/gh" "$work/bin/curl"
+ws_shim "$work/bin"
 export PATH="$work/bin:$PATH"
 export STAND_IN_GITHUB_TOKEN=github-token-1 STAND_IN_ADO_TOKEN=ado-token-2 STAND_IN_JIRA_TOKEN=jira-token-3
 export GITHUB_MCP_TOKEN=$STAND_IN_GITHUB_TOKEN ADO_MCP_PAT=$STAND_IN_ADO_TOKEN JIRA_MCP_AUTH=$STAND_IN_JIRA_TOKEN
 printf 'exit 0\n' > "$work/preflight.sh"
 
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 
 # Configures the tracker named by $1 through workshop setup and gives it an empty store.
 use_tracker() {

@@ -1,16 +1,15 @@
 # Azure provisioning
 
-This folder holds the optional Azure environment for the Deploy and Operate walkthroughs. You bring your own Azure subscription, run one command before the workshop day and one command after it. No lab time goes to provisioning. The words used here are defined in the [glossary](../../GLOSSARY.md).
+This folder sets up the optional Azure environment for the Deploy and Operate walkthroughs. You bring your own Azure subscription and run one command before the workshop day and one after it. No lab time goes to provisioning, and you can skip this folder entirely: see [Without Azure](#without-azure).
 
-| Path | What it is |
-| --- | --- |
-| `provision.sh` | Creates the environment. Safe to run again. |
-| `checkout-probe.sh` | Asks the deployed checkout endpoint for a priced order. Provisioning runs it as its last step, and the walkthroughs use it as their probe. |
-| `teardown.sh` | Deletes everything `provision.sh` created and confirms it is gone. |
-| `checkout-revision.sh` | Builds the image of a checkout revision from `workshop/operate/revisions/`, or makes a revision take all traffic. Provisioning and the [Azure walkthrough of the Operate lane](../operate/README.md#optional) use it. |
-| `preventive-monitor.sh` | Creates the preventive monitor at the end of the Operate walkthrough, and prints its latest results. |
-| `tests/azure-test.sh` | Tests of `provision.sh`, `teardown.sh` and `checkout-probe.sh`, with stand-ins for `az`, `aspire`, `dotnet`, `docker` and `curl`. They need no subscription. |
-| `tests/operate-walkthrough-test.sh` | Tests of `checkout-revision.sh`, `preventive-monitor.sh` and one incident of the Operate walkthrough, with the stand-in in `tests/stubs/az`. |
+To work through it:
+
+1. Read [Before you start](#before-you-start) and sign in with `az login`.
+2. Run the provisioning command in [Provision](#provision), at least an hour before the workshop.
+3. Run the checks in [Check the environment](#check-the-environment).
+4. After the workshop, run the command in [Tear down](#tear-down).
+
+Every command is shown twice: first for bash, then for PowerShell 7. Both versions take the same options and print the same lines. The words used here are defined in the [glossary](../../GLOSSARY.md).
 
 When provisioning has finished, the environment has:
 
@@ -32,7 +31,7 @@ You need none of this. Without Azure you do the local Deployment lab and follow 
 ## Before you start
 
 - An Azure subscription in which you can create resource groups. Contributor on the subscription is enough to provision. Granting the rights in step 4 needs Owner or User Access Administrator; without them the step prints a warning and you keep the rights you have.
-- The workshop dev container. It has the Azure CLI, the Aspire CLI, .NET 11 and Docker, which `aspire deploy` uses to build eShop's images.
+- The workshop dev container. It has the Azure CLI, the Aspire CLI, .NET 11, Docker, which `aspire deploy` uses to build eShop's images, and PowerShell 7. On a Windows host outside the container, the PowerShell commands need the same tools installed; a missing tool stops the command with an error that names it.
 - A signed-in Azure CLI: run `az login` inside the dev container, then `az account show` to see which subscription is current.
 
 ## Provision
@@ -41,6 +40,10 @@ Run this from the repository root, at least an hour before the workshop:
 
 ```bash
 bash workshop/azure/provision.sh
+```
+
+```powershell
+pwsh workshop/azure/provision.ps1
 ```
 
 Most of the time goes to `aspire deploy`, which builds and pushes eShop's images. The options are:
@@ -54,7 +57,7 @@ Most of the time goes to `aspire deploy`, which builds and pushes eShop's images
 | `--probe-timeout <seconds>` | | 300 |
 | `--alert-email <address>` | | None: the alert shows in the portal only |
 
-`checkout-probe.sh` and `teardown.sh` read the same environment variables, so set them once if you change the defaults.
+The checkout probe and teardown read the same environment variables, so set them once if you change the defaults.
 
 The command prints a numbered line per step:
 
@@ -145,6 +148,10 @@ The checkout probe passes:
 bash workshop/azure/checkout-probe.sh
 ```
 
+```powershell
+pwsh workshop/azure/checkout-probe.ps1
+```
+
 The line starts with `PASS:` and shows the priced order, `"total":10`. `--revision <name>` asks one revision through its own address, which skips the traffic split. A probe that does not pass prints `FAIL:` with the last status and body and exits 1.
 
 Two revisions split traffic. Make a second revision from the first, give each half the traffic, and probe each one:
@@ -159,7 +166,17 @@ bash workshop/azure/checkout-probe.sh --revision "$first"
 bash workshop/azure/checkout-probe.sh --revision ordering-api--split-check
 ```
 
-The traffic table shows both revisions at 50, and both probes pass. Put the traffic back and deactivate the extra revision:
+```powershell
+$rg = 'rg-software-factory-workshop'
+$first = az containerapp revision list --name ordering-api --resource-group $rg --query '[?properties.active].name | [0]' --output tsv
+az containerapp revision copy --name ordering-api --resource-group $rg --revision-suffix split-check
+az containerapp ingress traffic set --name ordering-api --resource-group $rg --revision-weight "$first=50" ordering-api--split-check=50
+az containerapp ingress traffic show --name ordering-api --resource-group $rg --output table
+pwsh workshop/azure/checkout-probe.ps1 --revision $first
+pwsh workshop/azure/checkout-probe.ps1 --revision ordering-api--split-check
+```
+
+The traffic table shows both revisions at 50, and both probes pass. Put the traffic back and deactivate the extra revision. The `az` commands are the same in both shells once `$rg` and `$first` are set:
 
 ```bash
 az containerapp ingress traffic set --name ordering-api --resource-group $rg --revision-weight "$first=100"
@@ -176,6 +193,12 @@ az monitor metrics list --resource "$app_id" --metric Requests --aggregation Tot
   --filter "revisionName eq '*' and statusCodeCategory eq '*'" --output table
 ```
 
+```powershell
+$appId = az containerapp show --name ordering-api --resource-group $rg --query id --output tsv
+az monitor metrics list --resource $appId --metric Requests --aggregation Total --interval PT1M --offset 1h `
+  --filter "revisionName eq '*' and statusCodeCategory eq '*'" --output table
+```
+
 After the probes above, the table has rows for both revisions with status code category `2xx`. In the portal, open `ordering-api`, then Metrics, pick Requests and split by Revision. The metrics take a few minutes to appear.
 
 ## Tear down
@@ -186,7 +209,11 @@ Run this after the workshop:
 bash workshop/azure/teardown.sh
 ```
 
-It takes the same `--subscription` and `--resource-group` options as `provision.sh`. It:
+```powershell
+pwsh workshop/azure/teardown.ps1
+```
+
+It takes the same `--subscription` and `--resource-group` options as provisioning. It:
 
 1. refuses, with `REFUSED` and exit code 5, if the resource group exists without the tag `workshop=software-factory-workshop`;
 2. deletes the resource group with `az group delete` and waits until Azure reports it done;
@@ -211,10 +238,26 @@ The first prints `false`, and the other two print nothing. A deleted Log Analyti
 
 `aspire deploy` also keeps its settings on your machine, in `~/.aspire/deployments/`, including the generated PostgreSQL password in plain text. Delete that folder when you are done with the environment.
 
+## Files in this folder
+
+Each script has a bash version (`.sh`) and a PowerShell 7 version (`.ps1`) beside it, with the same options, output and exit codes.
+
+| Path | What it is |
+| --- | --- |
+| `provision.sh`, `provision.ps1` | Creates the environment. Safe to run again. |
+| `checkout-probe.sh`, `checkout-probe.ps1` | Asks the deployed checkout endpoint for a priced order. Provisioning runs it as its last step, and the walkthroughs use it as their probe. |
+| `teardown.sh`, `teardown.ps1` | Deletes everything provisioning created and confirms it is gone. |
+| `checkout-revision.sh`, `checkout-revision.ps1` | Builds the image of a checkout revision from `workshop/operate/revisions/`, or makes a revision take all traffic. Provisioning and the [Azure walkthrough of the Operate lane](../operate/README.md#optional) use it. |
+| `preventive-monitor.sh`, `preventive-monitor.ps1` | Creates the preventive monitor at the end of the Operate walkthrough, and prints its latest results. |
+| `tests/azure-test.sh` | Tests of provisioning, teardown and the checkout probe, with stand-ins for `az`, `aspire`, `dotnet`, `docker` and `curl`. They need no subscription. |
+| `tests/operate-walkthrough-test.sh` | Tests of `checkout-revision`, `preventive-monitor` and one incident of the Operate walkthrough, with the stand-in in `tests/stubs/az`. |
+
+Each test file runs the bash versions, and with `WORKSHOP_SHELL=pwsh` the PowerShell versions (see `workshop/test-helpers.sh`). The stand-ins are bash scripts; a `.ps1` beside each one runs it with bash, because PowerShell on Windows does not run a file without an extension.
+
 ## Runs on a real subscription
 
 | Date | Subscription type | Result |
 | --- | --- | --- |
 | | | Not run. |
 
-`provision.sh`, `teardown.sh`, `checkout-probe.sh`, `checkout-revision.sh` and `preventive-monitor.sh` have been run only against the stand-ins in `tests/azure-test.sh` and `tests/operate-walkthrough-test.sh`. Four things in steps 6 to 9 are taken from documentation and not seen working: that the managed OpenTelemetry agent's endpoint applies once the revision drops Aspire's `OTEL_EXPORTER_OTLP_ENDPOINT`; that eShop's logged exceptions arrive in the `exceptions` table; that `dotnet publish -t:PublishContainer` builds the Ordering API with a revision file from `workshop/operate/revisions/`, which nothing has compiled yet; and the request names Application Insights gives OpenTelemetry spans. The resource list and the costs above are worked out from the AppHost, Aspire's documentation and the retail prices, and have not been checked against a deployment. The first real run should fill in this table and correct the resource list from `az resource list`.
+The scripts in this folder, in both versions, have been run only against the stand-ins in `tests/azure-test.sh` and `tests/operate-walkthrough-test.sh`. Four things in steps 6 to 9 are taken from documentation and not seen working: that the managed OpenTelemetry agent's endpoint applies once the revision drops Aspire's `OTEL_EXPORTER_OTLP_ENDPOINT`; that eShop's logged exceptions arrive in the `exceptions` table; that `dotnet publish -t:PublishContainer` builds the Ordering API with a revision file from `workshop/operate/revisions/`, which nothing has compiled yet; and the request names Application Insights gives OpenTelemetry spans. The resource list and the costs above are worked out from the AppHost, Aspire's documentation and the retail prices, and have not been checked against a deployment. The first real run should fill in this table and correct the resource list from `az resource list`.

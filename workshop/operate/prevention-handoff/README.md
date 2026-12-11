@@ -1,6 +1,6 @@
 # Prevention handoff
 
-This is the lab guide for the Prevention handoff activity of the [Operate lane](../README.md). After verified recovery, the incident-response agent drafts one follow-up ticket, and the tracker write action files it with `needs-triage`. Intake picks it up like any other ticket, and the factory becomes a loop.
+This is the lab guide for the Prevention handoff activity of the [Operate lane](../README.md). After verified recovery, the incident-response agent drafts one follow-up ticket, and the tracker write action files it with `needs-triage`. Intake picks it up like any other ticket, and the factory becomes a loop. You work through it in steps 10 and 11 of the [Operate lab](../README.md#lab).
 
 ## What this activity owns
 
@@ -28,11 +28,13 @@ The command reads the `recovery` field as well as the label, so relabelling an i
 | [checks/file-follow-up.sh](checks/file-follow-up.sh) | The tracker write action. It checks the draft, builds the ticket body from the draft and the incident record, and files it in the Markdown tracker. |
 | [tests/](tests/) | A recorded follow-up draft and the test that files it |
 
+Each script in `checks/` has a PowerShell 7 version beside it, `<name>.ps1`, which takes the same arguments and prints the same lines. Run it with `pwsh` in place of `bash`.
+
 ### The draft and the ticket
 
 The agent writes one JSON object to `workshop/operate/runs/<number>-follow-up.json` with three fields: `title`, `summary` and `preventionCriterion`. The criterion must name `workshop/operate/mitigation/checks/checkout-probe.sh`, the check that tests it.
 
-The action is run as `bash workshop/operate/prevention-handoff/checks/file-follow-up.sh <number> <draft file>`. The ticket it files has these sections:
+The action is run as `bash workshop/operate/prevention-handoff/checks/file-follow-up.sh <number> <draft file>`, or in PowerShell as `pwsh workshop/operate/prevention-handoff/checks/file-follow-up.ps1 <number> <draft file>`. The ticket it files has these sections:
 
 | Section | Where it comes from |
 | --- | --- |

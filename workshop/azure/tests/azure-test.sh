@@ -2,6 +2,7 @@
 # Tests the Azure provisioning step through the command lines of its scripts:
 # the lines they print, their exit codes and the az and aspire commands they run.
 # Run from anywhere: bash workshop/azure/tests/azure-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts instead (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # The tests need no Azure subscription, .NET or Docker. They put stand-ins for
@@ -12,6 +13,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 probe=workshop/azure/checkout-probe.sh
 provision=workshop/azure/provision.sh
 teardown=workshop/azure/teardown.sh
@@ -175,6 +177,8 @@ done
 exit 2
 STUB
 chmod +x "$stubs"/*
+# pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
+for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
 # checkout-revision.sh builds an image from a copy of the handler, not from eShop's source.
 export ORDERING_HANDLER_PATH="$work/CreateOrderDraftCommandHandler.cs"
 echo 'original handler' > "$ORDERING_HANDLER_PATH"
@@ -197,7 +201,7 @@ run() {
     shift
   done
   [ "${1:-}" = -- ] && shift
-  output=$(env PATH="$stubs:$PATH" STUB_STATE="$state" "${settings[@]}" bash "$script" "$@" 2>&1)
+  output=$(export PATH="$stubs:$PATH" STUB_STATE="$state" "${settings[@]}" && ws_run "$script" "$@" 2>&1)
   code=$?
 }
 

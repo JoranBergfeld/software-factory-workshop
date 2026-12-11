@@ -7,6 +7,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -22,7 +23,7 @@ seed=$activity/seed/out-of-stock-item.md
 recorded=$activity/tests/recorded
 graduate=$activity/checks/graduate.sh
 ledger=$activity/checks/ledger.sh
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 labels() { tracker labels "$1" | paste -s -d '|' -; }
 tab=$(printf '\t')
 
@@ -58,7 +59,7 @@ fresh() {
   rm -rf "$TRACKER_DIR"
   tracker import "$seed" > /dev/null
   tracker set-labels 1 ready-for-spec size:small type:feature
-  bash "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-small-draft.md" > /dev/null
+  ws_run "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-small-draft.md" > /dev/null
   tracker comment 1 spec-critic < "$recorded/out-of-stock-small-draft-critique.md"
 }
 
@@ -66,7 +67,7 @@ fresh() {
 policy granted yes
 ledger_of within approved approved approved edited overridden
 fresh graduated
-output=$(bash "$graduate" 1 2>&1)
+output=$(ws_run "$graduate" 1 2>&1)
 code=$?
 [ "$code" = 0 ] || fail "a graduated category exited $code: $output"
 [ "$(labels 1)" = "ready-for-build|size:small|type:feature" ] || fail "a graduated category ended on: $(labels 1)"
@@ -80,7 +81,7 @@ case "$(tracker show 1)" in *"### spec-graduation, 2026-12-11T09:00:00Z"*"No per
 still_needs_approval() {
   local name=$1 reason=$2 before output code
   before=$(tracker show 1)
-  output=$(bash "$graduate" 1 2>&1)
+  output=$(ws_run "$graduate" 1 2>&1)
   code=$?
   [ "$code" = 1 ] || fail "$name: graduation exited $code, expected 1: $output"
   [ "$(tracker show 1)" = "$before" ] || fail "$name: graduation changed the ticket"
@@ -119,7 +120,7 @@ fresh unnamed
 still_needs_approval "unnamed category" "the graduation policy grants no graduation to feature/small"
 
 # Approval by a person still works on a category that has not graduated.
-bash "$activity/checks/approve.sh" 1 --by ana > /dev/null 2>&1 || fail "approval failed where graduation refused"
+ws_run "$activity/checks/approve.sh" 1 --by ana > /dev/null 2>&1 || fail "approval failed where graduation refused"
 [ "$(labels 1)" = "ready-for-build|size:small|type:feature" ] || fail "approval after a refused graduation ended on: $(labels 1)"
 
 # Large and cross-cutting work always needs a person, whatever the policy says, even
@@ -135,7 +136,7 @@ for set_to in "ready-for-spec size:large type:feature" "ready-for-spec size:smal
   tracker set-labels 1 $set_to
   still_needs_approval "$set_to" "Wayfinder maps never graduate"
 done
-bash "$ledger" feature/large | grep -q -x -F "grant: no, large work gets a Wayfinder map and never graduates" ||
+ws_run "$ledger" feature/large | grep -q -x -F "grant: no, large work gets a Wayfinder map and never graduates" ||
   fail "the ledger command reports a grant for large work"
 
 # The draft itself must pass: the build-ready check, and a critique that finds every
@@ -143,12 +144,12 @@ bash "$ledger" feature/large | grep -q -x -F "grant: no, large work gets a Wayfi
 policy granted yes
 ledger_of within approved approved approved edited overridden
 fresh unlinked
-bash "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-draft-unlinked.md" > /dev/null
+ws_run "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-draft-unlinked.md" > /dev/null
 still_needs_approval "build-ready check fails" "the build-ready check failed: the Ticket section is not filled"
 export TRACKER_DIR="$work/tickets-no-critique"
 tracker import "$seed" > /dev/null
 tracker set-labels 1 ready-for-spec size:small type:feature
-bash "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-small-draft.md" > /dev/null
+ws_run "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-small-draft.md" > /dev/null
 still_needs_approval "no critique" "spec-critic has not critiqued the spec"
 fresh one-unverifiable
 sed 's/^Verifiable criteria: 2 of 2$/Verifiable criteria: 1 of 2/' "$recorded/out-of-stock-small-draft-critique.md" |
@@ -156,15 +157,15 @@ sed 's/^Verifiable criteria: 2 of 2$/Verifiable criteria: 1 of 2/' "$recorded/ou
 still_needs_approval "newest critique finds one unverifiable" "Verifiable criteria: 1 of 2"
 # A critique of an older draft with another number of criteria does not count.
 fresh stale-critique
-bash "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-draft.md" > /dev/null
+ws_run "$activity/checks/write-spec.sh" 1 < "$recorded/out-of-stock-draft.md" > /dev/null
 still_needs_approval "stale critique" "does not find all 4 criteria verifiable"
 
 # Graduation applies only to a ticket on ready-for-spec.
 fresh not-on-spec
 tracker set-labels 1 ready-for-build size:small type:feature
-bash "$graduate" 1 > /dev/null 2>&1
+ws_run "$graduate" 1 > /dev/null 2>&1
 [ $? = 2 ] || fail "graduation of a ticket that is not on ready-for-spec did not exit 2"
-bash "$graduate" > /dev/null 2>&1
+ws_run "$graduate" > /dev/null 2>&1
 [ $? = 2 ] || fail "graduation without a ticket number did not exit 2"
 
 # The starting policy, which a person owns, grants nothing, and has one entry for each
@@ -186,7 +187,7 @@ grep -E '^[[:space:]]+grant:' "$starting" | grep -v -q -E 'grant: no$' && fail "
 [ -f "$activity/seed/spec-ledger.tsv" ] || fail "missing file: $activity/seed/spec-ledger.tsv"
 expect_category() {
   local category=$1 code=$2 line=$3 output
-  output=$(bash "$ledger" "$category" 2>&1)
+  output=$(ws_run "$ledger" "$category" 2>&1)
   [ $? = "$code" ] || fail "the prepared ledger for $category exited $?, expected $code: $output"
   printf '%s\n' "$output" | grep -q -x -F -- "$line" || fail "the prepared ledger for $category did not print '$line': $output"
 }
@@ -209,7 +210,7 @@ tr -d '\r' < "$activity/seed/spec-ledger.tsv" | awk -F '\t' '!/^#/ && $5 != "app
 
 # The table of every category lists them with their grant.
 unset GRADUATION_POLICY
-table=$(bash "$ledger")
+table=$(ws_run "$ledger")
 printf '%s\n' "$table" | grep -q -E '^bug/small +26 +21 +3 +2 +8% +yes +no$' || fail "the ledger table has no bug/small line: $table"
 
 # The lab: a person grants small bugs in the policy, and a small bug's draft graduates.
@@ -217,7 +218,7 @@ export GRADUATION_POLICY="$work/policy-lab.yml"
 sed '/^bug\/small:/,/^[^[:space:]]/ s/grant: no/grant: yes/' "$starting" > "$GRADUATION_POLICY"
 fresh lab
 tracker set-labels 1 ready-for-spec size:small type:bug
-output=$(bash "$graduate" 1 2>&1) || fail "a small bug did not graduate under the lab's policy: $output"
+output=$(ws_run "$graduate" 1 2>&1) || fail "a small bug did not graduate under the lab's policy: $output"
 [ "$(labels 1)" = "ready-for-build|size:small|type:bug" ] || fail "a small bug under the lab's policy ended on: $(labels 1)"
 fresh lab-feature
 still_needs_approval "small feature under the lab's policy" "the graduation policy grants no graduation to feature/small"

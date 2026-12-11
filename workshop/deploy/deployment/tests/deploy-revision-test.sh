@@ -12,6 +12,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 script=workshop/deploy/deployment/samples/deploy-revision.sh
 seed=workshop/deploy/deployment/seed
 handler=src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
@@ -110,6 +111,8 @@ project=$2
 cp "$(dirname "$project")/Application/Commands/CreateOrderDraftCommandHandler.cs" "$STUB_STATE/built-handler.cs"
 STUB
 chmod +x "$stubs"/*
+# pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
+for stub in "$stubs"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
 
 # The environment after provisioning: one revision, ordering-api--first, which
 # holds all traffic through the latest-revision rule Aspire leaves behind.
@@ -126,7 +129,10 @@ run() {
     shift
   done
   [ "${1:-}" = -- ] && shift
-  output=$(env PATH="$stubs:$PATH" STUB_STATE="$state" "${settings[@]}" bash "$script" "$@" 2>&1)
+  output=$(
+    [ "${#settings[@]}" -eq 0 ] || export "${settings[@]}"
+    PATH="$stubs:$PATH" STUB_STATE="$state" ws_run "$script" "$@" 2>&1
+  )
   code=$?
 }
 expect_code() {

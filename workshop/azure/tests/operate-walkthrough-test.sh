@@ -3,6 +3,7 @@
 # Optional) through its commands: the checkout revisions, the preventive monitor, and
 # one incident from the 5xx alert to the prevention ticket.
 # Run from anywhere: bash workshop/azure/tests/operate-walkthrough-test.sh
+# WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts instead (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
 # The tests need no Azure subscription, .NET or Docker. Stand-ins for az (stubs/az),
@@ -12,6 +13,7 @@
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -31,6 +33,8 @@ echo "dotnet $* handler=$revision" >> "$STUB_STATE/calls"
 [ -z "${STUB_PUBLISH_FAILS:-}" ] || exit 1
 STUB
 chmod +x "$work/bin"/*
+# pwsh on Windows does not run an extensionless stand-in: copy the PowerShell runner beside each one.
+for stub in "$work/bin"/*; do case $stub in *.ps1) ;; *) cp workshop/azure/tests/stubs/stand-in.ps1 "$stub.ps1" ;; esac; done
 export PATH="$work/bin:$PATH"
 export STUB_STATE="$work/state"
 export STUB_FIXTURES="$work/fixtures"
@@ -63,7 +67,7 @@ expect_call() {
 # An image of each revision goes to the registry ordering-api's image comes from,
 # tagged with the revision, built from that revision's handler. The handler is put back.
 reset
-run bash "$revision" build checkout-3
+run ws_run "$revision" build checkout-3
 expect_code 0 "build checkout-3"
 expect_line '^BUILT: acrworkshop\.azurecr\.io/ordering-api:checkout-3$' "build checkout-3"
 expect_call 'acr login .*--name acrworkshop' "build signs in to the registry"
@@ -73,19 +77,19 @@ grep -q 'containerapp update' "$STUB_STATE/calls" && fail "build checkout-3: it 
 
 # A failed publish still puts the handler back.
 reset
-run env STUB_PUBLISH_FAILS=1 bash "$revision" build checkout-2
+STUB_PUBLISH_FAILS=1 run ws_run "$revision" build checkout-2
 expect_code 1 "failed build"
 expect_line '^NOT BUILT' "failed build"
 [ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "failed build: the handler was not put back"
 
-run bash "$revision" build checkout-9
+run ws_run "$revision" build checkout-9
 expect_code 64 "build of a revision the checkpoint does not have"
 
 # --- checkout-revision.sh deploy ---
 
 # The first deploy creates the Container Apps revision from the image and gives it all traffic.
 reset
-run bash "$revision" deploy checkout-2 --timeout 5
+run ws_run "$revision" deploy checkout-2 --timeout 5
 expect_code 0 "deploy checkout-2"
 expect_line '^DEPLOYED: ordering-api--checkout-2 takes 100% of traffic' "deploy checkout-2"
 expect_call 'containerapp update .*--name ordering-api .*--image acrworkshop\.azurecr\.io/ordering-api:checkout-2 .*--revision-suffix checkout-2' "deploy creates the revision"
@@ -95,25 +99,25 @@ expect_call 'ingress traffic set .*--revision-weight ordering-api--checkout-2=10
 
 # Deploying the faulty revision moves every other revision to 0. Its deploy passes:
 # the one-product request answers 200.
-run bash "$revision" deploy checkout-3 --timeout 5
+run ws_run "$revision" deploy checkout-3 --timeout 5
 expect_code 0 "deploy checkout-3"
 expect_call 'ingress traffic set .*ordering-api--checkout-3=100 ordering-api--checkout-2=0' "deploy checkout-3 takes the traffic from checkout-2"
 
 # The walkthrough's probe, two products, gets a 5xx from it.
-run env ORDERING_API_URL=https://ordering-api.example.swedencentral.azurecontainerapps.io bash workshop/operate/mitigation/checks/checkout-probe.sh
+ORDERING_API_URL=https://ordering-api.example.swedencentral.azurecontainerapps.io run ws_run workshop/operate/mitigation/checks/checkout-probe.sh
 expect_code 1 "two-product probe on checkout-3"
 expect_line '^FAIL: POST /api/orders/draft answered 500' "two-product probe on checkout-3"
 
 # A second deploy of an existing revision activates it instead of creating it again.
 : > "$STUB_STATE/calls"
-run bash "$revision" deploy checkout-2 --timeout 5
+run ws_run "$revision" deploy checkout-2 --timeout 5
 expect_code 0 "deploy an existing revision"
 expect_call 'containerapp revision activate .*--revision ordering-api--checkout-2' "deploy an existing revision"
 grep -q 'containerapp update' "$STUB_STATE/calls" && fail "deploy an existing revision: it created the revision again"
 
 # An image that was never built: the revision cannot be created.
 reset
-run env STUB_UPDATE_FAILS=1 bash "$revision" deploy checkout-3 --timeout 5
+STUB_UPDATE_FAILS=1 run ws_run "$revision" deploy checkout-3 --timeout 5
 expect_code 1 "deploy without an image"
 expect_line '^NOT DEPLOYED' "deploy without an image"
 
@@ -122,50 +126,50 @@ expect_line '^NOT DEPLOYED' "deploy without an image"
 reset
 mkdir -p "$STUB_FIXTURES"
 cp workshop/operate/investigation/tests/azure-stand-in/*.json "$STUB_FIXTURES/"
-incident() { bash workshop/operate/incident.sh "$@"; }
+incident() { ws_run workshop/operate/incident.sh "$@"; }
 export ORDERING_API_URL=https://ordering-api.example.swedencentral.azurecontainerapps.io
 folder="$work/runs/azure-checkout-5xx"
 
 # Provisioning left checkout-2 with the traffic. The walkthrough deploys checkout-3.
-run bash "$revision" deploy checkout-2 --timeout 5
-run bash "$revision" deploy checkout-3 --timeout 5
+run ws_run "$revision" deploy checkout-2 --timeout 5
+run ws_run "$revision" deploy checkout-3 --timeout 5
 expect_code 0 "walkthrough: deploy checkout-3"
 
 # The probe fails, again and again.
 for attempt in 1 2 3; do
-  run bash workshop/operate/mitigation/checks/checkout-probe.sh
+  run ws_run workshop/operate/mitigation/checks/checkout-probe.sh
   expect_code 1 "walkthrough: probe $attempt on checkout-3"
 done
 
 # The alert arrives and opens the incident.
-run bash workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" alert
+run ws_run workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" alert
 expect_code 0 "walkthrough: read the alert"
 number=$(incident open "$folder")
 [ "$(incident labels "$number")" = ready-for-investigation ] || fail "walkthrough: the incident is not ready for investigation"
 
 # The agent reads the live telemetry and writes its diagnosis; here, a recorded one.
-run bash workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" requests --failed
+run ws_run workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" requests --failed
 expect_line '  checkout-3  POST /api/orders/draft  500  ' "walkthrough: the failing requests and their revision"
-run bash workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" exceptions
+run ws_run workshop/operate/investigation/checks/read-live-telemetry.sh "$folder" exceptions
 expect_line '  checkout-3  System\.NotImplementedException  ' "walkthrough: the exceptions and their revision"
-run bash workshop/operate/investigation/checks/diagnosis-check.sh "$number" "$STUB_FIXTURES/diagnosis.json"
+run ws_run workshop/operate/investigation/checks/diagnosis-check.sh "$number" "$STUB_FIXTURES/diagnosis.json"
 expect_line "^incident $number: ready-for-investigation -> rollback-proposed \\(restore checkout-2 on ordering-api\\)$" "walkthrough: diagnosis"
 
 # A person approves. The Azure rollback tool moves the traffic back.
 incident set-labels "$number" rollback-approved
-run bash workshop/operate/mitigation/checks/rollback-azure.sh "$number" --timeout 5
+run ws_run workshop/operate/mitigation/checks/rollback-azure.sh "$number" --timeout 5
 expect_line "^incident $number: rollback-approved -> rolled-back \\(checkout-2 on ordering-api\\)$" "walkthrough: rollback"
 
 # The same probe passes, through the unchanged recovery check.
-run bash workshop/operate/mitigation/checks/recovery-check.sh "$number"
+run ws_run workshop/operate/mitigation/checks/recovery-check.sh "$number"
 expect_line "^incident $number: rolled-back -> recovered$" "walkthrough: recovery"
 expect_line '^PASS: POST /api/orders/draft answered 200 .*"revision":"checkout-2"' "walkthrough: recovery"
 
 # The prevention ticket is filed in the tracker, on needs-triage, by the unchanged tracker write action.
-run bash workshop/operate/prevention-handoff/checks/file-follow-up.sh "$number" workshop/operate/prevention-handoff/tests/recorded/follow-up.json
+run ws_run workshop/operate/prevention-handoff/checks/file-follow-up.sh "$number" workshop/operate/prevention-handoff/tests/recorded/follow-up.json
 expect_line "^incident $number: recovered -> follow-up-filed \\(ticket [0-9]+ on needs-triage\\)$" "walkthrough: prevention ticket"
 ticket=$(printf '%s\n' "$output" | sed -n -E 's/.*\(ticket ([0-9]+) on needs-triage\)$/\1/p')
-[ -n "$ticket" ] && bash workshop/tracker/tracker.sh labels "$ticket" | grep -q -x needs-triage ||
+[ -n "$ticket" ] && ws_run workshop/tracker/tracker.sh labels "$ticket" | grep -q -x needs-triage ||
   fail "walkthrough: the tracker has no ticket $ticket on needs-triage"
 unset ORDERING_API_URL
 
@@ -174,7 +178,7 @@ unset ORDERING_API_URL
 # The monitor sends the prevention criterion's request, the Operate probe's basket of
 # two products, to the checkout endpoint every five minutes, and alerts when it fails.
 reset
-run bash workshop/azure/preventive-monitor.sh
+run ws_run workshop/azure/preventive-monitor.sh
 expect_code 0 "preventive monitor"
 expect_line '^MONITOR: checkout-probe sends the checkout probe to https://ordering-api\.example\.swedencentral\.azurecontainerapps\.io/api/orders/draft every 5 minutes; checkout-probe-failed alerts ag-checkout$' "preventive monitor"
 expect_call 'monitor app-insights web-test create .*--name checkout-probe .*--resource-group rg-software-factory-workshop .*--web-test-kind standard' "the monitor is a standard availability test"
@@ -192,7 +196,7 @@ cat > "$STUB_FIXTURES/availability.json" <<'JSON'
 {"tables":[{"name":"PrimaryResult","columns":[{"name":"timestamp","type":"datetime"},{"name":"location","type":"string"},{"name":"success","type":"string"},{"name":"message","type":"string"}],
 "rows":[["2026-12-11T10:20:03.1Z","West Europe","1","Passed"],["2026-12-11T10:19:41.7Z","North Europe","1","Passed"]]}]}
 JSON
-run bash workshop/azure/preventive-monitor.sh --status
+run ws_run workshop/azure/preventive-monitor.sh --status
 expect_code 0 "preventive monitor status"
 expect_line '^2026-12-11T10:20:03\.1Z  West Europe  passed  Passed$' "preventive monitor status"
 

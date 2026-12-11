@@ -9,6 +9,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -60,7 +61,7 @@ tracker show 1 | grep -q -x -F '## Acceptance criteria' || fail "seed: the ticke
 
 # The handoff command sets ready-for-review only when the ticket has a candidate.
 handoff() {
-  output=$(bash "$build/checks/handoff.sh" 1 "$@" 2>&1)
+  output=$(ws_run "$build/checks/handoff.sh" 1 "$@" 2>&1)
   code=$?
 }
 
@@ -136,7 +137,7 @@ handoff
 # three-part record. The escalation command replaces ready-for-build with escalate to
 # human and puts the record on the ticket.
 escalate() {
-  output=$(bash "$build/checks/escalate.sh" 1 "$@" 2>&1)
+  output=$(ws_run "$build/checks/escalate.sh" 1 "$@" 2>&1)
   code=$?
 }
 recorded=$build/tests/recorded
@@ -153,7 +154,7 @@ parts=$(printf '%s\n' "$ticket" | grep -E '^(What happened|What was tried|Decisi
 case "$ticket" in *"replace \`escalate to human\` with \`ready-for-build\`"*) ;; *) fail "escalate, recorded run: the record does not say how to resume" ;; esac
 case "$output" in *"ready-for-build -> escalate to human"*) ;; *) fail "escalate, recorded run: printed '$output'" ;; esac
 bash workshop/escalation/eligible.sh 1 implementation > /dev/null && fail "escalate: the escalated ticket is still eligible for implementation"
-bash "$build/checks/handoff.sh" 1 > /dev/null 2>&1
+ws_run "$build/checks/handoff.sh" 1 > /dev/null 2>&1
 [ "$?" = 2 ] || fail "escalate: the handoff command did not refuse the escalated ticket"
 
 # A person resumes by replacing escalate to human with ready-for-build.
@@ -186,7 +187,7 @@ printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$@" > "$COPILOT_ARGS"' > "$s
 export IMPLEMENT_COPILOT="bash $stub" COPILOT_ARGS="$work/copilot-args"
 implement() {
   rm -f "$COPILOT_ARGS"
-  output=$(bash "$build/samples/implement.sh" 1 2>&1)
+  output=$(ws_run "$build/samples/implement.sh" 1 2>&1)
   code=$?
 }
 

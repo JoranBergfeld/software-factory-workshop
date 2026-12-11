@@ -2,6 +2,8 @@
 
 This is the lab guide for the Release control activity of the [Deploy lane](../README.md). It is part of the optional Azure walkthrough, and the lane README has the walkthrough's numbered steps. Without Azure, follow the lane's [guided checkpoint](../README.md#guided-checkpoint).
 
+Steps 1 to 3 of the [lab](#lab) need no Azure, so you can start them at any time. Read [what this activity owns](#what-this-activity-owns) first for the rules the sample policy applies. Each step that runs a script shows the bash command first and the PowerShell 7 command after it.
+
 ## What this activity owns
 
 Release control decides how much exposure a deployed revision gets and applies the decision: widen, hold or roll back. It decides from the evidence that [rollout verification](../rollout-verification/README.md) collects, and nothing else.
@@ -33,16 +35,16 @@ Release control works on a ticket on `ready-for-deploy`. The rollout ends in one
 | Held | Stays open on `ready-for-deploy`, with a comment that says why. Running the rollout again goes on from the current exposure. |
 | A traffic change or rollback still failed after Deploy's retry limit, 1 in `workshop/escalation/limits.yml` | `escalate to human` replaces `ready-for-deploy`, with the record the [escalation contract](../../escalation/README.md) describes: what happened, what was tried and the decision needed. A person resumes the rollout by replacing `escalate to human` with `ready-for-deploy`. |
 
-The Markdown tracker records a closed ticket as `state: closed` in its front matter. `bash workshop/tracker/tracker.sh state <number>` prints it.
+The Markdown tracker records a closed ticket as `state: closed` in its front matter. `bash workshop/tracker/tracker.sh state <number>` or `pwsh workshop/tracker/tracker.ps1 state <number>` prints it.
 
 ## What the checkpoint provides
 
 | Path | What it is |
 | --- | --- |
-| `samples/release-policy.sh` | A working release policy, with the rules above. |
-| `samples/rollout.sh` | A working rollout command. It takes one ticket's revision through the traffic steps (default 10, 50, 100), collects evidence after each change, asks the release policy, applies the decision and records the outcome on the ticket. |
-| `tests/release-policy-test.sh` | Tests of the policy with the recorded evidence in `tests/recorded/`: healthy, failing, missing, inconclusive and another revision's. |
-| `tests/rollout-test.sh` | Tests of the rollout command and the ticket it leaves, with stand-ins for `az`, `dotnet` and `curl`. They also check that the two recorded runs still match. |
+| `samples/release-policy.sh`, `samples/release-policy.ps1` | A working release policy, with the rules above, in bash and in PowerShell. |
+| `samples/rollout.sh`, `samples/rollout.ps1` | A working rollout command, in bash and in PowerShell. It takes one ticket's revision through the traffic steps (default 10, 50, 100), collects evidence after each change, asks the release policy, applies the decision and records the outcome on the ticket. |
+| `tests/release-policy-test.sh` | Tests of both versions of the policy with the recorded evidence in `tests/recorded/`: healthy, failing, missing, inconclusive and another revision's. |
+| `tests/rollout-test.sh` | Tests of both versions of the rollout command and the ticket it leaves, with stand-ins for `az`, `dotnet` and `curl`. They also check that the two recorded runs still match. |
 | `tests/recorded/healthy-run.txt`, `tests/recorded/failing-run.txt` | The two walkthrough runs, recorded against the stand-ins, for the guided checkpoint. |
 
 ## Maturity steps
@@ -81,20 +83,28 @@ These steps are step 4 of the lane's walkthrough, for this activity's part. Step
    bash $policy --revision ordering-api--note $recorded/no-metrics.json; echo $?
    ```
 
+   ```powershell
+   $policy = 'workshop/deploy/release-control/samples/release-policy.ps1'
+   $recorded = 'workshop/deploy/release-control/tests/recorded'
+   pwsh $policy --revision ordering-api--note $recorded/healthy.json; $LASTEXITCODE
+   pwsh $policy --revision ordering-api--estimate $recorded/failing.json; $LASTEXITCODE
+   pwsh $policy --revision ordering-api--note $recorded/no-metrics.json; $LASTEXITCODE
+   ```
+
    You see `WIDEN` with exit code 0, `ROLL BACK` with 2 and `HOLD` with 1.
 
-2. With Copilot, build your own release policy as a Bash script that reads one evidence file with `jq`. Give Copilot the evidence format from the [rollout verification guide](../rollout-verification/README.md#what-this-activity-owns) and the three outcomes with their exit codes, and tell it that missing, inconclusive or another revision's evidence must hold. Decide your own limits. Put it in `workshop/deploy/release-control/` under a name of your choice.
+2. With Copilot, build your own release policy as a Bash script that reads one evidence file with `jq`, or as a PowerShell 7 script that reads it with `ConvertFrom-Json`. Give Copilot the evidence format from the [rollout verification guide](../rollout-verification/README.md#what-this-activity-owns) and the three outcomes with their exit codes, and tell it that missing, inconclusive or another revision's evidence must hold. Decide your own limits. Put it in `workshop/deploy/release-control/` under a name of your choice.
 
 3. Run your policy on every file in `tests/recorded/`, for the revision each one names and for another revision. Compare its decisions with the sample's. Where they differ, decide which one you want.
 
-4. With Copilot, build the rollout command around the three parts: the deployment script's `traffic` and `rollback` commands, your evidence collector and your policy. It must propose each traffic change and wait for approval, and it must change the ticket as the table under [State labels](#state-labels) says, through `workshop/tracker/tracker.sh`. Compare it with `samples/rollout.sh`.
+4. With Copilot, build the rollout command around the three parts: the deployment script's `traffic` and `rollback` commands, your evidence collector and your policy. It must propose each traffic change and wait for approval, and it must change the ticket as the table under [State labels](#state-labels) says, through `workshop/tracker/tracker.sh` or `workshop/tracker/tracker.ps1`. Compare it with `samples/rollout.sh` or `samples/rollout.ps1`.
 
 5. Go on with step 5 of the walkthrough.
 
 ## Extra work
 
 - Run the rollout for the second ticket with `--auto rollback`. The rollback is applied without asking, and the comment on the ticket says so. That is the second maturity step.
-- Run the tests with `bash workshop/deploy/release-control/tests/release-policy-test.sh` and write the same tests for your policy.
+- Run the tests with `bash workshop/deploy/release-control/tests/release-policy-test.sh` (add `WORKSHOP_SHELL=pwsh` in front to test the PowerShell version) and write the same tests for your policy.
 - Make the hold limited: after a set number of holds in a row on one ticket, escalate instead of holding again.
 
 ## Optional

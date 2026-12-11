@@ -9,6 +9,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -26,7 +27,7 @@ recorded=$classification/tests/recorded
 tool=$classification/samples/foundry-classify.sh
 definition=$classification/samples/foundry-classify.tool.json
 gate=$classification/checks/classification-gate.sh
-tracker() { bash workshop/tracker/tracker.sh "$@"; }
+tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 labels_of() { tracker labels 1 | paste -s -d '|' -; }
 
 # A fresh tracker with one seed imported and triaged with the triage lab's recording.
@@ -35,7 +36,7 @@ triaged() {
   export SIZE_LOG="$work/$1/predicted-vs-actual.tsv"
   mkdir -p "$work/$1"
   tracker import "$triage/seed/$2" > /dev/null
-  bash "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/$3" > /dev/null
+  ws_run "$triage/checks/triage-gate.sh" 1 "$triage/tests/recorded/$3" > /dev/null
 }
 
 # The tool definition parses, takes a ticket number, and its output schema is the
@@ -66,14 +67,14 @@ for case_ in "1-clear-bug.md|clear-bug.json|clear-bug.json|foundry-response-clea
   "3-cross-cutting-change.md|cross-cutting-change.json|cross-cutting-change.json|foundry-response-cross-cutting.json|ready-for-spec|type:chore|cross-cutting|size:large"; do
   IFS='|' read -r seed triage_recording agent_recording response expected <<< "$case_"
   triaged "agent-$seed" "$seed" "$triage_recording"
-  bash "$gate" 1 "$recorded/$agent_recording" > /dev/null
+  ws_run "$gate" 1 "$recorded/$agent_recording" > /dev/null
   agent_labels=$(labels_of)
   triaged "foundry-$seed" "$seed" "$triage_recording"
   out="$work/foundry-$seed/output.json"
-  output=$(bash "$tool" 1 --recorded "$recorded/$response" --out "$out" 2>&1)
+  output=$(ws_run "$tool" 1 --recorded "$recorded/$response" --out "$out" 2>&1)
   code=$?
   [ "$code" = 0 ] || fail "$seed: the tool exited $code: $output"
-  bash "$gate" 1 "$out" --agent classification-foundry > /dev/null 2>&1 || fail "$seed: the schema gate refused the tool's output"
+  ws_run "$gate" 1 "$out" --agent classification-foundry > /dev/null 2>&1 || fail "$seed: the schema gate refused the tool's output"
   [ "$(labels_of)" = "$expected" ] || fail "$seed: the Foundry path ends on '$(labels_of)', expected '$expected'"
   [ "$(labels_of)" = "$agent_labels" ] || fail "$seed: the Foundry path ends on '$(labels_of)', the agent path on '$agent_labels'"
   tracker show 1 | grep -q -x -F 'agent: classification-foundry' || fail "$seed: the provenance does not name classification-foundry"
@@ -82,24 +83,24 @@ done
 # The route comes from the routing rule, not from the model: a cross-cutting ticket
 # goes to spec even when the model predicts small.
 triaged small-cross 3-cross-cutting-change.md cross-cutting-change.json
-bash "$tool" 1 --recorded "$recorded/foundry-response-clear-bug.json" --out "$work/small-cross.json" > /dev/null 2>&1
+ws_run "$tool" 1 --recorded "$recorded/foundry-response-clear-bug.json" --out "$work/small-cross.json" > /dev/null 2>&1
 [ "$(jq -r .route "$work/small-cross.json" 2> /dev/null)" = spec ] || fail "small cross-cutting: the route is not spec"
-bash "$gate" 1 "$work/small-cross.json" > /dev/null 2>&1
+ws_run "$gate" 1 "$work/small-cross.json" > /dev/null 2>&1
 [ "$(labels_of)" = "ready-for-spec|type:chore|cross-cutting|size:small" ] || fail "small cross-cutting: labels are '$(labels_of)'"
 
 # A response whose content is not the decision is written as it is, and the schema
 # gate escalates it like any malformed output.
 triaged prose 1-clear-bug.md clear-bug.json
-bash "$tool" 1 --recorded "$recorded/foundry-response-prose.json" --out "$work/prose.json" > /dev/null 2>&1
+ws_run "$tool" 1 --recorded "$recorded/foundry-response-prose.json" --out "$work/prose.json" > /dev/null 2>&1
 [ "$?" = 1 ] || fail "prose: the tool did not exit 1"
-bash "$gate" 1 "$work/prose.json" > /dev/null 2>&1
+ws_run "$gate" 1 "$work/prose.json" > /dev/null 2>&1
 [ "$(labels_of)" = "escalate to human|type:bug" ] || fail "prose: labels are '$(labels_of)'"
 
 # --request prints the request it would send: the deployment as the model, the
 # ticket and the planning-poker examples in the messages, and the tool's output
 # schema as the response format. The key is not in it.
 triaged request 1-clear-bug.md clear-bug.json
-body=$(FOUNDRY_DEPLOYMENT=my-deployment FOUNDRY_API_KEY=secret-key bash "$tool" 1 --request 2>&1)
+body=$(FOUNDRY_DEPLOYMENT=my-deployment FOUNDRY_API_KEY=secret-key ws_run "$tool" 1 --request 2>&1)
 printf '%s' "$body" | jq -e '.model == "my-deployment"' > /dev/null 2>&1 || fail "request: the model is not the deployment"
 printf '%s' "$body" | jq -e '[.messages[].content] | join(" ") | contains("Catalog API returns 500 for a negative page index") and contains("PP-03")' > /dev/null 2>&1 ||
   fail "request: the messages do not hold the ticket and the planning-poker examples"
@@ -109,7 +110,7 @@ case "$body" in *secret-key*) fail "request: the key is in the request body" ;; 
 
 # Without the three variables and without --recorded, the tool names what is missing,
 # writes nothing and exits 2.
-output=$(bash "$tool" 1 --out "$work/none.json" 2>&1)
+output=$(ws_run "$tool" 1 --out "$work/none.json" 2>&1)
 code=$?
 [ "$code" = 2 ] || fail "no variables: the tool exited $code, expected 2"
 case "$output" in *FOUNDRY_ENDPOINT*FOUNDRY_API_KEY*FOUNDRY_DEPLOYMENT*) ;; *) fail "no variables: the tool printed '$output'" ;; esac
@@ -118,7 +119,7 @@ case "$output" in *FOUNDRY_ENDPOINT*FOUNDRY_API_KEY*FOUNDRY_DEPLOYMENT*) ;; *) f
 # A ticket that is not ready for classification is refused before any call.
 export TRACKER_DIR="$work/untriaged/tickets"
 tracker import "$triage/seed/1-clear-bug.md" > /dev/null
-bash "$tool" 1 --recorded "$recorded/foundry-response-clear-bug.json" --out "$work/untriaged.json" > /dev/null 2>&1
+ws_run "$tool" 1 --recorded "$recorded/foundry-response-clear-bug.json" --out "$work/untriaged.json" > /dev/null 2>&1
 [ "$?" = 2 ] || fail "untriaged: the tool did not exit 2"
 [ -e "$work/untriaged.json" ] && fail "untriaged: the tool wrote an output"
 

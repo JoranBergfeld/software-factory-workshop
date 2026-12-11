@@ -11,6 +11,7 @@
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
+. workshop/test-helpers.sh
 
 failures=0
 fail() {
@@ -43,11 +44,11 @@ fresh() {
   tracker import "$review/seed/vulnerable-change.md" > /dev/null
   tracker set-labels 1 ready-for-review
   printf -- '--- a/run-tests.sh\n+++ b/run-tests.sh\n@@ -1 +1,2 @@\n grep -q -x ok status || { echo "status says $(cat status), expected ok"; exit 1; }\n+echo tested\n' > "$work/$name.patch"
-  bash workshop/review/candidate.sh create 1 "$work/$name.patch" > /dev/null || fail "$name: could not create the candidate"
+  ws_run workshop/review/candidate.sh create 1 "$work/$name.patch" > /dev/null || fail "$name: could not create the candidate"
 }
 
 record() {
-  output=$(bash "$review/checks/record-findings.sh" 1 "$@" 2>&1)
+  output=$(ws_run "$review/checks/record-findings.sh" 1 "$@" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -99,7 +100,7 @@ record "$recorded/clean-change.json"
 policy="$work/policy.yml"
 printf 'required-checks: tests\nreview-findings: required\napprovals: 1\n' > "$policy"
 run_gate() {
-  output=$(bash "$review/checks/merge-gate.sh" 1 "$@" 2>&1)
+  output=$(ws_run "$review/checks/merge-gate.sh" 1 "$@" 2>&1)
   code=$?
   ticket=$(tracker show 1)
   labels=$(tracker labels 1 | paste -s -d '|' -)
@@ -108,8 +109,8 @@ last_provenance() {
   tracker show 1 | awk '/^```provenance$/ { block = ""; inside = 1; next } inside && /^```$/ { inside = 0; last = block; next } inside { block = block $0 "\n" } END { printf "%s", last }'
 }
 checked_and_approved() {
-  bash "$review/checks/run-checks.sh" 1 > /dev/null || fail "$1: the checks did not pass"
-  bash "$review/checks/approve.sh" 1 reviewer > /dev/null || fail "$1: approve.sh failed"
+  ws_run "$review/checks/run-checks.sh" 1 > /dev/null || fail "$1: the checks did not pass"
+  ws_run "$review/checks/approve.sh" 1 reviewer > /dev/null || fail "$1: approve.sh failed"
 }
 
 # One blocking finding holds the merge and sets ready-for-build, even with green

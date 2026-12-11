@@ -21,7 +21,7 @@ Reviews are kept in memory and are lost when the service stops. A database, sign
 
 ## How you will know it works
 
-Start eShop with `aspire start` at the repository root, then run `bash workshop/greenfield/checks/reviews-api-check.sh`. The check prints one line for each criterion below except the first, which you check in the dashboard.
+Start eShop with `aspire start` at the repository root, then run `bash workshop/greenfield/checks/reviews-api-check.sh`, or `pwsh workshop/greenfield/checks/reviews-api-check.ps1` from PowerShell. The check prints one line for each criterion below except the first, which you check in the dashboard.
 
 - [ ] The Aspire dashboard lists `reviews-api` with the other resources, and it reaches the Running state.
 - [ ] `GET http://localhost:5250/health` answers 200.

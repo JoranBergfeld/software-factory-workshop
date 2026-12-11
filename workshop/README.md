@@ -23,7 +23,8 @@ The core is 150 minutes, with an optional 30 minutes after it. The table is a pl
 ## Before the first lab
 
 1. Open the repository in the dev container. The definition is in `.devcontainer/`. Creating the container pulls eShop's container images into the Docker daemon that runs inside the container.
-2. Run preflight: `bash workshop/preflight/preflight.sh`. It prints one line per check and exits 0 when the container is fit for the labs. [workshop/preflight/README.md](preflight/README.md) describes each check and how to read a failure.
+2. Run workshop setup: ask Copilot to run workshop setup. The `workshop-setup` skill asks for your tracker, your git remote and your optional lanes, writes `workshop/config.yml` and runs preflight. To accept every default without Copilot, run `bash workshop/setup/setup.sh`. [workshop/setup/README.md](setup/README.md) describes each question and each field of the configuration.
+3. Run preflight again whenever you want to check the container: `bash workshop/preflight/preflight.sh`. It prints one line per check and exits 0 when the container is fit for the labs. [workshop/preflight/README.md](preflight/README.md) describes each check and how to read a failure.
 
 To start eShop yourself, run `aspire start` at the repository root. It prints the address of the Aspire dashboard, and the web app is at `http://localhost:5045`. `aspire stop` stops it. The Aspire CLI says that a newer version is available. Leave it as it is: eShop pins Aspire 17.0.0.
 
@@ -33,7 +34,7 @@ A row gets a link to its lab guide when the guide is added.
 
 | Lane | Lab | Folder |
 | --- | --- | --- |
-| | Workshop setup | `workshop/setup/` |
+| | Workshop setup | [workshop/setup/](setup/README.md) |
 | | Preflight | [workshop/preflight/](preflight/README.md) |
 | | Greenfield introduction | `workshop/greenfield/` |
 | Intake | Triage | [workshop/intake/triage/](intake/triage/README.md) |
@@ -91,7 +92,7 @@ docs/
 workshop/
   README.md            the arc, the time envelope, the index of labs, this layout
   run-tests.sh         runs every test under workshop/
-  config.yml           written by workshop setup
+  config.yml           written by workshop setup; see setup/README.md
   setup/               source of the workshop-setup skill
   preflight/
   tracker/             the local Markdown tracker and its tickets; see tracker/README.md
@@ -180,6 +181,7 @@ It runs each `*.sh` file directly inside a `tests/` folder, prints `PASS` or `FA
 | Markdown tracker | `bash workshop/tracker/tests/tracker-test.sh` |
 | Triage schema gate | `bash workshop/intake/triage/tests/triage-test.sh` |
 | Preflight | `bash workshop/preflight/tests/preflight-test.sh` |
+| Workshop setup | `bash workshop/setup/tests/setup-test.sh` |
 | Documents | `bash docs/tests/docs-test.sh` |
 | Deploy command | `bash workshop/deploy/deployment/tests/deploy-command-test.sh` |
 | Slides | `bash workshop/slides/tests/slides-test.sh` |

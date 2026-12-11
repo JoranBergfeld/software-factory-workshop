@@ -8,7 +8,12 @@
 #
 # Runs in parallel must not see each other's files. Each run gets its own temporary
 # folder through TMPDIR, TMP and TEMP, so mktemp and a script's default path under
-# the temporary folder are its own. A test writes only under its temporary folder:
+# the temporary folder are its own. XDG_CACHE_HOME points into that folder too: on
+# Linux and macOS, pwsh rewrites ~/.cache/powershell/StartupProfileData-NonInteractive
+# each time it exits, and pwsh processes of parallel runs that share the file can
+# corrupt it. A pwsh start that reads a corrupted copy aborts with "Stack overflow."
+# (exit 134) or fails to load an assembly (PowerShell/PowerShell#26528). Windows keeps that cache
+# under LOCALAPPDATA, which the runs still share. A test writes only under its temporary folder:
 # when the runs leave a file in the repository changed, added or removed, the
 # script names it and fails.
 #
@@ -42,8 +47,8 @@ run_one() {
     printf 'FAIL [%s] %s\n  FAIL: pwsh (PowerShell 7) is not installed\n' "$shell" "$test" > "$result"
     return
   fi
-  mkdir -p "$tmp"
-  if WORKSHOP_SHELL=$shell TMPDIR=$tmp TMP=$tmp TEMP=$tmp bash "$test" > "$log" 2>&1; then
+  mkdir -p "$tmp/cache"
+  if WORKSHOP_SHELL=$shell TMPDIR=$tmp TMP=$tmp TEMP=$tmp XDG_CACHE_HOME=$tmp/cache bash "$test" > "$log" 2>&1; then
     echo "PASS [$shell] $test" > "$result"
   else
     { echo "FAIL [$shell] $test"; sed 's/^/  /' "$log"; } > "$result"

@@ -1,3 +1,4 @@
+#Requires -Version 7
 # The Azure DevOps tracker, through the Azure DevOps REST API with curl. The PowerShell version of azure-devops.sh.
 # Dot-sourced by tracker.ps1, which sets $organization, $project and $token. The token is the
 # base64 of email:pat, which Azure DevOps takes as Basic authentication.

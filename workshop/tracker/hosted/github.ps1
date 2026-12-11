@@ -1,3 +1,4 @@
+#Requires -Version 7
 # The GitHub Issues tracker, through the gh CLI and GitHub's REST API. The PowerShell version of github.sh.
 # Dot-sourced by tracker.ps1, which sets $repository and $token. gh reads the token from GH_TOKEN.
 # A ticket number is the issue number. State labels are issue labels.

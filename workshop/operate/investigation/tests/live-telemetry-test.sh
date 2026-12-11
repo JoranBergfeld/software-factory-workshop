@@ -7,7 +7,7 @@
 #
 # The tests need no Azure subscription. The az stand-in in workshop/azure/tests/stubs/
 # answers Application Insights queries and the alerts API with the files in
-# azure-stand-in/, which are written by hand in the shape of those responses. They
+# workshop/operate/investigation/tests/stubs/, which are written by hand in the shape of those responses. They
 # are not recorded from a real run.
 
 set -u
@@ -27,7 +27,7 @@ cp workshop/azure/tests/stubs/az "$work/bin/" && chmod +x "$work/bin/az"
 ws_shim "$work/bin"
 export PATH="$work/bin:$PATH"
 export STUB_STATE="$work/state"
-export STUB_FIXTURES=workshop/operate/investigation/tests/azure-stand-in
+export STUB_FIXTURES=workshop/operate/investigation/tests/stubs
 export INCIDENTS_DIR="$work/incidents"
 export TRACKER_NOW=2026-12-11T09:50:00Z
 reader=workshop/operate/investigation/checks/read-live-telemetry.sh

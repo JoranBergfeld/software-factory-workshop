@@ -29,7 +29,7 @@ To investigate again, a person replaces `escalate to human` with `ready-for-inve
 | [checks/diagnosis-check.sh](checks/diagnosis-check.sh) | The diagnosis check |
 | [seed/checkout-5xx/](seed/checkout-5xx/) | Captured telemetry of the checkout incident: four 500s on `POST /api/orders/draft`, each with a `NotImplementedException`, all on `checkout-3` after its rollout closed |
 | [seed/inconclusive/](seed/inconclusive/) | Captured telemetry of the escalation case: slow 503s on both `checkout-2` and `checkout-3`, with no exception |
-| [tests/](tests/) | Recorded diagnoses and the test that runs the check on them, and the test of the live telemetry reader with hand-written Azure responses in `tests/azure-stand-in/` |
+| [tests/](tests/) | Recorded diagnoses and the test that runs the check on them, and the test of the live telemetry reader with hand-written Azure responses in `tests/stubs/` |
 
 Each script in `checks/` has a PowerShell 7 version beside it, `<name>.ps1`, which takes the same arguments and prints the same lines. Run it with `pwsh` in place of `bash`.
 

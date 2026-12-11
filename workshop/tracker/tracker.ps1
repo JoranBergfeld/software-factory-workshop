@@ -74,26 +74,13 @@ $labelField = 'labels'
 $storedAs = @{}
 $stateLabel = @{}
 $setting = @{}
-if (Test-Path -LiteralPath $config -PathType Leaf) {
-  $inLabels = $false
-  $inMap = $false
-  foreach ($line in (Split-Lines ((Read-Utf8 $config) -replace "`r", ''))) {
-    if ($line -cmatch '^[a-z-]+: [^\s]') {
-      $key = $line.Substring(0, $line.IndexOf(':'))
-      $setting[$key] = $line.Substring($key.Length + 2)
-    }
-    if ($line -cmatch '^[^\s#]') { $inLabels = ($line -ceq 'labels:'); $inMap = $false; continue }
-    if (-not $inLabels) { continue }
-    if ($line.StartsWith('  field: ', [StringComparison]::Ordinal)) {
-      $field = $line.Substring(9)
-      if ($field -cne 'none') { $labelField = $field }
-      continue
-    }
-    if ($line -ceq '  map:') { $inMap = $true; continue }
-    if ($line -cmatch '^  [^\s]') { $inMap = $false; continue }
-    if ($inMap -and $line -cmatch '^    "([^"]*)": "([^"]*)"$') {
-      $key = $Matches[1]
-      $value = $Matches[2]
+. (Join-Path $here '../setup/config.ps1')
+foreach ($entry in (Get-WorkshopConfigEntries $config)) {
+  $kind, $key, $value = $entry -split "`t", 3
+  switch -CaseSensitive ($kind) {
+    'setting' { $setting[$key] = $value }
+    'field' { $labelField = $key }
+    'map' {
       if ($value.Contains(',')) { Stop-Tracker "$config maps $key to a value with a comma: $value" }
       $storedAs[$key] = $value
       $stateLabel[$value] = $key

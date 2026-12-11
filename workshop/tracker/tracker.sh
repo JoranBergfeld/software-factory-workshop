@@ -38,6 +38,7 @@ die() {
 # to the value in that field, and state_label maps it back.
 label_field=labels
 declare -A stored_as=() state_label=() setting=()
+. "$here/../setup/config.sh"
 if [ -f "$config" ]; then
   while IFS=$'\t' read -r kind key value; do
     case "$kind" in
@@ -49,17 +50,7 @@ if [ -f "$config" ]; then
         state_label[$value]=$key
         ;;
     esac
-  done < <(tr -d '\r' < "$config" | awk '
-    /^[a-z-]+: [^[:space:]]/ { key = $0; sub(/:.*/, "", key); value = substr($0, length(key) + 3); print "setting\t" key "\t" value }
-    /^[^[:space:]#]/ { in_labels = ($0 == "labels:"); in_map = 0; next }
-    !in_labels { next }
-    /^  field: / { field = substr($0, 10); if (field != "none") print "field\t" field "\t"; next }
-    /^  map:$/ { in_map = 1; next }
-    /^  [^[:space:]]/ { in_map = 0; next }
-    in_map && /^    "[^"]*": "[^"]*"$/ {
-      line = substr($0, 6); split(line, parts, "\": \"")
-      sub(/"$/, "", parts[2]); print "map\t" parts[1] "\t" parts[2]
-    }')
+  done < <(ws_config_entries "$config")
 fi
 kind=${setting[tracker]:-markdown}
 case "$kind" in

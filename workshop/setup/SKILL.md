@@ -15,9 +15,9 @@ Ask them one at a time. Show the default and accept it when the participant just
 
 1. Which tracker holds your tickets?
    - `markdown`, the local Markdown tracker in `workshop/tracker/`. This is the default, and every lab runs on it.
-   - `github` for GitHub Issues.
-   - `azure-devops` for Azure DevOps Boards. Also ask for the organization name, the part after `https://dev.azure.com/`.
-   - `jira` for Jira Cloud.
+   - `github` for GitHub Issues. Also ask for the repository, written `owner/name`.
+   - `azure-devops` for Azure DevOps Boards. Also ask for the organization name, the part after `https://dev.azure.com/`, and the project name.
+   - `jira` for Jira Cloud. Also ask for the site, such as `contoso.atlassian.net`, and the project key, such as `ESHOP`.
 2. Where is your git remote?
    - `none`, local git only. This is the default.
    - `github` for a repository on GitHub.
@@ -39,7 +39,7 @@ Run this from the repository root with the answers. Leave out an option to take 
 bash workshop/setup/setup.sh --tracker <tracker> --remote <remote> --lanes <lane>,<lane>
 ```
 
-Add `--organization <name>` for the `azure-devops` tracker. With every default accepted, run `bash workshop/setup/setup.sh` with no options.
+Add the answers that say where the tickets are: `--repository <owner/name>` for `github`, `--organization <name> --project <name>` for `azure-devops`, and `--site <site> --project <KEY>` for `jira`. With every default accepted, run `bash workshop/setup/setup.sh` with no options.
 
 The script exits 2 and writes nothing when an answer cannot work, for example `hosted-review` without the `github` remote. Tell the participant what it printed and ask again.
 
@@ -50,7 +50,7 @@ Preflight is the script's last step, and on the first run in a new container it 
 Tell the participant:
 
 - what was recorded: the tracker, the remote and the optional lanes;
-- for a hosted tracker, that its label mapping is not available yet and the labs run on the Markdown tracker until it is, and the environment variable they have to set, as the script printed it;
+- for a hosted tracker, the field its state labels are stored in, the environment variable they have to set, as the script printed it, and the page `workshop/setup/<tracker>.md`, which says what the variable holds and what they need before the day;
 - the result of preflight. When it failed, give the `FAIL` lines and point to `workshop/preflight/README.md`, which says what to do for each.
 
 To change an answer later, run setup again. `workshop/setup/README.md` describes every question and every field of `workshop/config.yml`.

@@ -178,12 +178,121 @@ Run every command from the repository root in the dev container.
 
 The Markdown tracker is the default. If you chose a hosted tracker in workshop setup, step 10 still files into the Markdown tracker. To file into the hosted one, ask the agent to create the issue through the tracker's MCP server with the body of the Markdown ticket and the label `needs-triage`.
 
+## Optional
+
+### Azure walkthrough
+
+With an Azure subscription you can run the same incident against live signals. A real alert starts it, the agent reads live telemetry, and after recovery a preventive monitor runs the prevention criterion's request every five minutes. The incident record, the labels, the diagnosis check, the recovery check and the tracker write action are the ones from the lab. Two tools have Azure variants next to the local ones:
+
+| Tool | Local | Azure |
+| --- | --- | --- |
+| Telemetry reader | [investigation/checks/read-telemetry.sh](investigation/checks/read-telemetry.sh) reads captured telemetry | [investigation/checks/read-live-telemetry.sh](investigation/checks/read-live-telemetry.sh) reads the alert from Azure Monitor, the requests and exceptions from Application Insights and the revisions from Azure Container Apps, and writes them into the incident's telemetry folder |
+| Rollback tool | [mitigation/checks/rollback.sh](mitigation/checks/rollback.sh) rebuilds eShop with the known-good handler | [mitigation/checks/rollback-azure.sh](mitigation/checks/rollback-azure.sh) sends all traffic back to the known-good revision, which still exists in Azure |
+
+The sample agent picks the Azure variants when the incident's `alert.json` has `"source": "azure"`. Azure SRE Agent stays a reference here too: the walkthrough does not create one.
+
+The checkout probe is the lab's own, [mitigation/checks/checkout-probe.sh](mitigation/checks/checkout-probe.sh), pointed at Azure with `ORDERING_API_URL`. It sends a basket with two products, which `checkout-3` fails. The probe in `workshop/azure/` sends one product and passes on `checkout-3`, like the deploy command in the lab, so it does not show the fault.
+
+Run every command from the repository root in the dev container, signed in with `az login`.
+
+1. Before the day, provision the environment, as [workshop/azure/README.md](../azure/README.md) describes. Add `--alert-email <your address>` to receive the alert by email.
+
+   ```bash
+   bash workshop/azure/provision.sh --alert-email you@example.com
+   ```
+
+   You should see the steps `1/9` to `9/9` and a last line `PROVISIONED: ordering-api https://<address> in rg-software-factory-workshop. checkout-2 takes all traffic; checkout-3 is ready to deploy`.
+
+2. Point the checkout probe at Azure and run it on the known-good revision.
+
+   ```bash
+   export ORDERING_API_URL=$(bash workshop/azure/checkout-probe.sh --print-url)
+   bash workshop/operate/mitigation/checks/checkout-probe.sh
+   ```
+
+   You should see `PASS: POST /api/orders/draft answered 200` with `"total":25` and `"revision":"checkout-2"`.
+
+3. Deploy the faulty revision.
+
+   ```bash
+   bash workshop/azure/checkout-revision.sh deploy checkout-3
+   ```
+
+   You should see `creating ordering-api--checkout-3`, a `PASS` from the one-product probe on the new revision, and `DEPLOYED: ordering-api--checkout-3 takes 100% of traffic`. In the portal, `ordering-api` > Revisions and replicas shows `checkout-3` at 100 and `checkout-2` at 0.
+
+4. Run the checkout probe three times. This is the request that triggers the fault.
+
+   ```bash
+   for attempt in 1 2 3; do bash workshop/operate/mitigation/checks/checkout-probe.sh; done
+   ```
+
+   You should see three lines `FAIL: POST /api/orders/draft answered 500`. Three is the alert's threshold.
+
+5. Watch the alert arrive. It takes a few minutes: Application Insights receives the requests within about two minutes, and the alert rule looks every minute.
+
+   ```bash
+   bash workshop/operate/investigation/checks/read-live-telemetry.sh workshop/operate/runs/azure-checkout-5xx alert
+   ```
+
+   You should see `name: Checkout 5xx`, `severity: Sev2`, `firedAt:` a time a few minutes after step 4, and `source: azure`. `NO ALERT` means it has not fired yet; run the command again a minute later. The alert also arrives in two other places: the portal's Monitor > Alerts lists `checkout-5xx` as fired, and with `--alert-email` you get an email from Azure Monitor that names the rule `checkout-5xx` and the resource `appi-eshop`.
+
+6. Play the alert into an incident.
+
+   ```bash
+   bash workshop/operate/incident.sh open workshop/operate/runs/azure-checkout-5xx
+   ```
+
+   You should see the incident's number. `bash workshop/operate/incident.sh labels <n>` prints `ready-for-investigation`. The steps below call the number `<n>`.
+
+7. Activate the sample agent as in step 6 of the lab, if it is not active yet, and ask it: `Investigate incident <n>.`
+
+   You should see it run `read-live-telemetry.sh` with `alert`, `requests --failed`, `exceptions --operation <operation id>` and `revisions`. The failing requests are 500s on `POST /api/orders/draft`, each with a `System.NotImplementedException` under the same operation id, all on `checkout-3`, the revision with the traffic. It stops at `incident <n>: ready-for-investigation -> rollback-proposed (restore checkout-2 on ordering-api)`. The ids it cites are Application Insights ids: a 16-character request id and a GUID per exception.
+
+8. Approve the rollback.
+
+   ```bash
+   bash workshop/operate/incident.sh set-labels <n> rollback-approved
+   ```
+
+   You should see `incident.sh labels <n>` print `rollback-approved`.
+
+9. Ask the agent: `Mitigate incident <n>.`
+
+   You should see `incident <n>: rollback-approved -> rolled-back (checkout-2 on ordering-api)` from `rollback-azure.sh`, then `incident <n>: rolled-back -> recovered` and `PASS: POST /api/orders/draft answered 200` with `"revision":"checkout-2"` from the recovery check. The same probe that failed in step 4 passes. In the portal, `checkout-2` is back at 100.
+
+10. Ask the agent: `Hand off prevention for incident <n>.`
+
+    You should see `incident <n>: recovered -> follow-up-filed (ticket <m> on needs-triage)`, as in step 10 of the lab, and the ticket in the tracker you chose at setup. Its prevention criterion names `workshop/operate/mitigation/checks/checkout-probe.sh`.
+
+11. Put the preventive monitor in place and look at it.
+
+    ```bash
+    bash workshop/azure/preventive-monitor.sh
+    ```
+
+    You should see `MONITOR: checkout-probe sends the checkout probe to https://<address>/api/orders/draft every 5 minutes; checkout-probe-failed alerts ag-checkout`. After ten minutes, `bash workshop/azure/preventive-monitor.sh --status` prints one `passed` line per location and run, and the portal shows the test under `appi-eshop` > Availability.
+
+    The monitor is an Application Insights standard availability test. It sends the prevention criterion's request, the probe's basket of two products, from five locations every five minutes. When a revision that fails the criterion takes traffic, the test fails within one round and `checkout-probe-failed` alerts the same action group as `checkout-5xx`. It finds the failure after exposure. Holding a rollout before exposure widens is the job of Deploy's release control, in the [Deploy lane](../deploy/README.md). To see the monitor fire, deploy `checkout-3` again as in step 3, wait about ten minutes, and put `checkout-2` back with `bash workshop/azure/checkout-revision.sh deploy checkout-2`.
+
+12. After the workshop, tear the environment down.
+
+    ```bash
+    bash workshop/azure/teardown.sh
+    ```
+
+    You should see `TORN DOWN: rg-software-factory-workshop deleted`. It removes what steps 1 to 11 created in Azure, as [workshop/azure/README.md](../azure/README.md#tear-down) lists.
+
+No real run of this walkthrough has been made. The commands have run only against the stand-ins in the tests below, so the ids, times and portal views above are what the commands and the documentation say, not output copied from Azure.
+
 ## Tests
 
 | Test | Command |
 | --- | --- |
 | Investigation: the telemetry reader and the diagnosis check | `bash workshop/operate/investigation/tests/investigation-test.sh` |
+| Investigation on Azure: the live telemetry reader | `bash workshop/operate/investigation/tests/live-telemetry-test.sh` |
 | Mitigation: the probe, the rollback tool and the recovery check | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
+| Mitigation on Azure: the Azure rollback tool and the recovery check after it | `bash workshop/operate/mitigation/tests/rollback-azure-test.sh` |
 | Prevention handoff: the tracker write action | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |
+| The Azure walkthrough: the checkout revisions, one incident from the alert to the prevention ticket, and the preventive monitor | `bash workshop/azure/tests/operate-walkthrough-test.sh` |
 
-They need no model, no .NET and no Azure. The mitigation and prevention tests put stand-ins for `aspire` and `curl` on the `PATH`.
+They need no model, no .NET and no Azure. The mitigation and prevention tests put stand-ins for `aspire` and `curl` on the `PATH`, and the Azure tests a stand-in for `az`, [workshop/azure/tests/stubs/az](../azure/tests/stubs/az).

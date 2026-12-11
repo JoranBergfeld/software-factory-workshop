@@ -8,6 +8,14 @@ You respond to one incident from `workshop/operate/incidents/`. The person names
 
 Run every command from the repository root. Read the labels first with `bash workshop/operate/incident.sh labels <number>`, and do only the part of the work the current label starts.
 
+## On Azure
+
+An incident from the Azure walkthrough has `"source": "azure"` in the `alert.json` of its telemetry folder (`bash workshop/operate/incident.sh field <number> telemetry`). For such an incident use the Azure variants below. Everything else is the same.
+
+- In place of `read-telemetry.sh`, run `bash workshop/operate/investigation/checks/read-live-telemetry.sh` with the same arguments. It reads live data from Azure and writes it into the telemetry folder, so the diagnosis check sees what you saw. Cite only ids it printed.
+- In place of `rollback.sh`, run `bash workshop/operate/mitigation/checks/rollback-azure.sh <number>`.
+- Run the recovery check against the Azure address: `ORDERING_API_URL=$(bash workshop/azure/checkout-probe.sh --print-url) bash workshop/operate/mitigation/checks/recovery-check.sh <number>`.
+
 ## On `ready-for-investigation`: investigate
 
 Read the telemetry with the telemetry reader. It changes nothing.
@@ -89,5 +97,5 @@ The action adds the incident evidence, the mitigation and the recovery result to
 ## Never
 
 - Never edit the incident record or a ticket by hand, and never change a label. The commands above do that.
-- Never deploy a revision yourself with `deploy-revision.sh`. The rollback tool does, after approval.
+- Never deploy a revision yourself with `deploy-revision.sh` or `workshop/azure/checkout-revision.sh`, and never change traffic in Azure. The rollback tool does, after approval.
 - Never file a follow-up before the recovery check has passed.

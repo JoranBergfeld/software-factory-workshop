@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# A stand-in for the GitHub CLI. It answers the `gh api` calls the GitHub Issues tracker
+# makes, from issue files in $STAND_IN_STATE/github/<number>.json, like the REST API does.
+# It refuses a request whose GH_TOKEN is not $STAND_IN_GITHUB_TOKEN.
+set -u
+state="$STAND_IN_STATE/github"
+mkdir -p "$state"
+echo "gh $*" >> "$STAND_IN_STATE/requests"
+[ "${1:-}" = api ] || { echo "stand-in gh: only gh api is supported" >&2; exit 1; }
+shift
+method=GET input=""
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --method) method=$2; shift 2 ;;
+    --input) input=$2; shift 2 ;;
+    *) echo "stand-in gh: unknown option $1" >&2; exit 1 ;;
+  esac
+done
+endpoint=${1:-}
+if [ "${GH_TOKEN:-}" != "$STAND_IN_GITHUB_TOKEN" ]; then
+  echo '{"message":"Bad credentials","status":"401"}'
+  echo "gh: Bad credentials (HTTP 401)" >&2
+  exit 1
+fi
+body=""
+[ "$input" = - ] && body=$(cat)
+not_found() { echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+case "$method $endpoint" in
+  "GET repos/"*/*"/issues?state=all&per_page=1")
+    first=$(ls "$state" | grep -E '^[0-9]+\.json$' | sort -n | head -n 1)
+    if [ -n "$first" ]; then jq -c '[.]' "$state/$first"; else echo '[]'; fi
+    ;;
+  "GET repos/"*/*/issues/*)
+    number=${endpoint##*/}
+    [ -f "$state/$number.json" ] || not_found
+    cat "$state/$number.json"
+    ;;
+  "PUT repos/"*/*/issues/*/labels)
+    number=${endpoint%/labels}; number=${number##*/}
+    [ -f "$state/$number.json" ] || not_found
+    jq --argjson new "$body" '.labels = [$new.labels[] | {name: .}]' "$state/$number.json" > "$state/$number.new" &&
+      mv "$state/$number.new" "$state/$number.json"
+    jq '.labels' "$state/$number.json"
+    ;;
+  "POST repos/"*/*/issues/*/comments)
+    number=${endpoint%/comments}; number=${number##*/}
+    [ -f "$state/$number.json" ] || not_found
+    printf '%s\n' "$body" | jq -r '.body' >> "$state/$number.comments"
+    echo '{"id":1}'
+    ;;
+  *) not_found ;;
+esac

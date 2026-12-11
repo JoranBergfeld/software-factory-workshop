@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Stand-in for the Azure CLI in the tests of the Azure Operate walkthrough.
+# It keeps a small model of ordering-api on Azure Container Apps in $STUB_STATE:
+#   revisions   one line per Container Apps revision: <name> <created time>
+#   traffic     one line per revision with traffic: <name> <weight>
+#   served-revision, served-faulty   which checkout revision answers, read by the curl stand-in
+#                                    in workshop/operate/mitigation/tests/stubs/curl
+# Application Insights and the alerts API answer with the files in $STUB_FIXTURES:
+#   requests.json, exceptions.json (query results) and alerts.json (fired alerts).
+# Every call is appended to $STUB_STATE/calls, on one line.
+printf 'az %s\n' "$(printf '%s' "$*" | tr '\n' ' ')" >> "$STUB_STATE/calls"
+args=" $* "
+value_of() {
+  previous=""
+  for argument in "$@"; do
+    [ "$previous" = "$FLAG" ] && { printf '%s' "$argument"; return; }
+    previous=$argument
+  done
+}
+fqdn=ordering-api.example.swedencentral.azurecontainerapps.io
+registry=acrworkshop.azurecr.io
+
+# Points the curl stand-in at the revision that takes all traffic.
+serve() {
+  revision=${1#ordering-api--}
+  echo "$revision" > "$STUB_STATE/served-revision"
+  if [ "$revision" = checkout-3 ]; then touch "$STUB_STATE/served-faulty"; else rm -f "$STUB_STATE/served-faulty"; fi
+}
+
+case "$1 ${2:-} ${3:-} ${4:-}" in
+  "account show "*)
+    case "$args" in *" --query id "*) echo 00000000-0000-0000-0000-000000000001 ;; esac
+    ;;
+  "containerapp show "*)
+    case "$args" in
+      *"containers[0].image"*) echo "$registry/ordering-api:aspire-20261210" ;;
+      *environmentId*) echo "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/Microsoft.App/managedEnvironments/aca-env" ;;
+      *) echo "$fqdn" ;;
+    esac
+    ;;
+  "containerapp revision show "*)
+    name=$(FLAG=--revision value_of "$@")
+    grep -q "^$name " "$STUB_STATE/revisions" 2> /dev/null || { echo "ERROR: revision $name not found" >&2; exit 3; }
+    case "$args" in *properties.fqdn*) echo "$name.example.swedencentral.azurecontainerapps.io" ;; *) echo "$name" ;; esac
+    ;;
+  "containerapp revision activate "*) ;;
+  "containerapp revision list "*)
+    [ -e "$STUB_STATE/revisions" ] || { echo '[]'; exit 0; }
+    while read -r name created; do
+      weight=$(awk -v n="$name" '$1 == n { print $2 }' "$STUB_STATE/traffic" 2> /dev/null)
+      printf '{"name":"%s","properties":{"createdTime":"%s","active":true,"trafficWeight":%s}}\n' "$name" "$created" "${weight:-0}"
+    done < "$STUB_STATE/revisions" | jq -s '.'
+    ;;
+  "containerapp update "*)
+    [ -z "${STUB_UPDATE_FAILS:-}" ] || { echo "ERROR: image not found" >&2; exit 1; }
+    suffix=$(FLAG=--revision-suffix value_of "$@")
+    name=ordering-api--$suffix
+    grep -q "^$name " "$STUB_STATE/revisions" 2> /dev/null && { echo "ERROR: revision $name already exists" >&2; exit 1; }
+    echo "$name 2026-12-11T09:30:12Z" >> "$STUB_STATE/revisions"
+    ;;
+  "containerapp ingress traffic show")
+    [ -e "$STUB_STATE/traffic" ] || { echo '[{"latestRevision":true,"weight":100}]'; exit 0; }
+    awk '{ printf "{\"revisionName\":\"%s\",\"weight\":%s}\n", $1, $2 }' "$STUB_STATE/traffic" | jq -s '.'
+    ;;
+  "containerapp ingress traffic set")
+    : > "$STUB_STATE/traffic.new"
+    collecting=""
+    for argument in "$@"; do
+      case "$argument" in
+        --revision-weight) collecting=1; continue ;;
+        --*) collecting="" ;;
+      esac
+      if [ -n "$collecting" ]; then
+        name=${argument%=*} weight=${argument##*=}
+        [ "$name" = latest ] && continue
+        [ "$weight" = 0 ] || echo "$name $weight" >> "$STUB_STATE/traffic.new"
+        [ "$weight" = 100 ] && serve "$name"
+      fi
+    done
+    mv "$STUB_STATE/traffic.new" "$STUB_STATE/traffic"
+    ;;
+  "monitor app-insights query "*)
+    query=$(FLAG=--analytics-query value_of "$@")
+    case "$query" in
+      requests*) cat "$STUB_FIXTURES/requests.json" ;;
+      exceptions*) cat "$STUB_FIXTURES/exceptions.json" ;;
+      availabilityResults*) cat "$STUB_FIXTURES/availability.json" ;;
+      *) echo "az stand-in: unexpected query: $query" >&2; exit 99 ;;
+    esac
+    ;;
+  "monitor app-insights component show"*)
+    case "$args" in
+      *" --query id "*) echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/components/appi-eshop ;;
+      *" --query location "*) echo swedencentral ;;
+    esac
+    ;;
+  "monitor action-group show"*) echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/actionGroups/ag-checkout ;;
+  "monitor app-insights web-test"* | "monitor metrics alert"*) ;;
+  "rest --method get "*)
+    if [ -e "$STUB_FIXTURES/alerts.json" ] && [ -z "${STUB_NO_ALERT:-}" ]; then cat "$STUB_FIXTURES/alerts.json"; else echo '{"value":[]}'; fi
+    ;;
+  "acr login "*) ;;
+  *) echo "az stand-in: unexpected command: $*" >&2; exit 99 ;;
+esac

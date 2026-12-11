@@ -9,7 +9,7 @@ Intake is a chain of two activities.
 | Activity | Starts on | Sets | Lab guide |
 | --- | --- | --- | --- |
 | Triage | `needs-triage` | `ready-for-classification` and `type:<type>`, plus `cross-cutting` when it is; or `needs-info` | [triage/](triage/README.md) |
-| Classification | `ready-for-classification` | a size label, then `ready-for-build` or `ready-for-spec` | `classification/` |
+| Classification | `ready-for-classification` | a size label, then `ready-for-build` or `ready-for-spec` | [classification/](classification/README.md) |
 
 ## State labels
 
@@ -26,3 +26,5 @@ Priority is not part of Intake's output. A person sets it.
 ## Shared assets
 
 The tickets live in the [Markdown tracker](../tracker/README.md).
+
+The [predicted-versus-actual log](classification/predicted-vs-actual.tsv) is in the classification folder. A size override appends to it, and Specification appends its resizes to the same file.

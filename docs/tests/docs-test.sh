@@ -96,10 +96,12 @@ for lane in $lanes; do
   [ -d "workshop/$lane" ] && { [ -f "workshop/$lane/README.md" ] || fail "missing lane README: workshop/$lane/README.md"; }
 done
 
-# The triage lab guide has a subsection for each of its four maturity steps.
-for step in baseline decoration augmentation graduation; do
-  tr -d '\r' 2> /dev/null < workshop/intake/triage/README.md | grep -q -i -E "^### [0-9. ]*$step" ||
-    fail "workshop/intake/triage/README.md has no subsection for the $step maturity step"
+# The triage and classification lab guides have a subsection for each of their four maturity steps.
+for guide in workshop/intake/triage/README.md workshop/intake/classification/README.md; do
+  for step in baseline decoration augmentation graduation; do
+    tr -d '\r' 2> /dev/null < "$guide" | grep -q -i -E "^### [0-9. ]*$step" ||
+      fail "$guide has no subsection for the $step maturity step"
+  done
 done
 
 # The workshop README names the one command that runs every test under workshop/.

@@ -1,0 +1,6 @@
+{
+  "size": "large",
+  "route": "spec",
+  "examples": ["PP-08", "PP-10"],
+  "rationale": "Six services, the event bus and ServiceDefaults change together. PP-08 and PP-10 touched the same shared code and were sized large."
+}

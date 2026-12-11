@@ -1,7 +1,7 @@
 name: Workshop tests
 
 # Runs every test under workshop/ and the document tests. No test calls a model.
-# See "Checks and tests" in workshop/README.md.
+# See "Checks and tests" in workshop/MAINTAINERS.md.
 
 on:
   push:

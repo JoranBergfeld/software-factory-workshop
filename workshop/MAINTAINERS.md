@@ -208,3 +208,4 @@ Every row of the table below also runs against the PowerShell versions with `WOR
 | Operate: mitigation | `bash workshop/operate/mitigation/tests/mitigation-test.sh` |
 | Operate: prevention handoff | `bash workshop/operate/prevention-handoff/tests/prevention-handoff-test.sh` |
 | Instructor demonstration: Intake runner and workflow lint | `bash workshop/demo/tests/demo-test.sh` |
+| Instructor demonstration: Specification, Build and Review runner, policies and workflows | `bash workshop/demo/tests/lanes-test.sh` |

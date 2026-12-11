@@ -1,0 +1,9 @@
+[
+  { "timestamp": "2026-12-11T09:24:40Z", "id": "req-9d01", "operationId": "op-62b0", "service": "ordering-api", "revision": "checkout-2", "endpoint": "POST /api/orders/draft", "resultCode": 503, "durationMs": 30012, "basketItems": 1 },
+  { "timestamp": "2026-12-11T09:27:03Z", "id": "req-9d02", "operationId": "op-62b1", "service": "ordering-api", "revision": "checkout-2", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 46, "basketItems": 2 },
+  { "timestamp": "2026-12-11T09:52:31Z", "id": "req-9d03", "operationId": "op-62b2", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 43, "basketItems": 1 },
+  { "timestamp": "2026-12-11T10:08:14Z", "id": "req-9d04", "operationId": "op-62b3", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 503, "durationMs": 30008, "basketItems": 1 },
+  { "timestamp": "2026-12-11T10:09:47Z", "id": "req-9d05", "operationId": "op-62b4", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 503, "durationMs": 30011, "basketItems": 2 },
+  { "timestamp": "2026-12-11T10:10:20Z", "id": "req-9d06", "operationId": "op-62b5", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 51, "basketItems": 2 },
+  { "timestamp": "2026-12-11T10:11:39Z", "id": "req-9d07", "operationId": "op-62b6", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 503, "durationMs": 30010, "basketItems": 1 }
+]

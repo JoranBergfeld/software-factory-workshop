@@ -1,0 +1,26 @@
+# The risk paths. A person owns this file: an agent reads it and never edits it.
+# A person changes it with a commit to main. The risk assessment reads it from the
+# candidate's base, so a candidate cannot change the list it is measured against.
+# See the Optional section of workshop/review/review/README.md.
+#
+# A candidate that changes a file on one of these paths is high risk, whatever else
+# is true of it, and a high-risk candidate never merges without a person's approval.
+# One pattern per line. * matches any characters, slashes included.
+
+# Authentication and identity
+src/Identity.API/*
+*Authentication*
+*Authorization*
+
+# Payments
+src/PaymentProcessor/*
+*Payment*
+
+# Database migrations
+*/Migrations/*
+
+# The files people own in Review and in the escalation contract
+workshop/review/review/checks/risk-paths.txt
+workshop/review/review/checks/merge-policy.yml
+workshop/review/coverage.yml
+workshop/escalation/limits.yml

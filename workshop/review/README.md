@@ -67,4 +67,6 @@ The C# compiler stops an interpolated string passed straight to `FromSqlRaw`: eS
 
 The tickets live in the [Markdown tracker](../tracker/README.md). The round limit is in [limits.yml](../escalation/limits.yml), which a person owns. The diff-coverage threshold is in [coverage.yml](coverage.yml), which a person owns too: only a person changes it, with a commit to `main`, and the coverage check fails a candidate that changes it.
 
+The risk-path list is [review/checks/risk-paths.txt](review/checks/risk-paths.txt), which a person owns. The optional risk assessment reads it from the candidate's base.
+
 The shared review instructions are active in `.github/instructions/review.instructions.md`, and every Copilot surface reads them there. A person owns them. The sample they start from is [review/samples/review.instructions.md](review/samples/review.instructions.md).

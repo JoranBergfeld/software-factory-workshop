@@ -16,3 +16,9 @@ review-findings: required
 
 # How many people must approve the candidate's revision. At least 1.
 approvals: 1
+
+# Optional: one category, <type>/<size>, that merges without approval when the risk
+# assessment recorded its risk within auto-merge-risk, low or medium. A high-risk
+# candidate never merges without approval. See the Optional section of the lab guide.
+# auto-merge: bug/small
+# auto-merge-risk: low

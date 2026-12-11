@@ -57,6 +57,11 @@ The round limit is the `review` entry in [limits.yml](../../escalation/limits.ym
 | [tests/review-test.sh](tests/review-test.sh) | The test of the runner and the gate. It uses a throwaway repository and runs no dotnet. |
 | [tests/checks-test.sh](tests/checks-test.sh) | The test of the two sample checks. It runs diff-cover, and reads CodeQL's output from [tests/recorded/](tests/recorded/) instead of running CodeQL. |
 | [tests/findings-test.sh](tests/findings-test.sh) | The test of the findings check and of the gate reading findings. It reads the agent's findings from [tests/recorded/](tests/recorded/) and calls no model. |
+| [samples/assess-risk.sh](samples/assess-risk.sh) | The sample risk assessment, for the Optional section. It becomes active in `checks/`. |
+| [checks/risk-paths.txt](checks/risk-paths.txt) | The risk-path list. A person owns it. |
+| [hosted-github.md](hosted-github.md) | The same loop on a GitHub-hosted repository |
+| [hosted-azure-repos.md](hosted-azure-repos.md) | The same loop on Azure Repos |
+| [tests/risk-test.sh](tests/risk-test.sh) | The test of the risk assessment and of the gate's auto-merge rules |
 
 The coverage run, the scan and the seeded changes use eShop's Catalog API, the service the lab works on. The Catalog functional tests reference `Microsoft.Testing.Extensions.CodeCoverage`, the test platform's coverage extension, so that the coverage check can ask them for Cobertura.
 
@@ -90,6 +95,8 @@ The policy has three rules, one per line:
 | `review-findings: required` | Whether the review agent's findings must be recorded for the revision before it merges: `required` or `optional`. Without the rule they are optional. A blocking finding that is recorded sends the ticket back to Build either way. |
 | `approvals: 1` | How many people must approve the revision. It must be 1 or more. |
 
+Two more rules are for the [Optional](#optional) section. `auto-merge: bug/small` names one category, a `type:` and a `size:` label, that merges without approval when its risk is within `auto-merge-risk: low` (or `medium`). Without `auto-merge-risk`, the risk must be low. The gate refuses `auto-merge-risk: high`: a high-risk candidate never merges without approval.
+
 `checks/merge-policy.yml` is the policy the gate reads. It ships with comments only, and the gate exits 2 on it and changes nothing until you write the rules in it in part 3 of the lab. `samples/merge-policy.yml` is a complete policy, with the three rules above. The gate reads it only when you name it with `--policy`.
 
 The gate refuses a policy with any other rule, such as `waive: tests`, and changes nothing. A person owns the policy file. An agent reads it and does not edit it.
@@ -105,7 +112,7 @@ The gate refuses a policy with any other rule, such as `waive: tests`, and chang
 | 2 | Nothing changed: a wrong command, a ticket not eligible for review, no candidate, or a policy the gate cannot use |
 | 3 | Held, and nothing changed: the checks have not run on the current revision, a required check did not run, the policy requires findings and none are recorded for the current revision, or approvals are missing. The gate prints which. |
 
-It merges in the folder where `main` is checked out, or in a temporary checkout of `main` when no folder has it. Every decision leaves a provenance comment from `merge-gate` with the decision, the candidate and revision, the check results, the review (`review: 2 findings, 1 blocking`, or `review: not recorded`), the approvers, the SHA-256 digest of the policy, the round, the labels before and after and, on a merge, the merge commit.
+It merges in the folder where `main` is checked out, or in a temporary checkout of `main` when no folder has it. Every decision leaves a provenance comment from `merge-gate` with the decision, the candidate and revision, the check results, the review (`review: 2 findings, 1 blocking`, or `review: not recorded`), the risk (`risk: low`, or `risk: not assessed`), the approvers, the SHA-256 digest of the policy, the round, the labels before and after and, on a merge, the merge commit.
 
 When it returns a ticket to Build for a blocking finding, its comment lists each blocking finding with the agent, the dimension, the file and line and the message, and then the findings that do not block.
 
@@ -208,7 +215,7 @@ Progression criteria: the override rate is low, and few problems escape for a ri
 
 ### 3. Graduation
 
-A human-owned policy merges a graduated category of change without human approval. The category is the risk of the diff. A change to a risk path, such as authentication, payments or a database migration, always counts as high and never merges without approval. Failed checks and blocking findings still hold the merge. The lab does not build this step: the gate always asks for at least one approval.
+A human-owned policy merges a graduated category of change without human approval. The category is a type and a size, such as small bugs, and graduation also depends on the risk of the diff. A change to a risk path, such as authentication, payments or a database migration, always counts as high and never merges without approval. Failed checks and blocking findings still hold the merge. Risk does not change how a change is reviewed: every candidate gets the same checks and the same review. It decides only whether a person must approve. The core lab does not build this step, and the [Optional](#optional) section does.
 
 Progression criteria: graduation is the last step. An escaped problem, a revert or an incident, demotes the category.
 
@@ -343,3 +350,84 @@ The commands use tickets 5, 6 and 7. Use the numbers the imports print.
 
 - Commit a change to `candidate/5` after you approve it, and see the gate hold until the checks run again, the findings are recorded again and someone approves the new revision.
 - Read the provenance blocks on the ticket and match the `policy:` digest with `sha256sum workshop/review/review/checks/merge-policy.yml`.
+
+### Graduation by risk
+
+This part builds the graduation step. Graduation in Review depends on the risk of the diff. A risk assessment reads the candidate's diff and records a risk level on the ticket:
+
+| Risk | When |
+| --- | --- |
+| high | The candidate changes a file on a risk path, whatever else is true of it |
+| medium | It changes more than 100 lines, or a binary file |
+| low | Anything else |
+
+The risk paths are in `workshop/review/review/checks/risk-paths.txt`, one pattern per line, in which `*` matches any characters, slashes included. The checkpoint lists authentication (`src/Identity.API/*`), payments (`src/PaymentProcessor/*` and any path with `Payment` in it), database migrations (`*/Migrations/*`) and the files people own in Review, the list itself included. A person owns the list and changes it with a commit to `main`. No agent edits it. The assessment reads it from the candidate's base, the `main` side, so a candidate cannot take its own path off the list.
+
+Risk does not change how a candidate is reviewed. It decides only whether the policy's one auto-merge category may merge without a person's approval. A failed check or a blocking finding holds every candidate, whatever its risk.
+
+1. Activate the risk assessment and read the list.
+
+   ```bash
+   cp workshop/review/review/samples/assess-risk.sh workshop/review/review/checks/
+   grep -v -E '^(#|$)' workshop/review/review/checks/risk-paths.txt
+   ```
+
+   You should see the patterns of the list, starting with `src/Identity.API/*`.
+
+2. Name the category that merges without approval. Add two rules to `workshop/review/review/checks/merge-policy.yml` and commit the file to `main`:
+
+   ```
+   auto-merge: bug/small
+   auto-merge-risk: low
+   ```
+
+   You should see `git log -1 --oneline` name your commit. Try `auto-merge-risk: high` once: the gate prints `a high-risk candidate never merges without approval` and exits 2.
+
+3. Play the trigger on a low-risk small bug, and do not approve it. Build the candidate by hand, as Build would: one line added to eShop's README, a file no check measures. The imported ticket only carries the labels here, and its text does not matter. The commands use ticket 8.
+
+   ```bash
+   bash workshop/tracker/tracker.sh import workshop/review/review/seed/clean-change.md
+   bash workshop/tracker/tracker.sh set-labels 8 ready-for-review type:bug size:small
+   git switch -c candidate/8 main
+   echo "The workshop copy of eShop." >> README.eshop.md
+   git commit -a -m "Ticket 8: a line in the eShop README"
+   git switch main
+   bash workshop/review/review/checks/run-checks.sh 8
+   cp workshop/review/review/tests/recorded/clean-change.json workshop/tracker/runs/8-review.json
+   bash workshop/review/review/checks/record-findings.sh 8 workshop/tracker/runs/8-review.json
+   bash workshop/review/review/checks/assess-risk.sh 8
+   bash workshop/review/review/checks/merge-gate.sh 8
+   ```
+
+   You should see `risk low` from the assessment, with 1 changed line and no risk path. The gate prints `ready-for-review -> ready-for-deploy` and ends with `without approval: bug/small, risk low`. Its provenance has `approvals: none`, `risk: low` and `auto-merge: bug/small, risk low`.
+
+4. Play the trigger on a small bug that touches a risk path. Build the candidate by hand, as Build would. The commands use ticket 9.
+
+   ```bash
+   bash workshop/tracker/tracker.sh import workshop/review/review/seed/clean-change.md
+   bash workshop/tracker/tracker.sh set-labels 9 ready-for-review type:bug size:small
+   git switch -c candidate/9 main
+   echo "// Reviewed for the workshop." >> src/Identity.API/Program.cs
+   git commit -a -m "Ticket 9: a comment in Identity.API"
+   git switch main
+   bash workshop/review/review/checks/run-checks.sh 9
+   cp workshop/review/review/tests/recorded/clean-change.json workshop/tracker/runs/9-review.json
+   bash workshop/review/review/checks/record-findings.sh 9 workshop/tracker/runs/9-review.json
+   bash workshop/review/review/checks/assess-risk.sh 9
+   bash workshop/review/review/checks/merge-gate.sh 9; echo "exit code $?"
+   ```
+
+   You should see `risk high` and the line `src/Identity.API/Program.cs is on the risk path src/Identity.API/*`. The gate holds the candidate with `exit code 3` and says that `bug/small` merges without approval up to risk low, and `candidate/9` is risk high. It holds it with `auto-merge-risk: medium` too. Approve it with `approve.sh`, and the gate merges it as in the core lab.
+
+5. See a failed check hold a low-risk small bug. Repeat step 3 with ticket 10 and the branch `candidate/10`, and run the checks with a test command that fails: `REVIEW_TESTS_COMMAND=false bash workshop/review/review/checks/run-checks.sh 10`. Record the findings, assess the risk and run the gate.
+
+   You should see `tests: failed`, `risk low`, then `ready-for-review -> ready-for-build`. The category and the risk let the gate skip the approval, and nothing skips a failed check.
+
+### The same loop on a hosted repository
+
+Two guides map the loop onto a hosted git provider. The same instruction file, `.github/instructions/review.instructions.md`, steers Copilot code review on both.
+
+- [hosted-github.md](hosted-github.md): Copilot code review requested by a ruleset on every pull request, GitHub Actions for the checks, and code scanning with CodeQL from GitHub Advanced Security.
+- [hosted-azure-repos.md](hosted-azure-repos.md): Copilot code review requested by a branch policy, Azure Pipelines for the checks, and GitHub Advanced Security for Azure DevOps.
+
+Neither guide was run against a real repository. Each says so in its last section.

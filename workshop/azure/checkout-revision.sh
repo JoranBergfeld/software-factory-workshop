@@ -12,9 +12,9 @@
 #   --subscription <id>      default $AZURE_SUBSCRIPTION_ID, else the Azure CLI's current one
 #   --timeout <seconds>      how long deploy waits for the revision to answer (default 300)
 #
-# build   copies the revision over the Ordering API's checkout handler, publishes an
-#         image of the Ordering API tagged <revision> to the registry that ordering-api's
-#         image comes from, and puts the handler back. It creates no revision.
+# build   copies the revision over app/js/checkout.js, builds an image of the static
+#         shop tagged <revision> in the registry that ordering-api's image comes from,
+#         and puts the file back. There is no compile step. It creates no revision.
 # deploy  makes the Container Apps revision ordering-api--<revision> take all traffic.
 #         It creates the revision from the image on first use and activates it after that.
 #         Each revision it creates names itself in its telemetry (service.version) and sends
@@ -33,8 +33,7 @@ set -u
 cd "$(dirname "$0")/../.." || exit 1
 here=workshop/azure
 app=ordering-api
-project=src/Ordering.API/Ordering.API.csproj
-handler=${ORDERING_HANDLER_PATH:-src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs}
+handler=${SHOP_CHECKOUT_PATH:-${ORDERING_HANDLER_PATH:-app/js/checkout.js}}
 
 resource_group=${AZURE_RESOURCE_GROUP:-rg-software-factory-workshop}
 subscription=${AZURE_SUBSCRIPTION_ID:-}
@@ -51,7 +50,7 @@ revision=$2
 shift 2
 case "$action" in build | deploy) ;; *) usage ;; esac
 case "$revision" in '' | *[!a-z0-9-]*) usage ;; esac
-[ -f "workshop/operate/revisions/$revision.cs" ] || {
+[ -f "workshop/operate/revisions/$revision.js" ] || {
   echo "$0: workshop/operate/revisions/ has no revision $revision" >&2
   usage
 }
@@ -91,11 +90,11 @@ if [ "$action" = build ]; then
   backup=$(mktemp)
   cp "$handler" "$backup"
   trap 'cp "$backup" "$handler"; rm -f "$backup"' EXIT
-  cp "workshop/operate/revisions/$revision.cs" "$handler"
+  cp "workshop/operate/revisions/$revision.js" "$handler"
   echo "building $target"
   if ! az acr login --name "${server%%.*}" "${subscription_only[@]}" ||
-    ! dotnet publish "$project" -c Release -t:PublishContainer \
-      -p:ContainerRegistry="$server" -p:ContainerRepository="$repository" -p:ContainerImageTag="$revision"; then
+    ! az acr build --registry "${server%%.*}" --image "$repository:$revision" \
+      --file app/container.Dockerfile . "${scope[@]}"; then
     echo "NOT BUILT: $target. The output above says why."
     exit 1
   fi

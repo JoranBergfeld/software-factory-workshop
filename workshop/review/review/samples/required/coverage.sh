@@ -38,16 +38,16 @@ command -v diff-cover > /dev/null || {
 COVERAGE_DIR=$(mktemp -d)
 export COVERAGE_DIR
 trap 'rm -rf "$COVERAGE_DIR"' EXIT
-command=${REVIEW_COVERAGE_COMMAND:-'dotnet test --project tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj --coverage --coverage-output-format cobertura --results-directory "$COVERAGE_DIR"'}
-if [ -z "${REVIEW_COVERAGE_COMMAND:-}" ] && ! command -v dotnet > /dev/null; then
-  echo "The coverage check needs dotnet, and dotnet is not installed."
+command=${REVIEW_COVERAGE_COMMAND:-'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=/dev/stdout --test-reporter-destination="$COVERAGE_DIR/lcov.info" app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js'}
+if [ -z "${REVIEW_COVERAGE_COMMAND:-}" ] && ! command -v node > /dev/null; then
+  echo "The coverage check needs node, and node is not installed."
   exit 1
 fi
 echo "running: $command"
 bash -c "$command" || { echo "The coverage run failed."; exit 1; }
 
 reports=()
-while IFS= read -r report; do reports+=("$report"); done < <(find "$COVERAGE_DIR" -name '*.cobertura.xml' -type f | sort)
+while IFS= read -r report; do reports+=("$report"); done < <(find "$COVERAGE_DIR" \( -name '*.cobertura.xml' -o -name 'lcov.info' \) -type f | sort)
 if [ "${#reports[@]}" -eq 0 ]; then
   echo "The coverage run wrote no Cobertura file under its results folder."
   exit 1

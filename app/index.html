@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="banner">
+    <h1>Shop</h1>
+    <p>A small catalog you can run in a browser.</p>
+    <p class="basket-count">Basket: <span id="basket-count">0</span></p>
+    <button type="button" id="checkout-button">Checkout</button>
+  </header>
+  <main>
+    <form class="filters" action="#" onsubmit="return false">
+      <label>Name <input id="search" type="search" autocomplete="off"></label>
+      <label>Max price <input id="max-price" type="number" min="0" step="1"></label>
+    </form>
+    <section id="catalog" aria-label="Catalog"></section>
+    <section id="basket" aria-label="Basket"></section>
+    <section id="checkout" aria-label="Checkout">
+      <h2>Checkout</h2>
+      <div id="order-summary"></div>
+    </section>
+    <section id="orders" aria-label="Orders"></section>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

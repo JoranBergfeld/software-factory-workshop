@@ -1,28 +1,14 @@
-diff --git a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
-index 1549a80..2473389 100644
---- a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
-+++ b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
-@@ -24,6 +24,7 @@ public record OrderDraftDTO
- {
-     public IEnumerable<OrderItemDTO> OrderItems { get; init; }
-     public decimal Total { get; init; }
-+    public string DeliveryEstimate { get; init; }
- 
-     public static OrderDraftDTO FromOrder(Order order)
-     {
-@@ -38,9 +39,14 @@ public record OrderDraftDTO
-                 Units = oi.Units,
-                 ProductName = oi.ProductName
-             }),
--            Total = order.GetTotal()
-+            Total = order.GetTotal(),
-+            DeliveryEstimate = EstimateDelivery(order)
-         };
-     }
-+
-+    // The delivery estimate service is not wired up yet.
-+    private static string EstimateDelivery(Order order) =>
-+        throw new InvalidOperationException("No delivery estimate service is configured");
+--- a/app/js/checkout.js	2026-12-11 15:38:28.730892115 +0000
++++ b/app/js/checkout.js	2026-12-11 15:47:05.361847371 +0000
+@@ -19,6 +19,11 @@
+     orderItems,
+     total,
+     deliveryFee: deliveryFee(total),
++    deliveryEstimate: estimateDelivery(),
+     revision,
+   };
  }
- 
- public record OrderItemDTO
++
++function estimateDelivery() {
++  throw new Error("No delivery estimate service is configured");
++}

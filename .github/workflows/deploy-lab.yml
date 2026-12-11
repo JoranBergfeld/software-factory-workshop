@@ -1,7 +1,8 @@
 name: Deploy lab
 
-# Runs the tests of the Deployment lab's sample command inside the workshop dev
-# container. See workshop/deploy/deployment/README.md.
+# Runs the tests of the Deployment lab's sample command. The command publishes
+# the shop snapshot. The tests use stand-ins and need no browser.
+# See workshop/deploy/deployment/README.md.
 
 on:
   push:
@@ -9,17 +10,13 @@ on:
       - main
       - 'integration/**'
     paths:
-      - '.devcontainer/**'
+      - 'app/**'
       - 'workshop/deploy/**'
-      - 'aspire.config.json'
-      - 'src/Ordering.API/Apis/OrdersApi.cs'
       - '.github/workflows/deploy-lab.yml'
   pull_request:
     paths:
-      - '.devcontainer/**'
+      - 'app/**'
       - 'workshop/deploy/**'
-      - 'aspire.config.json'
-      - 'src/Ordering.API/Apis/OrdersApi.cs'
       - '.github/workflows/deploy-lab.yml'
   workflow_dispatch:
 
@@ -32,23 +29,14 @@ concurrency:
 
 jobs:
   deploy-command:
-    name: Test the deploy command in the dev container
+    name: Test the deploy command
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      # Creating the container pulls eShop's container images, which need several GB.
-      - name: Free disk space on the runner
-        run: |
-          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL
-          df -h /
-
-      - name: Build the dev container and run the tests in it
-        uses: devcontainers/ci@v0.3
-        with:
-          push: never
-          runCmd: bash workshop/deploy/deployment/tests/deploy-command-test.sh
+      - name: Run the deploy command tests
+        run: bash workshop/deploy/deployment/tests/deploy-command-test.sh

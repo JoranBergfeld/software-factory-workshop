@@ -118,7 +118,7 @@ case "$1 ${2:-} ${3:-}" in
 esac
 STUB
 
-cat > "$stubs/dotnet" <<'STUB'
+cat > "$stubs/shop-image" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB

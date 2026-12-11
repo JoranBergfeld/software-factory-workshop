@@ -54,7 +54,7 @@ $repository = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).ProviderPat
 Set-Location $repository
 if ($env:DEPLOY_REPOSITORY) { $repository = $env:DEPLOY_REPOSITORY }
 $app = if ($env:DEPLOY_APP) { $env:DEPLOY_APP } else { 'ordering-api' }
-$project = 'src/Ordering.API/Ordering.API.csproj'
+$project = 'app/js/checkout.js'
 $sourceRevision = 'HEAD'
 $resourceGroup = if ($env:AZURE_RESOURCE_GROUP) { $env:AZURE_RESOURCE_GROUP } else { 'rg-software-factory-workshop' }
 $subscription = if ($env:AZURE_SUBSCRIPTION_ID) { $env:AZURE_SUBSCRIPTION_ID } else { '' }
@@ -160,10 +160,10 @@ switch ($command) {
     }
 
     $changeName = if ($change) { Split-Path -Leaf $change } else { '' }
-    if ($app -ceq 'ordering-api' -and $sourceRevision -ceq 'HEAD') {
-      Write-Line "2/4 building the Ordering API$(if ($change) { " with $changeName" })"
+    if ($app -ceq 'ordering-api' -and $sourceRevision -ceq 'HEAD' -and $project -ceq 'app/js/checkout.js') {
+      Write-Line "2/4 packing the shop$(if ($change) { " with $changeName" })"
     } else {
-      Write-Line "2/4 building $project at $sourceRevision$(if ($change) { " with $changeName" })"
+      Write-Line "2/4 packing $project at $sourceRevision$(if ($change) { " with $changeName" })"
     }
     $sourceDir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory $sourceDir | Out-Null
@@ -203,9 +203,11 @@ switch ($command) {
         exit 3
       }
       $built = $false
-      if (Test-Tool dotnet 'the .NET SDK') {
-        dotnet publish "$sourceDir/$project" -c Release -t:PublishContainer `
-          "-p:ContainerRegistry=$server" "-p:ContainerRepository=$app" "-p:ContainerImageTag=$suffix" | Write-Through
+      if (Get-Command shop-image -CommandType Application, ExternalScript -ErrorAction SilentlyContinue) {
+        shop-image $sourceDir $project | Write-Through
+        $built = $LASTEXITCODE -eq 0
+      } else {
+        az acr build --registry $registry --image "${app}:$suffix" --file app/container.Dockerfile $sourceDir | Write-Through
         $built = $LASTEXITCODE -eq 0
       }
       if (-not $built) {

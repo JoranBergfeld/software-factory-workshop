@@ -2,29 +2,21 @@
 
 This page is for people who change the workshop materials. Participants start at the [workshop README](README.md). The words used here are defined in the [glossary](../GLOSSARY.md).
 
-## The eShop snapshot
+## The sample application
 
-The sample application is a copy of [dotnet/eShop](https://github.com/dotnet/eShop) at one commit. It takes up the repository root: `src/`, `tests/`, `e2e/`, the solution files and the rest of what upstream has there. The commit is:
+The sample application is the shop in `app/`. `app/index.html` is the page. `app/js/` holds the modules: catalog, basket, checkout, orders and the visual-fault flag. `node --test app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js` runs the logic tests. There is no build and no transpilation.
 
-```
-f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd
-```
+`node app/serve.mjs` copies `app/` into `.shop-publish` and serves that copy at `http://localhost:5045/`. An edit is not visible until `node app/publish.mjs` refreshes the copy. That is the deploy step. `SHOP_SNAPSHOT=0` serves `app/` directly. Opening `app/index.html` in a browser does not use the server and needs no Node.
 
-The commit is dated 2026-11-30. The copy does not follow upstream. Every file is at the path upstream has it, with these exceptions:
+`app/js/fault.js` exports `visualFault`. It ships `false`. A deployed revision sets it to `true`, or a shopper opens the page with `?fault=checkout`. Either one blanks the checkout panel and writes a console error. The Operate probe is `workshop/operate/mitigation/checks/visual-smoke.sh`, which runs Playwright against `SHOP_URL` when `npm install` has put Playwright in `node_modules`. The same failure is also `POST /api/orders/draft` on the static server: `checkout-3` throws for a basket with more than one product, and the server answers 500. GitHub Pages deploys `app/` with no build step, in `.github/workflows/pages.yml`. Pages does not run `serve.mjs`, so the draft route exists only on `serve.mjs`. The visual smoke is the check that works against Pages.
 
-- eShop's `README.md` is [README.eshop.md](../README.eshop.md), because this repository has a `README.md` of its own.
-- The six files in `.github/workflows/` and `.github/dependabot.yml` are left out. They would run on this repository's pull requests.
-- `.gitattributes` has a block of workshop lines at its end. The block starts with a comment that says so. `.gitignore` is eShop's, unchanged.
+The Operate revisions are `workshop/operate/revisions/checkout-1.js`, `checkout-2.js` and `checkout-3.js`. `deploy-revision.sh` copies one over `app/js/checkout.js` and publishes the snapshot.
 
-Two eShop files are changed for the Deployment lab. `aspire.config.json` turns Aspire's watch mode off, and `src/Ordering.API/Apis/OrdersApi.cs` lets `POST /api/orders/draft` answer without a sign-in. The [lab guide](deploy/deployment/README.md#what-the-checkpoint-provides) says why.
+[LICENSE](../LICENSE) is the MIT licence for this repository.
 
-Two eShop files are changed for the Review lab. `Directory.Packages.props` and `tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj` add `Microsoft.Testing.Extensions.CodeCoverage` 18.12.0 to the Catalog functional tests, so that the diff-coverage check can ask them for Cobertura. The [lab guide](review/review/README.md#the-diff-coverage-check) describes the check.
+The dev container has Node.js, PowerShell 7, the CodeQL CLI with its JavaScript queries, and Playwright's Chromium. It does not install a .NET SDK. The host needs an editor that opens dev containers.
 
-[LICENSE](../LICENSE) is eShop's MIT licence and covers the snapshot.
-
-eShop pins the .NET SDK in `global.json` (11.0.100, rolling forward to the newest 11.0 feature band) and Aspire 17.0.0 in `aspire.config.json`. The dev container installs both. The host needs a container runtime and an editor that opens dev containers.
-
-The [workshop README](README.md#eshop-the-sample-application) gives participants the hands-on scope.
+The [workshop README](README.md#shop-the-sample-application) gives participants the hands-on scope.
 
 ## Repository layout
 
@@ -42,10 +34,11 @@ docs/
   agents/              active agents; empty in the checkpoint
   skills/              active skills; workshop-setup is installed from the start
   instructions/        shared review instructions
-  workflows/           CI for the workshop materials
+  workflows/           CI for the workshop materials, and GitHub Pages for the shop
+app/                   the shop: index.html, styles.css and js/
 workshop/
   README.md            for participants: the aim, how to work through it, the index of labs, the time envelope
-  MAINTAINERS.md       for maintainers: the eShop snapshot, this layout, the checks and tests
+  MAINTAINERS.md       for maintainers: the shop, this layout, the checks and tests
   run-tests.sh         runs every test under workshop/, once with each shell
   test-helpers.sh      ws_run, which runs a script's bash or PowerShell version
   config.yml           written by workshop setup; see setup/README.md
@@ -75,7 +68,7 @@ workshop/
   demo/                the instructor demonstration
 ```
 
-The eShop snapshot's files and folders sit at the root next to these.
+The shop's files sit in `app/` next to these.
 
 Every lane folder has a `README.md` that says what the lane owns, lists its activities, and names the state labels it consumes and sets. An asset that serves several activities of one lane lives in the lane folder.
 
@@ -85,7 +78,7 @@ A folder that would be empty is left out, so a folder appears in the repository 
 
 ### File names that git ignores
 
-eShop's `.gitignore` applies to the whole repository. Among other names, it ignores files named `*.log` or `.env` and folders named `log`, `logs`, `release`, `releases`, `debug`, `bin`, `obj`, `artifacts` or `node_modules`. A workshop file with one of those names, or inside a folder with one, is not committed. `workshop/deploy/release-control/` is not affected. `git check-ignore -v <path>` shows the rule that ignores a path.
+`.gitignore` ignores `node_modules/`, `.shop-publish/`, `.env`, `playwright-report/` and `test-results/`. `git check-ignore -v <path>` shows the rule that ignores a path.
 
 ### Line endings
 
@@ -129,7 +122,7 @@ Every script under `workshop/` and `.devcontainer/` has two versions in the same
 - write UTF-8 without a byte order mark and end lines with LF. PowerShell on Windows ends the lines it writes to the console with CRLF, so a `.ps1` writes each line with an explicit LF, such as ``[Console]::Out.Write("$line`n")``;
 - call other workshop scripts through the version in their own shell: a `.ps1` runs `tracker.ps1`, never `bash tracker.sh`.
 
-A `.ps1` starts with `#Requires -Version 7`. When a tool it needs is missing, such as Docker, the Aspire CLI or the CodeQL CLI, it fails with a line that names the tool. Preflight's checks do the same on a Windows host.
+A `.ps1` starts with `#Requires -Version 7`. When a tool it needs is missing, such as Node or the CodeQL CLI, it fails with a line that names the tool. Preflight's checks do the same on a Windows host.
 
 These scripts have no PowerShell version:
 
@@ -139,13 +132,12 @@ These scripts have no PowerShell version:
 | `workshop/run-tests.sh` | Runs the tests, which are Bash. It starts each test file once per shell. |
 | `workshop/test-helpers.sh` | Sourced by the tests, which are Bash. |
 | `.devcontainer/check-tools.sh` | A build script of the dev container. CI runs it inside the Linux image before it publishes the image. |
-| `.devcontainer/load-eshop-images.sh` | A build script of the dev container. It runs as the container's `onCreateCommand`, inside the Linux container. |
 
 `workshop/preflight/tests/powershell-versions-test.sh` fails when a script outside this table has no `.ps1` beside it.
 
 One `.ps1` has no Bash version: `workshop/review/common.ps1`. The PowerShell versions of the Build and Review scripts dot-source it, and it is not run on its own. It defines `Write-Line` and `Write-ErrorLine`, which write a line that ends in LF, `Invoke-Program`, which runs a program found on the `PATH` and returns its exit code and output, and `Invoke-Workshop`, which runs another workshop script's `.ps1` in a new PowerShell process. The Bash versions need no such file, because Bash does these things itself. The other areas' `.ps1` files define the few helpers they use at their top.
 
-The dev container has Bash, PowerShell 7, `jq`, `git` and `curl`, so a check in either shell runs with nothing added. It also has Python and Node.js, for the tools that need them, but no check depends on them. A check that reads JSON, such as agent output, reads it with `jq` in its Bash version and with `ConvertFrom-Json` in its PowerShell version.
+The dev container has Bash, PowerShell 7, `jq`, `git`, `curl` and Node.js. A check that reads JSON, such as agent output, reads it with `jq` in its Bash version and with `ConvertFrom-Json` in its PowerShell version. The shop's logic tests and `app/serve.mjs` run on Node. Opening `app/index.html` does not.
 
 Two sample checks in Review call a tool of their own: the diff-coverage check runs diff-cover, which is written in Python, and the security scan runs the CodeQL CLI. The dev container image has both. The test of those checks runs diff-cover and not CodeQL. CI runs the tests on a runner, outside the image, so it installs diff-cover with `pipx` first.
 

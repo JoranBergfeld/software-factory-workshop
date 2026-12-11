@@ -43,7 +43,7 @@ set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 repository=${DEPLOY_REPOSITORY:-$(pwd)}
 app=${DEPLOY_APP:-ordering-api}
-project=src/Ordering.API/Ordering.API.csproj
+project=app/js/checkout.js
 source_revision=HEAD
 resource_group=${AZURE_RESOURCE_GROUP:-rg-software-factory-workshop}
 subscription=${AZURE_SUBSCRIPTION_ID:-}
@@ -125,10 +125,10 @@ case "$command" in
       exit 3
     fi
 
-    if [ "$app" = ordering-api ] && [ "$source_revision" = HEAD ]; then
-      echo "2/4 building the Ordering API${change:+ with $(basename "$change")}"
+    if [ "$app" = ordering-api ] && [ "$source_revision" = HEAD ] && [ "$project" = app/js/checkout.js ]; then
+      echo "2/4 packing the shop${change:+ with $(basename "$change")}"
     else
-      echo "2/4 building $project at $source_revision${change:+ with $(basename "$change")}"
+      echo "2/4 packing $project at $source_revision${change:+ with $(basename "$change")}"
     fi
     source_dir=$(mktemp -d)
     trap 'rm -rf "$source_dir"' EXIT
@@ -147,9 +147,13 @@ case "$command" in
       echo "NOT DEPLOYED: could not sign in to the container registry in $resource_group"
       exit 3
     fi
-    if ! dotnet publish "$source_dir/$project" -c Release -t:PublishContainer \
-      -p:ContainerRegistry="$server" -p:ContainerRepository="$app" -p:ContainerImageTag="$suffix"; then
-      echo "NOT DEPLOYED: the build of $image failed. Its output above says why."
+    if command -v shop-image > /dev/null 2>&1; then
+      if ! shop-image "$source_dir" "$project"; then
+        echo "NOT DEPLOYED: the image $image was not built. Its output above says why."
+        exit 3
+      fi
+    elif ! az acr build --registry "$registry" --image "$app:$suffix" --file app/container.Dockerfile "$source_dir"; then
+      echo "NOT DEPLOYED: the image $image was not built. Its output above says why."
       exit 3
     fi
 

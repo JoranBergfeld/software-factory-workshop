@@ -9,7 +9,7 @@
           "semanticVersion": "2.27.6",
           "rules": [
             {
-              "id": "cs/sql-injection",
+              "id": "js/xss",
               "defaultConfiguration": {
                 "enabled": true,
                 "level": "error"
@@ -20,20 +20,20 @@
       },
       "results": [
         {
-          "ruleId": "cs/sql-injection",
+          "ruleId": "js/xss",
           "message": {
-            "text": "This query depends on [this ASP.NET Core routing endpoint.](1)."
+            "text": "Untrusted data is inserted as HTML."
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "src/Catalog.API/Apis/CatalogApi.cs",
+                  "uri": "app/js/catalog.js",
                   "uriBaseId": "%SRCROOT%",
                   "index": 0
                 },
                 "region": {
-                  "startLine": 103,
+                  "startLine": 53,
                   "startColumn": 62,
                   "endColumn": 65
                 }

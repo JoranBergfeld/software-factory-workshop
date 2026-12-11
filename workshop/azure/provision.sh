@@ -44,7 +44,7 @@ cd "$(dirname "$0")/../.." || exit 1
 here=workshop/azure
 tag=workshop=software-factory-workshop
 app=ordering-api
-insights=appi-eshop
+insights=appi-shop
 action_group=ag-checkout
 alert_rule=checkout-5xx
 roles=('Container Apps Contributor' AcrPush 'Monitoring Reader' 'Log Analytics Reader')
@@ -95,11 +95,14 @@ if ! az group create --name "$resource_group" --location "$location" --tags "$ta
   exit 3
 fi
 
-echo "2/9 aspire deploy (eShop to Azure Container Apps; this takes several minutes)"
-if ! Azure__SubscriptionId=$subscription Azure__Location=$location \
-  Azure__ResourceGroup=$resource_group Azure__CredentialSource=AzureCli \
-  aspire deploy --non-interactive; then
-  echo "NOT PROVISIONED: aspire deploy failed. Its output above says why."
+echo "2/9 building the shop image and creating the container app (no compile step)"
+registry_name=acrswworkshop
+if ! az acr create --name "$registry_name" --sku Basic --location "$location" "${scope[@]}" --output none ||
+  ! az containerapp env create --name aca-env --location "$location" "${scope[@]}" --output none ||
+  ! az acr build --registry "$registry_name" --image "$app:base" --file app/container.Dockerfile . "${scope[@]}" ||
+  ! az containerapp create --name "$app" --environment aca-env \
+    --image "$registry_name.azurecr.io/$app:base" --target-port 8080 --ingress external "${scope[@]}" --output none; then
+  echo "NOT PROVISIONED: the shop image was not built. Its output above says why."
   exit 3
 fi
 
@@ -145,7 +148,7 @@ fi
 echo "6/9 Application Insights: requests and exceptions of each revision"
 workspace=$(az_value monitor log-analytics workspace list "${scope[@]}" --query '[0].id')
 if [ -z "$workspace" ]; then
-  echo "NOT PROVISIONED: $resource_group has no Log Analytics workspace. aspire deploy creates one for the Container Apps environment."
+  echo "NOT PROVISIONED: $resource_group has no Log Analytics workspace. The Container Apps environment creates one."
   exit 3
 fi
 if ! az monitor app-insights component show --app "$insights" "${scope[@]}" --output none > /dev/null 2>&1 &&
@@ -189,7 +192,7 @@ fi
 action_group_id=$(az_value monitor action-group show --name "$action_group" "${scope[@]}" --query id)
 if ! az monitor scheduled-query create --name "$alert_rule" "${scope[@]}" --scopes "$insights_id" \
   --condition "count 'Failures' >= 3" \
-  --condition-query "Failures=requests | where cloud_RoleName == 'ordering-api' and url has '/api/orders/draft' and toint(resultCode) >= 500" \
+  --condition-query "Failures=requests | where cloud_RoleName == 'shop' and url has '/api/orders/draft' and toint(resultCode) >= 500" \
   --window-size 5m --evaluation-frequency 1m --severity 2 --action-groups "$action_group_id" \
   --description "Checkout 5xx: 3 or more responses with a status of 500 to 599 within 5 minutes on POST /api/orders/draft" \
   --output none; then

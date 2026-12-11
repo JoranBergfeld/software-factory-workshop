@@ -71,19 +71,20 @@ fi
 # then how to work through it, and links to the maintainers' page.
 if [ -f workshop/README.md ]; then
   readme_headings=$(tr -d '\r' < workshop/README.md | grep -E '^## ' | tr '\n' '|')
-  readme_layout='## What the workshop is for|## eShop, the sample application|## How to work through it|## Before the first lab|## Index of labs|## Time envelope|'
+  readme_layout='## What the workshop is for|## Shop, the sample application|## How to work through it|## Before the first lab|## Index of labs|## Time envelope|'
   [ "$readme_headings" = "$readme_layout" ] || fail "workshop/README.md does not have the participant sections in order: $readme_headings"
   grep -q -F '](MAINTAINERS.md)' workshop/README.md || fail "workshop/README.md does not link to MAINTAINERS.md"
 else
   fail "missing file: workshop/README.md"
 fi
 
-# The maintainers' page records the dotnet/eShop commit the snapshot is a copy of,
-# and it holds the layouts that later documents link to.
+# The maintainers' page describes the shop and holds the layouts that later documents link to.
 if [ -f workshop/MAINTAINERS.md ]; then
-  grep -q -F 'f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd' workshop/MAINTAINERS.md ||
-    fail "workshop/MAINTAINERS.md does not record the pinned eShop commit"
-  for heading in '## The eShop snapshot' '## Repository layout' '## Activity folder shape' '## Lab guide layout' '## Checks and tests'; do
+  grep -q -F 'app/index.html' workshop/MAINTAINERS.md ||
+    fail "workshop/MAINTAINERS.md does not describe the shop"
+  grep -q -F 'node --test' workshop/MAINTAINERS.md ||
+    fail "workshop/MAINTAINERS.md does not name node --test"
+  for heading in '## The sample application' '## Repository layout' '## Activity folder shape' '## Lab guide layout' '## Checks and tests'; do
     grep -q -x -F "$heading" workshop/MAINTAINERS.md || fail "workshop/MAINTAINERS.md has no section: $heading"
   done
 else
@@ -161,7 +162,7 @@ fi
 
 # The maintainers' page names the one command that runs every test under workshop/.
 grep -q -F 'bash workshop/run-tests.sh' workshop/MAINTAINERS.md 2> /dev/null || fail "workshop/MAINTAINERS.md does not name bash workshop/run-tests.sh"
-[ -f LICENSE ] || fail "missing file: LICENSE, the eShop snapshot's licence"
+[ -f LICENSE ] || fail "missing file: LICENSE"
 
 # The Deploy lane README lists its three activities in the maturity table.
 if [ -f workshop/deploy/README.md ]; then

@@ -1,32 +1,34 @@
 #!/usr/bin/env bash
 # Sample deploy command for the Deployment lab (workshop/deploy/deployment/README.md).
 #
-# Rebuilds and restarts the Ordering API in the running AppHost, waits until it
-# answers its health endpoint, and asks the checkout endpoint (POST
-# /api/orders/draft) for the response the edit should give.
+# Publishes the shop snapshot that app/serve.mjs is serving, waits until the
+# site answers /health, and asks POST /api/orders/draft for the response the
+# edit should give. The server prices the basket with the published checkout.js.
+# There is no compile step.
 #
 # Usage:
 #   bash workshop/deploy/deployment/samples/deploy-checkout.sh --expect <text> [--timeout <seconds>]
 #
 #   --expect <text>       text the new response contains, for example '"note":"Free delivery on this order"'
-#   --timeout <seconds>   how long to wait for the service to become ready (default 180)
+#   --timeout <seconds>   how long to wait for the site to become ready (default 30)
 #
-# Prints the response before the rebuild, then one result line:
+# Prints the response before the publish, then one result line:
 #   DEPLOYED      the endpoint returned a response that contains <text>. Exit code 0.
 #   STALE         the endpoint is ready but its response does not contain <text>. Exit code 1.
-#   NOT DEPLOYED  the rebuild failed, for example because the edit does not compile. Exit code 2.
-#   NOT READY     the health endpoint did not answer 200 within the timeout. Exit code 3.
+#   NOT DEPLOYED  publishing the snapshot failed. Exit code 2.
+#   NOT READY     /health did not answer 200 within the timeout. Exit code 3.
 # A usage error exits 64.
 #
-# ORDERING_API_URL changes the address of the Ordering API (default http://localhost:5224).
+# SHOP_URL changes the address of the site (default http://127.0.0.1:5045).
+# ORDERING_API_URL is the same setting, kept so older commands still point somewhere.
 
 set -u
-resource=ordering-api
-base_url=${ORDERING_API_URL:-http://localhost:5224}
+root=$(cd "$(dirname "$0")/../../../.." && pwd)
+base_url=${SHOP_URL:-${ORDERING_API_URL:-http://localhost:5045}}
 draft_url="$base_url/api/orders/draft?api-version=1.0"
 health_url="$base_url/health"
 expect=""
-timeout=180
+timeout=30
 
 usage() {
   echo "usage: $0 --expect <text> [--timeout <seconds>]" >&2
@@ -43,7 +45,7 @@ done
 [ -n "$expect" ] || usage
 case "$timeout" in '' | *[!0-9]*) usage ;; esac
 
-# One basket item. The draft endpoint prices it and stores nothing.
+# One basket item. The draft route prices it and stores nothing.
 draft_request='{"buyerId":"workshop","items":[{"id":"1","productId":1,"productName":"Workshop mug","unitPrice":10,"oldUnitPrice":10,"quantity":1,"pictureUrl":""}]}'
 
 checkout() {
@@ -51,11 +53,19 @@ checkout() {
     --data "$draft_request" "$draft_url"
 }
 
+publish() {
+  if command -v shop-publish > /dev/null 2>&1; then
+    shop-publish
+  else
+    node "$root/app/publish.mjs"
+  fi
+}
+
 echo "before: $(checkout)"
 
-echo "rebuilding $resource"
-if ! aspire resource "$resource" rebuild --non-interactive; then
-  echo "NOT DEPLOYED: 'aspire resource $resource rebuild' failed. The running service was not changed."
+echo "publishing the shop"
+if ! publish; then
+  echo "NOT DEPLOYED: publishing the shop failed. The running site was not changed."
   exit 2
 fi
 
@@ -63,7 +73,7 @@ echo "waiting for $health_url to answer 200 (at most $timeout s)"
 deadline=$((SECONDS + timeout))
 until [ "$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "$health_url")" = 200 ]; do
   if [ "$SECONDS" -ge "$deadline" ]; then
-    echo "NOT READY: $resource did not answer 200 at $health_url within $timeout s"
+    echo "NOT READY: the shop did not answer 200 at $health_url within $timeout s"
     exit 3
   fi
   sleep 1

@@ -25,8 +25,8 @@ if [ -z "${REVIEW_SCAN_COMMAND:-}" ] && ! command -v "${CODEQL:-codeql}" > /dev/
   echo "The security scan needs the CodeQL CLI, and ${CODEQL:-codeql} is not installed. Install it, or set CODEQL to its path."
   exit 1
 fi
-command=${REVIEW_SCAN_COMMAND:-'"${CODEQL:-codeql}" database create "$SCAN_DATABASE" --language=csharp --build-mode=manual --source-root . --command "dotnet build src/Catalog.API/Catalog.API.csproj" > /dev/null &&
-  "${CODEQL:-codeql}" database analyze "$SCAN_DATABASE" codeql/csharp-queries --format=sarif-latest --output="$SCAN_OUTPUT"'}
+command=${REVIEW_SCAN_COMMAND:-'"${CODEQL:-codeql}" database create "$SCAN_DATABASE" --language=javascript --build-mode=none --source-root app > /dev/null &&
+  "${CODEQL:-codeql}" database analyze "$SCAN_DATABASE" codeql/javascript-queries --format=sarif-latest --output="$SCAN_OUTPUT"'}
 echo "running: $command"
 started=$(date +%s)
 bash -c "$command" || { echo "The scan failed."; exit 1; }

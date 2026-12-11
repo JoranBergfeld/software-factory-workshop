@@ -75,7 +75,7 @@ Set-Location (Join-Path $PSScriptRoot ../..)
 $here = 'workshop/azure'
 $tag = 'workshop=software-factory-workshop'
 $app = 'ordering-api'
-$insights = 'appi-eshop'
+$insights = 'appi-shop'
 $actionGroup = 'ag-checkout'
 $alertRule = 'checkout-5xx'
 $roles = @('Container Apps Contributor', 'AcrPush', 'Monitoring Reader', 'Log Analytics Reader')
@@ -141,23 +141,24 @@ if ($LASTEXITCODE -ne 0) {
   exit 3
 }
 
-Write-Line '2/9 aspire deploy (eShop to Azure Container Apps; this takes several minutes)'
-$aspireSettings = @{
-  Azure__SubscriptionId   = $subscription
-  Azure__Location         = $location
-  Azure__ResourceGroup    = $resourceGroup
-  Azure__CredentialSource = 'AzureCli'
+Write-Line '2/9 building the shop image and creating the container app (no compile step)'
+$registryName = 'acrswworkshop'
+Invoke-Passing az acr create --name $registryName --sku Basic --location $location @scope --output none
+$created = $LASTEXITCODE -eq 0
+if ($created) {
+  Invoke-Passing az containerapp env create --name aca-env --location $location @scope --output none
+  $created = $LASTEXITCODE -eq 0
 }
-$saved = @{}
-foreach ($key in $aspireSettings.Keys) {
-  $saved[$key] = [Environment]::GetEnvironmentVariable($key)
-  [Environment]::SetEnvironmentVariable($key, $aspireSettings[$key])
+if ($created) {
+  Invoke-Passing az acr build --registry $registryName --image "${app}:base" --file app/container.Dockerfile . @scope
+  $created = $LASTEXITCODE -eq 0
 }
-Invoke-Passing aspire deploy --non-interactive
-$deployed = $LASTEXITCODE -eq 0
-foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
-if (-not $deployed) {
-  Write-Line 'NOT PROVISIONED: aspire deploy failed. Its output above says why.'
+if ($created) {
+  Invoke-Passing az containerapp create --name $app --environment aca-env --image "$registryName.azurecr.io/${app}:base" --target-port 8080 --ingress external @scope --output none
+  $created = $LASTEXITCODE -eq 0
+}
+if (-not $created) {
+  Write-Line 'NOT PROVISIONED: the shop image was not built. Its output above says why.'
   exit 3
 }
 
@@ -213,7 +214,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Line '6/9 Application Insights: requests and exceptions of each revision'
 $workspace = Get-AzValue monitor log-analytics workspace list @scope --query '[0].id'
 if (-not $workspace) {
-  Write-Line "NOT PROVISIONED: $resourceGroup has no Log Analytics workspace. aspire deploy creates one for the Container Apps environment."
+  Write-Line "NOT PROVISIONED: $resourceGroup has no Log Analytics workspace. The Container Apps environment creates one."
   exit 3
 }
 $null = az monitor app-insights component show --app $insights @scope --output none 2>&1
@@ -267,7 +268,7 @@ if ($LASTEXITCODE -ne 0) {
 $actionGroupId = Get-AzValue monitor action-group show --name $actionGroup @scope --query id
 Invoke-Passing az monitor scheduled-query create --name $alertRule @scope --scopes $insightsId `
   --condition "count 'Failures' >= 3" `
-  --condition-query "Failures=requests | where cloud_RoleName == 'ordering-api' and url has '/api/orders/draft' and toint(resultCode) >= 500" `
+  --condition-query "Failures=requests | where cloud_RoleName == 'shop' and url has '/api/orders/draft' and toint(resultCode) >= 500" `
   --window-size 5m --evaluation-frequency 1m --severity 2 --action-groups $actionGroupId `
   --description 'Checkout 5xx: 3 or more responses with a status of 500 to 599 within 5 minutes on POST /api/orders/draft' `
   --output none

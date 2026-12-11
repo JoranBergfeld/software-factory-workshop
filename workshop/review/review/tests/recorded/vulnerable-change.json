@@ -1,19 +1,19 @@
 {
-  "summary": "The change adds a name search that ignores case. It builds its SQL by concatenating the name from the query string, so a request can run any SQL against the catalog database.",
+  "summary": "The change adds a name search that ignores case. It inserts the query into HTML without escaping, so a search can run script in the shopper's browser.",
   "findings": [
     {
       "dimension": "security",
       "blocking": true,
-      "file": "src/Catalog.API/Apis/CatalogApi.cs",
-      "line": 102,
-      "message": "The name parameter is concatenated into the SQL text passed to FromSqlRaw. A name such as x' OR '1'='1 changes the query. Use EF.Functions.ILike(c.Name, name + \"%\") in a LINQ query, or FromSql with an interpolated parameter."
+      "file": "app/js/catalog.js",
+      "line": 53,
+      "message": "The name parameter is concatenated into HTML. A name such as <img src=x onerror=alert(1)> runs in the page. Keep the escaping in searchHeading."
     },
     {
       "dimension": "quality",
       "blocking": false,
-      "file": "tests/Catalog.FunctionalTests/CatalogApiTests.cs",
-      "line": 168,
-      "message": "The test checks one name. A second case with an apostrophe in the name would show that the input is not part of the SQL text."
+      "file": "app/js/catalog.test.js",
+      "line": 20,
+      "message": "The test checks one name. A second case with a < in the name would show that the text is escaped."
     }
   ]
 }

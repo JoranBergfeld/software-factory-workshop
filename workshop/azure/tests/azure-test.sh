@@ -93,7 +93,7 @@ case "$1 ${2:-} ${3:-}" in
     case "$args" in
       *" component create "*) touch "$STUB_STATE/appi" ;;
       *" --query connectionString "*) echo 'InstrumentationKey=00000000-0000-0000-0000-0000000000aa;IngestionEndpoint=https://swedencentral-0.in.applicationinsights.azure.com/' ;;
-      *" --query id "*) echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/components/appi-eshop ;;
+      *" --query id "*) echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/components/appi-shop ;;
       *) [ -e "$STUB_STATE/appi" ] || exit 3 ;;
     esac
     ;;
@@ -101,6 +101,22 @@ case "$1 ${2:-} ${3:-}" in
   "monitor action-group show") echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/actionGroups/ag-checkout ;;
   "monitor scheduled-query create") ;;
   "acr login "*) ;;
+  "acr create "*) ;;
+  "acr build "*)
+    case "$args" in
+      *":base "*) [ -z "${STUB_DEPLOY_FAILS:-}" ] || exit 1 ;;
+      *)
+        [ -z "${STUB_PUBLISH_FAILS:-}" ] || exit 1
+        handler=${SHOP_CHECKOUT_PATH:-${ORDERING_HANDLER_PATH:-}}
+        if [ -n "$handler" ] && [ -f "$handler" ]; then
+          revision=$(sed -n -E 's/.*export const revision = "([^"]+)".*/\1/p' "$handler")
+          echo "built handler=$revision" >> "$STUB_STATE/calls"
+        fi
+        ;;
+    esac
+    ;;
+  "containerapp env create") ;;
+  "containerapp create "*) ;;
   "acr list "*) [ -e "$STUB_STATE/group" ] && echo acrworkshop.azurecr.io ;;
   "containerapp revision set-mode") ;;
   "containerapp ingress update") ;;
@@ -275,7 +291,7 @@ fresh_state
 run "$provision" STUB_NOT_SIGNED_IN=1
 expect_code 2 "provision without sign-in"
 expect_line '^NOT SIGNED IN' "provision without sign-in"
-grep -q -E '^aspire|group create' "$state/calls" 2> /dev/null &&
+grep -q -E 'group create|acr build' "$state/calls" 2> /dev/null &&
   fail "provision without sign-in: it created something: $(cat "$state/calls")"
 
 # A first run from a signed-in Azure CLI.
@@ -284,7 +300,7 @@ run "$provision"
 expect_code 0 "provision"
 expect_line '^PROVISIONED: ordering-api https://ordering-api\.example\.swedencentral\.azurecontainerapps\.io' "provision"
 expect_call 'group create .*--name rg-software-factory-workshop .*--location swedencentral .*workshop=software-factory-workshop' "provision creates the tagged resource group"
-expect_call '^aspire deploy --non-interactive subscription=00000000-0000-0000-0000-000000000001 location=swedencentral group=rg-software-factory-workshop credential=AzureCli$' "provision runs the Aspire deployment"
+expect_call 'acr build .*--image ordering-api:base .*--file app/container.Dockerfile' "provision builds the shop image"
 expect_call 'containerapp revision set-mode .*--name ordering-api .*--mode multiple' "provision lets ordering-api run two revisions"
 expect_call 'containerapp ingress update .*--name ordering-api .*--type external' "provision makes ordering-api reachable"
 for role in 'Container Apps Contributor' AcrPush 'Monitoring Reader' 'Log Analytics Reader'; do
@@ -292,25 +308,25 @@ for role in 'Container Apps Contributor' AcrPush 'Monitoring Reader' 'Log Analyt
 done
 [ -s "$state/curl-urls" ] || fail "provision: the checkout probe did not run"
 # The Aspire deployment runs before the changes to ordering-api, which it would undo.
-deploy_line=$(grep -n -E '^aspire deploy' "$state/calls" | head -n 1 | cut -d: -f1)
+deploy_line=$(grep -n -E 'acr build' "$state/calls" | head -n 1 | cut -d: -f1)
 mode_line=$(grep -n -E 'revision set-mode' "$state/calls" | head -n 1 | cut -d: -f1)
 [ -n "$deploy_line" ] && [ -n "$mode_line" ] && [ "$deploy_line" -lt "$mode_line" ] ||
-  fail "provision: the revision mode is set before the Aspire deployment"
+  fail "provision: the revision mode is set before the shop image is built"
 
 # The Operate walkthrough's part of provisioning: telemetry, the checkout revisions and the alert.
-expect_call 'monitor app-insights component create .*--app appi-eshop .*--workspace /subscriptions/.*/workspaces/law-aca' "provision creates Application Insights on the environment's workspace"
+expect_call 'monitor app-insights component create .*--app appi-shop .*--workspace /subscriptions/.*/workspaces/law-aca' "provision creates Application Insights on the environment's workspace"
 expect_call 'containerapp env telemetry app-insights set .*--name aca-env .*--connection-string InstrumentationKey=.* --enable-open-telemetry-traces true --enable-open-telemetry-logs true' "provision sends traces and logs to Application Insights"
-expect_call '^dotnet publish .*-p:ContainerImageTag=checkout-2 .*handler=checkout-2$' "provision builds the known-good revision"
-expect_call '^dotnet publish .*-p:ContainerImageTag=checkout-3 .*handler=checkout-3$' "provision builds the faulty revision"
+expect_call '^built handler=checkout-2$' "provision builds the known-good revision"
+expect_call '^built handler=checkout-3$' "provision builds the faulty revision"
 [ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "provision: the checkout handler was not put back"
 expect_call 'containerapp update .*--revision-suffix checkout-2' "provision deploys the known-good revision"
 grep -q -E 'containerapp update .*--revision-suffix checkout-3' "$state/calls" && fail "provision: it deployed the faulty revision"
 expect_call 'ingress traffic set .*--revision-weight ordering-api--checkout-2=100' "provision gives the known-good revision all traffic"
 expect_call 'monitor action-group create .*--name ag-checkout' "provision creates the action group"
-expect_call "monitor scheduled-query create .*--name checkout-5xx .*--scopes /subscriptions/.*/components/appi-eshop .*--condition count 'Failures' >= 3 .*Failures=requests .*/api/orders/draft.*>= 500.* --window-size 5m --evaluation-frequency 1m .*--action-groups /subscriptions/.*/actionGroups/ag-checkout" "provision creates the checkout 5xx alert"
+expect_call "monitor scheduled-query create .*--name checkout-5xx .*--scopes /subscriptions/.*/components/appi-shop .*--condition count 'Failures' >= 3 .*Failures=requests .*/api/orders/draft.*>= 500.* --window-size 5m --evaluation-frequency 1m .*--action-groups /subscriptions/.*/actionGroups/ag-checkout" "provision creates the checkout 5xx alert"
 expect_line '^PROVISIONED: .* checkout-2 takes all traffic; checkout-3 is ready to deploy$' "provision names the revisions"
 # Teardown deletes the resource group, so everything provisioning creates must be in it.
-outside=$(grep -E ' create | update | set |^dotnet' "$state/calls" | grep -v -E -- '--resource-group rg-software-factory-workshop|--scope /subscriptions/[^ ]*/resourceGroups/rg-software-factory-workshop|^az group create --name rg-software-factory-workshop |^aspire|^dotnet|^az acr login')
+outside=$(grep -E ' create | update | set ' "$state/calls" | grep -v -E -- '--resource-group rg-software-factory-workshop|--scope /subscriptions/[^ ]*/resourceGroups/rg-software-factory-workshop|^az group create --name rg-software-factory-workshop |^az acr login')
 [ -z "$outside" ] || fail "provision: commands that create or change something outside the resource group: $outside"
 
 # A second run against the same subscription succeeds and grants nothing twice.
@@ -330,7 +346,7 @@ fresh_state
 run "$provision" -- --location westeurope --resource-group rg-mine --subscription 33333333-3333-3333-3333-333333333333
 expect_code 0 "provision with options"
 expect_call 'group create .*--name rg-mine .*--location westeurope' "provision with options"
-expect_call '^aspire deploy --non-interactive subscription=33333333-3333-3333-3333-333333333333 location=westeurope group=rg-mine ' "provision with options"
+expect_call 'acr build .*--resource-group rg-mine .*--subscription 33333333-3333-3333-3333-333333333333' "provision with options"
 expect_call 'containerapp ingress update .*--resource-group rg-mine .*--subscription 33333333-3333-3333-3333-333333333333' "provision with options"
 
 # Signed in as a service principal, for example in CI: the rights go to that principal.
@@ -368,7 +384,7 @@ expect_line '^NOT PROVISIONED: .*checkout-2' "provision with a failed image buil
 fresh_state
 run "$provision" STUB_DEPLOY_FAILS=1
 expect_code 3 "provision with a failed deployment"
-expect_line '^NOT PROVISIONED: aspire deploy failed' "provision with a failed deployment"
+expect_line '^NOT PROVISIONED: the shop image was not built' "provision with a failed deployment"
 grep -q 'set-mode' "$state/calls" && fail "provision with a failed deployment: it went on to change ordering-api"
 
 # The checkout probe fails at the end.

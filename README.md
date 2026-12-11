@@ -18,6 +18,6 @@ In this hands-on workshop you use GitHub Copilot to build a software factory: th
 
 ## What is in this repository
 
-The sample application is [eShop](https://github.com/dotnet/eShop), the .NET reference application. A copy of it at one pinned commit sits at the root of this repository, next to the workshop's own files. Its own README is [README.eshop.md](README.eshop.md), and its licence is [LICENSE](LICENSE).
+The sample application is the shop in [app/](app/index.html): one HTML page, a stylesheet and JavaScript modules. Open `app/index.html` in a browser, or serve the folder with `node app/serve.mjs` and open `http://localhost:5045/`. Nothing in that path is compiled. Its licence is [LICENSE](LICENSE).
 
-The workshop's materials are in [workshop/](workshop/README.md). The words they use are defined in [GLOSSARY.md](GLOSSARY.md). If you change the materials, the repository layout, the eShop snapshot and the tests are described in [workshop/MAINTAINERS.md](workshop/MAINTAINERS.md).
+The workshop's materials are in [workshop/](workshop/README.md). The words they use are defined in [GLOSSARY.md](GLOSSARY.md). If you change the materials, the repository layout, the shop and the tests are described in [workshop/MAINTAINERS.md](workshop/MAINTAINERS.md).

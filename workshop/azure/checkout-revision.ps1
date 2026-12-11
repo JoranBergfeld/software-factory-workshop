@@ -64,8 +64,7 @@ Set-Location (Join-Path $PSScriptRoot ../..)
 [Environment]::CurrentDirectory = (Get-Location).Path
 $here = 'workshop/azure'
 $app = 'ordering-api'
-$project = 'src/Ordering.API/Ordering.API.csproj'
-$handler = if ($env:ORDERING_HANDLER_PATH) { $env:ORDERING_HANDLER_PATH } else { 'src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs' }
+$handler = if ($env:SHOP_CHECKOUT_PATH) { $env:SHOP_CHECKOUT_PATH } elseif ($env:ORDERING_HANDLER_PATH) { $env:ORDERING_HANDLER_PATH } else { 'app/js/checkout.js' }
 
 $resourceGroup = if ($env:AZURE_RESOURCE_GROUP) { $env:AZURE_RESOURCE_GROUP } else { 'rg-software-factory-workshop' }
 $subscription = [string]$env:AZURE_SUBSCRIPTION_ID
@@ -82,7 +81,7 @@ $action = $arguments[0]
 $revision = $arguments[1]
 if ($action -cnotin 'build', 'deploy') { Stop-Usage }
 if ($revision -cnotmatch '^[a-z0-9-]+$') { Stop-Usage }
-if (-not (Test-Path -PathType Leaf "workshop/operate/revisions/$revision.cs")) {
+if (-not (Test-Path -PathType Leaf "workshop/operate/revisions/$revision.js")) {
   Write-ErrorLine "workshop/azure/checkout-revision.ps1: workshop/operate/revisions/ has no revision $revision"
   Stop-Usage
 }
@@ -128,14 +127,12 @@ if ($action -eq 'build') {
   Copy-Item -Force $handler $backup
   $built = $false
   try {
-    Copy-Item -Force "workshop/operate/revisions/$revision.cs" $handler
+    Copy-Item -Force "workshop/operate/revisions/$revision.js" $handler
     Write-Line "building $target"
     $registryName = ($server -split '\.', 2)[0]
     az acr login --name $registryName @subscriptionOnly | ForEach-Object { Write-Line $_ }
     if ($LASTEXITCODE -eq 0) {
-      $publish = @('publish', $project, '-c', 'Release', '-t:PublishContainer',
-        "-p:ContainerRegistry=$server", "-p:ContainerRepository=$repository", "-p:ContainerImageTag=$revision")
-      dotnet @publish | ForEach-Object { Write-Line $_ }
+      az acr build --registry $registryName --image "${repository}:$revision" --file app/container.Dockerfile . @scope | ForEach-Object { Write-Line $_ }
       $built = $LASTEXITCODE -eq 0
     }
   } finally {

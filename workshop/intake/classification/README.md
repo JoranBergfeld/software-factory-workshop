@@ -25,7 +25,7 @@ Classification starts on `ready-for-classification`, which triage sets on a clea
 
 `size:small`, `size:medium` and `size:large` record the size. They do not start an activity.
 
-`escalate to human` pauses the ticket until a person deals with it. No state label advances and no size label is set. To run classification again, the person replaces `escalate to human` with `ready-for-classification`. Relabelling is the authorization.
+`escalate to human` pauses the ticket until a person deals with it. No state label advances and no size label is set. To run classification again, the person replaces `escalate to human` with `ready-for-classification`. Relabelling is the authorization. The [escalation contract](../../escalation/README.md) is the same in every lane.
 
 ## What the checkpoint provides
 
@@ -58,7 +58,7 @@ The agent writes one JSON object to `workshop/tracker/runs/<number>-classificati
 
 The schema gate also checks the routing rule. `route` must be `build` when `size` is `small` and the ticket has no `cross-cutting` label, and `spec` otherwise. An output that breaks the rule escalates like any other malformed output, so a cross-cutting ticket reaches `ready-for-spec` whatever its size.
 
-The schema gate is run as `bash workshop/intake/classification/checks/classification-gate.sh <number> <output file>`. It exits 0 when it moved the ticket and 1 when it escalated it. It exits 3 when the ticket is not on `ready-for-classification` and 2 when the command was wrong, and in both cases it changes nothing. `--agent <name>` names the agent. The default is `classification`.
+The schema gate is run as `bash workshop/intake/classification/checks/classification-gate.sh <number> <output file>`. It exits 0 when it moved the ticket, 1 when it escalated it, and 2 when the command was wrong or the ticket is not eligible for classification: it does not carry `ready-for-classification`, or it carries `escalate to human`. On exit 2 it changes nothing. `--agent <name>` names the agent. The default is `classification`.
 
 ### The prediction and the provenance comment
 
@@ -161,7 +161,7 @@ Run every command from the repository root in the dev container. The lab works a
 
 6. Ask the agent to classify ticket 2, the vague feature.
 
-   You should see the agent decline, because ticket 2 is on `needs-info`. If you run the schema gate on ticket 2 with any output, such as `workshop/intake/classification/tests/recorded/clear-bug.json`, it prints `ticket 2 is not on ready-for-classification: classification does not run on it. Nothing changed.` and exits 3. Ticket 2 stays on `needs-info`.
+   You should see the agent decline, because ticket 2 is on `needs-info`. If you run the schema gate on ticket 2 with any output, such as `workshop/intake/classification/tests/recorded/clear-bug.json`, it prints `classification-gate: ticket 2 is not eligible for classification: it does not carry ready-for-classification. Nothing changed.` and exits 2. Ticket 2 stays on `needs-info`.
 
 7. Ask the agent to classify ticket 3, the cross-cutting change, and run the schema gate on `workshop/tracker/runs/3-classification.json`.
 
@@ -202,7 +202,7 @@ Run every command from the repository root in the dev container. The lab works a
     bash workshop/tracker/tracker.sh set-labels 4 ready-for-classification type:chore cross-cutting
     ```
 
-    Then ask the agent to classify ticket 4 and run the schema gate. You should see the ticket move to `ready-for-spec` with a size label.
+    `bash workshop/escalation/eligible.sh 4 classification` now prints `ticket 4 is eligible for classification: it carries ready-for-classification.` Then ask the agent to classify ticket 4 and run the schema gate. You should see the ticket move to `ready-for-spec` with a size label.
 
 ## Extra work
 

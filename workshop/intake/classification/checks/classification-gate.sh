@@ -5,8 +5,9 @@
 #
 #   bash workshop/intake/classification/checks/classification-gate.sh <ticket number> <output file> [--agent <name>]
 #
-# It runs only on a ticket with ready-for-classification. On any other ticket, such as
-# one on needs-info, it changes nothing and exits 3.
+# It runs only on a ticket eligible for classification (see workshop/escalation/eligible.sh):
+# one with ready-for-classification and without escalate to human. On any other ticket,
+# such as one on needs-info, it changes nothing and exits 2.
 # Valid: ready-for-classification becomes size:<size> and one route label,
 #   ready-for-build for a small ticket that is not cross-cutting and ready-for-spec for
 #   everything else. The agent's prediction is posted as its comment. Exit 0.
@@ -14,7 +15,7 @@
 #   ready-for-classification is replaced by escalate to human, and a record says what
 #   happened, what was tried and the decision needed. Exit 1.
 # Every run on a ticket with ready-for-classification leaves a provenance comment.
-# Exit 2 is a usage error and changes nothing.
+# Exit 2 is a usage error or a ticket that is not eligible, and changes nothing.
 #
 # Needs jq. TRACKER_DIR and TRACKER_NOW pass through to the tracker.
 
@@ -39,20 +40,15 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
+bash "$tracker" path "$ticket" > /dev/null || exit 2
+# Classification runs only on a ticket that carries ready-for-classification and not
+# escalate to human. A ticket on needs-info is not classified.
+reason=$(bash "$here/../../../escalation/eligible.sh" "$ticket" classification) ||
+  { echo "classification-gate: $reason Nothing changed." >&2; exit 2; }
 command -v jq > /dev/null || { echo "classification-gate: jq is not installed" >&2; exit 2; }
 
-bash "$tracker" path "$ticket" > /dev/null || exit 2
 before=()
 while IFS= read -r label; do before+=("$label"); done < <(bash "$tracker" labels "$ticket")
-
-on_trigger=false
-for label in "${before[@]}"; do
-  [ "$label" = ready-for-classification ] && on_trigger=true
-done
-if [ "$on_trigger" = false ]; then
-  echo "ticket $ticket is not on ready-for-classification: classification does not run on it. Nothing changed." >&2
-  exit 3
-fi
 
 join() {
   local IFS=,

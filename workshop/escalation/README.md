@@ -91,7 +91,7 @@ An activity runs only on an eligible ticket: one that carries its trigger label 
 bash workshop/escalation/eligible.sh 4 triage
 ```
 
-It exits 0 and prints `ticket 4 is eligible for triage: it carries needs-triage.` when the ticket is eligible. It exits 1 with the reason when it is not, and 2 for an unknown activity or ticket. The triage schema gate runs it first and changes nothing on a ticket that is not eligible. The activity names are `triage`, `classification`, `spec-writing`, `implementation`, `review` and `deployment`.
+It exits 0 and prints `ticket 4 is eligible for triage: it carries needs-triage.` when the ticket is eligible. It exits 1 with the reason when it is not, and 2 for an unknown activity or ticket. The triage and classification schema gates run it first and change nothing on a ticket that is not eligible. The activity names are `triage`, `classification`, `spec-writing`, `implementation`, `review` and `deployment`.
 
 ## needs-info is not an escalation
 

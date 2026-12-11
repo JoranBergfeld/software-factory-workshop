@@ -93,10 +93,10 @@ assert_provenance "cross-cutting change" passed ready-for-spec \
 triaged 2-vague-feature.md vague-feature.json vague-feature
 unchanged=$(tracker show 1)
 classify clear-bug.json
-[ "$code" = 3 ] || fail "vague feature: the gate exited $code, expected 3"
+[ "$code" = 2 ] || fail "vague feature: the gate exited $code, expected 2"
 [ "$labels" = "needs-info" ] || fail "vague feature: labels are '$labels'"
 [ "$ticket" = "$unchanged" ] || fail "vague feature: the gate changed the ticket"
-case "$output" in *"ticket 1 is not on ready-for-classification"*) ;;
+case "$output" in *"ticket 1 is not eligible for classification: it does not carry ready-for-classification."*) ;;
   *) fail "vague feature: the gate printed '$output'" ;; esac
 [ -s "$SIZE_LOG" ] && fail "vague feature: the gate wrote to the log"
 
@@ -228,6 +228,16 @@ grep -q -F 'seed/planning-poker.md' "$sample" 2> /dev/null || fail "$sample does
 for id in $(jq -r '.examples[]?' "$recorded"/*.json 2> /dev/null | tr -d '\r' | sort -u); do
   grep -q -E "^\| $id \|" "$poker" 2> /dev/null || fail "a recorded output cites $id, which is not in $poker"
 done
+
+
+# A ticket that carries escalate to human is not eligible, even with ready-for-classification.
+triaged 1-clear-bug.md clear-bug.json escalated
+tracker set-labels 1 "escalate to human" ready-for-classification type:bug
+unchanged=$(tracker show 1)
+classify clear-bug.json
+[ "$code" = 2 ] || fail "escalated ticket: the gate exited $code, expected 2"
+[ "$ticket" = "$unchanged" ] || fail "escalated ticket: the gate changed the ticket"
+case "$output" in *"it carries escalate to human"*) ;; *) fail "escalated ticket: the gate printed '$output'" ;; esac
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

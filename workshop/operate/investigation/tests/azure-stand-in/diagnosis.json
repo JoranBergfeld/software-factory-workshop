@@ -1,0 +1,10 @@
+{
+  "conclusive": true,
+  "service": "ordering-api",
+  "endpoint": "POST /api/orders/draft",
+  "activeRevision": "checkout-3",
+  "knownGoodRevision": "checkout-2",
+  "failingRequests": ["5f1c0a9e2b7d4c07", "5f1c0a9e2b7d4c09", "5f1c0a9e2b7d4c0b"],
+  "exceptions": ["e3b0c442-98fc-4c14-9afb-f4c8996fb907", "e3b0c442-98fc-4c14-9afb-f4c8996fb909", "e3b0c442-98fc-4c14-9afb-f4c8996fb90b"],
+  "rationale": "Three requests to POST /api/orders/draft answered 500 on checkout-3, the revision that takes all traffic, each with a NotImplementedException in CreateOrderDraftCommandHandler.Handle under the same operation id. checkout-2 answered the same endpoint with 200 before it lost the traffic."
+}

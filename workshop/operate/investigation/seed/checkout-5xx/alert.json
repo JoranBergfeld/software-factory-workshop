@@ -1,0 +1,10 @@
+{
+  "id": "alert-checkout-5xx-20261211-0942",
+  "name": "Checkout 5xx",
+  "severity": "Sev2",
+  "service": "ordering-api",
+  "endpoint": "POST /api/orders/draft",
+  "condition": "3 or more responses with a status of 500 to 599 within 5 minutes",
+  "firedAt": "2026-12-11T09:42:00Z",
+  "window": { "from": "2026-12-11T09:37:00Z", "to": "2026-12-11T09:42:00Z" }
+}

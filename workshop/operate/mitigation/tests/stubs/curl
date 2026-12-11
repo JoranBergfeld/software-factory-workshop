@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Stand-in for curl in the Operate tests. It models the Ordering API: the health
+# endpoint answers 200, and POST /api/orders/draft answers for the revision the
+# aspire stand-in last built. The faulty revision answers 500 for a basket with
+# more than one product.
+format="" data="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --write-out) format=$2; shift 2 ;;
+    --data) data=$2; shift 2 ;;
+    --output | --max-time | -X | -H) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+revision=$(cat "$STUB_STATE/served-revision" 2> /dev/null)
+case "$url" in
+  */health) body="" code=200 ;;
+  */api/orders/draft*)
+    items=$(printf '%s' "$data" | grep -o '"productId"' | wc -l)
+    if [ -e "$STUB_STATE/served-faulty" ] && [ "$items" -gt 1 ]; then
+      body='{"type":"https://tools.ietf.org/html/rfc9110#section-15.6.1","title":"An error occurred while processing your request.","status":500}'
+      code=500
+    else
+      body="{\"orderItems\":[],\"total\":$((items * 10)),\"revision\":\"$revision\"}"
+      code=200
+    fi
+    ;;
+  *) exit 2 ;;
+esac
+case "$url" in */health) ;; *) printf '%s' "$body" ;; esac
+[ -n "$format" ] && printf '%b' "${format//%\{http_code\}/$code}"
+exit 0

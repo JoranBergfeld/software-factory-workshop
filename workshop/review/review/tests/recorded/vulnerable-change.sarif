@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "CodeQL",
+          "semanticVersion": "2.27.6",
+          "rules": [
+            {
+              "id": "cs/sql-injection",
+              "defaultConfiguration": {
+                "enabled": true,
+                "level": "error"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "cs/sql-injection",
+          "message": {
+            "text": "This query depends on [this ASP.NET Core routing endpoint.](1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Catalog.API/Apis/CatalogApi.cs",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 103,
+                  "startColumn": 62,
+                  "endColumn": 65
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

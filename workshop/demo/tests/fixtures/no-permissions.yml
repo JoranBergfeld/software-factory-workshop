@@ -1,0 +1,12 @@
+name: No permissions
+on:
+  issues:
+    types: [labeled]
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say hello
+        env:
+          ISSUE: ${{ github.event.issue.number }}
+        run: echo "$ISSUE"

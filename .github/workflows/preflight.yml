@@ -1,0 +1,132 @@
+name: Dev container image and preflight
+
+# Builds the workshop dev container image for x64 and arm64, runs the tools check and
+# preflight inside each, and publishes the image when every run passes on main.
+# See workshop/preflight/README.md.
+
+on:
+  push:
+    branches:
+      - main
+      - 'integration/**'
+    paths:
+      - '.devcontainer/**'
+      - 'workshop/preflight/**'
+      - '.github/workflows/preflight.yml'
+  pull_request:
+    paths:
+      - '.devcontainer/**'
+      - 'workshop/preflight/**'
+      - '.github/workflows/preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The image that .devcontainer/devcontainer.json pulls, without its tag.
+  IMAGE: ghcr.io/joranbergfeld/software-factory-workshop/devcontainer
+
+jobs:
+  tests:
+    name: Test preflight and the tools check with stand-ins
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test preflight
+        run: bash workshop/preflight/tests/preflight-test.sh
+
+      - name: Test the dev container definition and the tools check
+        run: bash workshop/preflight/tests/devcontainer-test.sh
+
+  image:
+    name: Build the image for ${{ matrix.arch }} and run preflight in it
+    needs: tests
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The image, eShop's container images, its NuGet packages and its build output
+      # need about 15 GB. These two folders are not used here.
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Sign in to the GitHub container registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Builds the image, runs the commands inside it with the default workshop
+      # configuration, and pushes it only on a push to main and only when they pass.
+      - name: Build the image and run the tools check and preflight in it
+        uses: devcontainers/ci@v0.3
+        with:
+          configFile: .devcontainer/image/.devcontainer.json
+          imageName: ${{ env.IMAGE }}
+          imageTag: ${{ github.sha }}-${{ matrix.arch }}
+          cacheFrom: ${{ env.IMAGE }}:latest
+          push: filter
+          refFilterForPush: refs/heads/main
+          eventFilterForPush: push
+          runCmd: |
+            bash .devcontainer/load-eshop-images.sh &&
+            bash .devcontainer/check-tools.sh &&
+            bash workshop/preflight/preflight.sh || {
+              tail -n 200 /tmp/workshop-preflight/*.txt
+              exit 1
+            }
+
+  publish:
+    name: Publish the image as latest
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Sign in to the GitHub container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # One tag for both architectures. Docker picks the one that matches the host.
+      - name: Tag the two architectures as one image
+        run: |
+          docker buildx imagetools create \
+            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:$GITHUB_SHA" \
+            "$IMAGE:$GITHUB_SHA-amd64" \
+            "$IMAGE:$GITHUB_SHA-arm64"

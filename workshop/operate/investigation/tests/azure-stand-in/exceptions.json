@@ -1,0 +1,22 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        { "name": "timestamp", "type": "datetime" },
+        { "name": "id", "type": "string" },
+        { "name": "operationId", "type": "string" },
+        { "name": "service", "type": "string" },
+        { "name": "revision", "type": "string" },
+        { "name": "type", "type": "string" },
+        { "name": "message", "type": "string" },
+        { "name": "method", "type": "string" }
+      ],
+      "rows": [
+        ["2026-12-11T09:38:09.331Z", "e3b0c442-98fc-4c14-9afb-f4c8996fb907", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a407", "ordering-api", "checkout-3", "System.NotImplementedException", "Pricing a basket with more than one product is not implemented.", "eShop.Ordering.API.Application.Commands.CreateOrderDraftCommandHandler.Handle"],
+        ["2026-12-11T09:40:02.146Z", "e3b0c442-98fc-4c14-9afb-f4c8996fb909", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a409", "ordering-api", "checkout-3", "System.NotImplementedException", "Pricing a basket with more than one product is not implemented.", "eShop.Ordering.API.Application.Commands.CreateOrderDraftCommandHandler.Handle"],
+        ["2026-12-11T09:41:13.509Z", "e3b0c442-98fc-4c14-9afb-f4c8996fb90b", "8a1e7c3f9b2d4e60a1c5f7e9b3d2a40b", "ordering-api", "checkout-3", "System.NotImplementedException", "Pricing a basket with more than one product is not implemented.", "eShop.Ordering.API.Application.Commands.CreateOrderDraftCommandHandler.Handle"]
+      ]
+    }
+  ]
+}

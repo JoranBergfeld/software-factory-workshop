@@ -1,0 +1,12 @@
+# Risk words for the keyword override. A person owns this file: an agent reads it
+# and never edits it. See workshop/intake/triage/README.md, "Extra work".
+#
+# A ticket whose title or body names one of these words ends cross-cutting,
+# whatever the triage agent decided. One word or phrase per line, in lower case
+# letters, digits, spaces and hyphens. Matching ignores case, and a word matches
+# at the start of a longer word: auth matches authentication and authorize.
+# Lines that start with # are comments.
+
+auth
+payment
+schema migration

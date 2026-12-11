@@ -1,0 +1,15 @@
+{
+  "name": "Software factory workshop",
+  "image": "ghcr.io/joranbergfeld/software-factory-workshop/devcontainer:latest",
+  "mounts": [
+    "source=workshop-copilot-${devcontainerId},target=/home/vscode/.copilot,type=volume"
+  ],
+  "onCreateCommand": "bash .devcontainer/load-eshop-images.sh",
+  "hostRequirements": {
+    "cpus": 8
+  },
+  "forwardPorts": [5045],
+  "portsAttributes": {
+    "5045": { "label": "eShop web app" }
+  }
+}

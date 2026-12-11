@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# A stand-in for curl. It answers the REST calls the Azure DevOps and Jira trackers make,
+# from work item files in $STAND_IN_STATE/azure-devops/ and $STAND_IN_STATE/jira/, like
+# those APIs do. Azure DevOps keeps tags in one string, sorted and joined with "; ", and
+# leaves System.Tags out when there are none. Jira refuses a label with a space in it.
+# A request whose Authorization header is not "Basic $STAND_IN_ADO_TOKEN" or
+# "Basic $STAND_IN_JIRA_TOKEN" fails like curl -f does on a 401.
+set -u
+method=GET auth="" body="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method=$2; shift 2 ;;
+    -H)
+      case "$2" in Authorization:*) auth=${2#Authorization: } ;; esac
+      shift 2
+      ;;
+    --data-binary) [ "$2" = @- ] && body=$(cat); shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+echo "curl $method $url" >> "$STAND_IN_STATE/requests"
+fail() { echo "curl: (22) The requested URL returned error: $1" >&2; exit 22; }
+
+case "$url" in
+  https://dev.azure.com/*)
+    [ "$auth" = "Basic $STAND_IN_ADO_TOKEN" ] || fail 401
+    state="$STAND_IN_STATE/azure-devops"
+    mkdir -p "$state"
+    path=${url#https://dev.azure.com/}
+    path=${path%%\?*}
+    case "$method $path" in
+      "GET "*/_apis/wit/workitems/*)
+        id=${path##*/}
+        [ -f "$state/$id.json" ] || fail 404
+        cat "$state/$id.json"
+        ;;
+      "PATCH "*/_apis/wit/workitems/*)
+        id=${path##*/}
+        [ -f "$state/$id.json" ] || fail 404
+        tags=$(printf '%s' "$body" | jq -r '.[] | select(.path == "/fields/System.Tags") | .value' | tr -d '\r')
+        sorted=$(printf '%s' "$tags" | tr ';' '\n' | sed -E 's/^ +//; s/ +$//' | grep -v '^$' | sort -f | paste -s -d ';' - | sed 's/;/; /g')
+        jq --arg tags "$sorted" 'if $tags == "" then del(.fields["System.Tags"]) else .fields["System.Tags"] = $tags end' \
+          "$state/$id.json" > "$state/$id.new" && mv "$state/$id.new" "$state/$id.json"
+        cat "$state/$id.json"
+        ;;
+      "POST "*/_apis/wit/workItems/*/comments)
+        id=${path%/comments}; id=${id##*/}
+        [ -f "$state/$id.json" ] || fail 404
+        printf '%s' "$body" | jq -r '.text' >> "$state/$id.comments"
+        echo '{"id":1}'
+        ;;
+      "POST "*/_apis/wit/wiql)
+        jq -n --argjson ids "$(ls "$state" | grep -E '^[0-9]+\.json$' | sed 's/\.json$//' | sort -n | head -n 1 | jq -R 'tonumber' | jq -s '.')" \
+          '{workItems: [$ids[] | {id: .}]}'
+        ;;
+      *) fail 404 ;;
+    esac
+    ;;
+  https://*.atlassian.net/*)
+    [ "$auth" = "Basic $STAND_IN_JIRA_TOKEN" ] || fail 401
+    state="$STAND_IN_STATE/jira"
+    mkdir -p "$state"
+    path=${url#https://*.atlassian.net}
+    path=${path%%\?*}
+    case "$method $path" in
+      "GET /rest/api/3/search/jql")
+        first=$(ls "$state" | grep -E '^[A-Z]+-[0-9]+\.json$' | sort -t- -k2 -n | head -n 1)
+        if [ -n "$first" ]; then jq '{issues: [{key: .key}]}' "$state/$first"; else echo '{"issues":[]}'; fi
+        ;;
+      "GET /rest/api/3/issue/"*)
+        key=${path##*/}
+        [ -f "$state/$key.json" ] || fail 404
+        cat "$state/$key.json"
+        ;;
+      "PUT /rest/api/3/issue/"*)
+        key=${path##*/}
+        [ -f "$state/$key.json" ] || fail 404
+        printf '%s' "$body" | jq -e '.fields.labels | all(test(" ") | not)' > /dev/null || fail 400
+        jq --argjson new "$body" '.fields.labels = $new.fields.labels' "$state/$key.json" > "$state/$key.new" &&
+          mv "$state/$key.new" "$state/$key.json"
+        ;;
+      "POST /rest/api/2/issue/"*/comment)
+        key=${path%/comment}; key=${key##*/}
+        [ -f "$state/$key.json" ] || fail 404
+        printf '%s' "$body" | jq -r '.body' >> "$state/$key.comments"
+        echo '{"id":"1"}'
+        ;;
+      *) fail 404 ;;
+    esac
+    ;;
+  *) fail 404 ;;
+esac

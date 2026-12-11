@@ -1,0 +1,5 @@
+[
+  { "revision": "checkout-1", "service": "ordering-api", "deployedAt": "2026-12-09T14:02:11Z", "rolloutClosedAt": "2026-12-09T14:03:40Z", "retiredAt": "2026-12-10T16:01:05Z", "active": false },
+  { "revision": "checkout-2", "service": "ordering-api", "deployedAt": "2026-12-10T16:01:05Z", "rolloutClosedAt": "2026-12-10T16:02:30Z", "retiredAt": "2026-12-11T09:30:12Z", "active": false },
+  { "revision": "checkout-3", "service": "ordering-api", "deployedAt": "2026-12-11T09:30:12Z", "rolloutClosedAt": "2026-12-11T09:31:02Z", "retiredAt": null, "active": true }
+]

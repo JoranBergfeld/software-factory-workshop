@@ -1,0 +1,14 @@
+[
+  { "timestamp": "2026-12-11T09:12:04Z", "id": "req-7c01", "operationId": "op-51a0", "service": "ordering-api", "revision": "checkout-2", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 41, "basketItems": 1 },
+  { "timestamp": "2026-12-11T09:18:37Z", "id": "req-7c02", "operationId": "op-51a1", "service": "ordering-api", "revision": "checkout-2", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 47, "basketItems": 3 },
+  { "timestamp": "2026-12-11T09:21:15Z", "id": "req-7c03", "operationId": "op-51a2", "service": "ordering-api", "revision": "checkout-2", "endpoint": "GET /api/orders", "resultCode": 200, "durationMs": 63, "basketItems": null },
+  { "timestamp": "2026-12-11T09:26:50Z", "id": "req-7c04", "operationId": "op-51a3", "service": "ordering-api", "revision": "checkout-2", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 44, "basketItems": 2 },
+  { "timestamp": "2026-12-11T09:30:58Z", "id": "req-7c05", "operationId": "op-51a4", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 52, "basketItems": 1 },
+  { "timestamp": "2026-12-11T09:34:22Z", "id": "req-7c06", "operationId": "op-51a5", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 39, "basketItems": 1 },
+  { "timestamp": "2026-12-11T09:38:09Z", "id": "req-7c07", "operationId": "op-51a6", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 500, "durationMs": 18, "basketItems": 2 },
+  { "timestamp": "2026-12-11T09:39:30Z", "id": "req-7c08", "operationId": "op-51a7", "service": "ordering-api", "revision": "checkout-3", "endpoint": "GET /api/orders", "resultCode": 200, "durationMs": 58, "basketItems": null },
+  { "timestamp": "2026-12-11T09:40:02Z", "id": "req-7c09", "operationId": "op-51a8", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 500, "durationMs": 16, "basketItems": 2 },
+  { "timestamp": "2026-12-11T09:40:41Z", "id": "req-7c0a", "operationId": "op-51a9", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 200, "durationMs": 40, "basketItems": 1 },
+  { "timestamp": "2026-12-11T09:41:13Z", "id": "req-7c0b", "operationId": "op-51aa", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 500, "durationMs": 17, "basketItems": 4 },
+  { "timestamp": "2026-12-11T09:41:48Z", "id": "req-7c0c", "operationId": "op-51ab", "service": "ordering-api", "revision": "checkout-3", "endpoint": "POST /api/orders/draft", "resultCode": 500, "durationMs": 15, "basketItems": 2 }
+]

@@ -1,0 +1,78 @@
+$ bash workshop/deploy/deployment/samples/deploy-revision.sh deploy --suffix estimate --change workshop/deploy/deployment/seed/delivery-estimate.patch
+1/4 ordering-api--note keeps 100% of the traffic while ordering-api--estimate starts
+2/4 building the Ordering API with delivery-estimate.patch
+3/4 creating ordering-api--estimate from workshopacr.azurecr.io/ordering-api:estimate
+4/4 waiting for ordering-api--estimate to run (at most 300 s)
+DEPLOYED: ordering-api--estimate, image workshopacr.azurecr.io/ordering-api:estimate, 0% of traffic; ordering-api--note keeps 100%
+
+$ bash workshop/deploy/release-control/samples/rollout.sh --ticket 2 --revision ordering-api--estimate --settle 0
+rollout of ordering-api--estimate for ticket 2, in steps of 10, 50, 100%
+PROPOSED: give ordering-api--estimate 10% of the traffic. Approve? [y/N] y
+TRAFFIC: ordering-api--estimate 10%, ordering-api--note 90%
+probe: 0 of 10 passed against ordering-api--estimate
+EVIDENCE: ordering-api--estimate: 0 of 10 probes passed, 48 of 48 requests 5xx; written to workshop/tracker/runs/2-ordering-api--estimate-10.json
+ROLL BACK: ordering-api--estimate: 0 of 10 probes passed, 48 of 48 requests 5xx
+PROPOSED: roll back ordering-api--estimate: give the revision that served before it all the traffic and deactivate ordering-api--estimate. Approve? [y/N] y
+ROLLED BACK: ordering-api--note 100%, ordering-api--estimate 0% and deactivated
+ROLLED BACK: ordering-api--estimate has no traffic and is deactivated. Ticket 2 stays with Deploy.
+
+$ bash workshop/tracker/tracker.sh show 2
+---
+id: 2
+title: Show a delivery estimate on the draft order
+labels: ready-for-deploy
+---
+
+## The problem
+
+Buyers cannot see when an order would arrive until after they place it.
+
+## The outcome you want
+
+`POST /api/orders/draft` returns a `deliveryEstimate` next to the total.
+
+## How you will know it works
+
+The checkout probe gets a 200 with a priced order, and the response has a delivery estimate.
+
+## Accepted revision
+
+Review merged this change as `delivery-estimate.patch` in `workshop/deploy/deployment/seed/`. Deploy it with the revision suffix `estimate`.
+
+## Comments
+
+### rollout, 2026-12-11T10:06:00Z
+
+Rolled back. ordering-api--estimate had 10% of the traffic when the release policy decided.
+
+ROLL BACK: ordering-api--estimate: 0 of 10 probes passed, 48 of 48 requests 5xx
+
+The rollback was approved at the terminal. Outcome: ROLLED BACK: ordering-api--note 100%, ordering-api--estimate 0% and deactivated
+
+| Step | Decision | Evidence |
+| --- | --- | --- |
+| 10% | ROLL BACK: ordering-api--estimate: 0 of 10 probes passed, 48 of 48 requests 5xx | `workshop/tracker/runs/2-ordering-api--estimate-10.json` |
+
+```json
+{
+  "app": "ordering-api",
+  "revision": "ordering-api--estimate",
+  "trafficWeight": 10,
+  "collectedAt": "2026-12-11T10:06:00Z",
+  "probe": {
+    "runs": 10,
+    "passed": 0
+  },
+  "requests": {
+    "from": "2026-12-11T09:56:00Z",
+    "to": "2026-12-11T10:06:00Z",
+    "total": 48,
+    "2xx": 0,
+    "4xx": 0,
+    "5xx": 48
+  }
+}
+```
+
+The ticket stays with Deploy on `ready-for-deploy`. ordering-api--estimate is not deployed again; the change needs a new accepted revision.
+

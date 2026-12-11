@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "clarity": "clear",
+  "crossCutting": false,
+  "rationale": "The ticket names the endpoint, the parameter and its values, the page and testable acceptance criteria. Only the Catalog API and the web app change, with no contract between services."
+}

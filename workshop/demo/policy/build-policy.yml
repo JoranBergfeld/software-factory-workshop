@@ -1,0 +1,11 @@
+# The categories of work whose tickets start the implementation agent by themselves in
+# the instructor demonstration: Build's third maturity step, automatically triggered
+# for an eligible category. A person owns this file: an agent reads it and never edits it.
+# The runner, workshop/demo/run-activity.sh, reads it.
+#
+# One line per category, auto-trigger: <type>/<size>. A ticket outside these categories
+# that gets ready-for-build waits for a developer to run the agent, as in the Build lab.
+# The limits and checks of the category are the agent's configuration,
+# workshop/demo/agents/implementation-config/SKILL.md.
+
+auto-trigger: feature/medium

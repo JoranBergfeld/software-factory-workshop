@@ -8,7 +8,7 @@
 #
 # Usage:
 #   bash workshop/azure/checkout-probe.sh [--revision <name>] [--url <base url>]
-#        [--resource-group <name>] [--subscription <id>] [--timeout <seconds>]
+#        [--resource-group <name>] [--subscription <id>] [--timeout <seconds>] [--print-url]
 #
 #   --revision <name>        ask this revision directly, through its own address,
 #                            instead of the app's address, which splits traffic
@@ -16,6 +16,8 @@
 #   --resource-group <name>  default $AZURE_RESOURCE_GROUP, else rg-software-factory-workshop
 #   --subscription <id>      default $AZURE_SUBSCRIPTION_ID, else the Azure CLI's current one
 #   --timeout <seconds>      how long to keep asking (default 120)
+#   --print-url              print the base address, such as https://<host>, and ask nothing.
+#                            The Operate lab's probe takes it as ORDERING_API_URL.
 #
 # Prints one result line:
 #   PASS  the endpoint answered 200 with a priced order. Exit code 0.
@@ -30,9 +32,10 @@ subscription=${AZURE_SUBSCRIPTION_ID:-}
 revision=""
 base_url=""
 timeout=120
+print_url=""
 
 usage() {
-  echo "usage: $0 [--revision <name>] [--url <base url>] [--resource-group <name>] [--subscription <id>] [--timeout <seconds>]" >&2
+  echo "usage: $0 [--revision <name>] [--url <base url>] [--resource-group <name>] [--subscription <id>] [--timeout <seconds>] [--print-url]" >&2
   exit 64
 }
 
@@ -43,6 +46,7 @@ while [ "$#" -gt 0 ]; do
     --resource-group) [ "$#" -ge 2 ] || usage; resource_group=$2; shift 2 ;;
     --subscription) [ "$#" -ge 2 ] || usage; subscription=$2; shift 2 ;;
     --timeout) [ "$#" -ge 2 ] || usage; timeout=$2; shift 2 ;;
+    --print-url) print_url=1; shift ;;
     *) usage ;;
   esac
 done
@@ -65,6 +69,10 @@ if [ -z "$base_url" ]; then
     exit 2
   fi
   base_url="https://$host"
+fi
+if [ -n "$print_url" ]; then
+  echo "$base_url"
+  exit 0
 fi
 draft_url="$base_url/api/orders/draft?api-version=1.0"
 

@@ -13,7 +13,9 @@
 #   2. Delete the resource group and everything in it, and wait until it is gone.
 #   3. Purge the key vaults that were in it, which Azure otherwise keeps soft-deleted.
 #   4. Remove role assignments on the group's scope that are left behind.
-#   5. Confirm that the resource group no longer exists.
+#   5. Sign Docker out of the container registries that were in it. checkout-revision.sh
+#      signs in with az acr login to push the images of the checkout revisions.
+#   6. Confirm that the resource group no longer exists.
 #
 # Prints one result line:
 #   TORN DOWN      the resource group does not exist. Exit code 0.
@@ -58,6 +60,7 @@ if [ "$(az_value group exists --name "$resource_group" --subscription "$subscrip
   fi
 
   vaults=$(az_value keyvault list --resource-group "$resource_group" --subscription "$subscription" --query '[].name')
+  registries=$(az_value acr list --resource-group "$resource_group" --subscription "$subscription" --query '[].loginServer')
 
   echo "deleting $resource_group and everything in it (this takes several minutes)"
   if ! az group delete --name "$resource_group" --subscription "$subscription" --yes; then
@@ -69,6 +72,13 @@ if [ "$(az_value group exists --name "$resource_group" --subscription "$subscrip
     echo "purging soft-deleted key vault $vault"
     az keyvault purge --name "$vault" --subscription "$subscription" ||
       echo "WARNING: could not purge key vault $vault. 'az keyvault list-deleted' lists it."
+  done
+fi
+
+if command -v docker > /dev/null; then
+  for registry in ${registries:-}; do
+    echo "signing Docker out of $registry"
+    docker logout "$registry" > /dev/null 2>&1 || true
   done
 fi
 

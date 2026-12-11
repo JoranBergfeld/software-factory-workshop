@@ -25,10 +25,11 @@ To investigate again, a person replaces `escalate to human` with `ready-for-inve
 | Path | What it is |
 | --- | --- |
 | [checks/read-telemetry.sh](checks/read-telemetry.sh) | The telemetry reader. It prints the alert, the requests, the exceptions or the revision history of a telemetry folder, one line per record, and changes nothing. |
+| [checks/read-live-telemetry.sh](checks/read-live-telemetry.sh) | The live telemetry reader, for the Azure walkthrough. It takes the same arguments, reads the alert, requests, exceptions and revisions from Azure, writes them into the telemetry folder and prints them as `read-telemetry.sh` does. |
 | [checks/diagnosis-check.sh](checks/diagnosis-check.sh) | The diagnosis check |
 | [seed/checkout-5xx/](seed/checkout-5xx/) | Captured telemetry of the checkout incident: four 500s on `POST /api/orders/draft`, each with a `NotImplementedException`, all on `checkout-3` after its rollout closed |
 | [seed/inconclusive/](seed/inconclusive/) | Captured telemetry of the escalation case: slow 503s on both `checkout-2` and `checkout-3`, with no exception |
-| [tests/](tests/) | Recorded diagnoses and the test that runs the check on them |
+| [tests/](tests/) | Recorded diagnoses and the test that runs the check on them, and the test of the live telemetry reader with hand-written Azure responses in `tests/azure-stand-in/` |
 
 ### The diagnosis and the check
 
@@ -75,4 +76,4 @@ The lab for this activity is steps 5 to 7 and step 12 of the [Operate lab](../RE
 
 ## Optional
 
-- With the Azure lane on, the Azure walkthrough shows the same alert raised by Azure Monitor and the same records read from Application Insights through Azure MCP.
+- With the Azure lane on, the [Azure walkthrough](../README.md#azure-walkthrough) shows the same alert raised by Azure Monitor and the same records read from Application Insights by `read-live-telemetry.sh`. Each request and exception names its revision through the `service.version` the revision sets. The diagnosis check runs unchanged on the telemetry the reader wrote. The agent can read the same data through Azure MCP instead; the check still needs the files in the telemetry folder.

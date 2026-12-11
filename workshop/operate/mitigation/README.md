@@ -25,8 +25,9 @@ Both commands refuse an incident that is not on their starting label, exit 2 and
 | --- | --- |
 | [checks/checkout-probe.sh](checks/checkout-probe.sh) | The checkout probe. It prints `PASS` or `FAIL` with the status and the response, and exits 0 or 1. |
 | [checks/rollback.sh](checks/rollback.sh) | The rollback tool. It deploys the incident's known-good revision with [../revisions/deploy-revision.sh](../revisions/deploy-revision.sh). |
-| [checks/recovery-check.sh](checks/recovery-check.sh) | The recovery check. It runs the probe once and records the result on the incident. |
-| [tests/](tests/) | The test of the three commands, with stand-ins for `aspire` and `curl` in `tests/stubs/` |
+| [checks/rollback-azure.sh](checks/rollback-azure.sh) | The Azure rollback tool, for the Azure walkthrough. It sends all traffic of `ordering-api` back to the known-good revision with `workshop/azure/checkout-revision.sh deploy`, after the same approval. |
+| [checks/recovery-check.sh](checks/recovery-check.sh) | The recovery check. It runs the probe once and records the result on the incident. With `ORDERING_API_URL` set to the Azure address it checks Azure. |
+| [tests/](tests/) | The tests of the four commands, with stand-ins for `aspire` and `curl` in `tests/stubs/` and for `az` in `workshop/azure/tests/stubs/` |
 
 The revisions and the deploy command are shared by the lane and described in the [lane README](../README.md#the-revisions).
 
@@ -64,4 +65,4 @@ The lab for this activity is steps 2 to 4 and steps 8 and 9 of the [Operate lab]
 
 ## Optional
 
-- With the Azure lane on, the Azure walkthrough restores the known-good revision by moving traffic between two Azure Container Apps revisions, and runs the same probe against the public endpoint.
+- With the Azure lane on, the [Azure walkthrough](../README.md#azure-walkthrough) restores the known-good revision by moving traffic between two Azure Container Apps revisions with `rollback-azure.sh`, and runs the same probe against the public endpoint.

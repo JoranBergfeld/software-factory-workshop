@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Tests the Azure rollback tool through its command line, and the unchanged recovery
+# check after it, pointed at the Azure address with ORDERING_API_URL.
+# Run from anywhere: bash workshop/operate/mitigation/tests/rollback-azure-test.sh
+# Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
+#
+# The tests need no Azure subscription. The az stand-in in workshop/azure/tests/stubs/
+# models ordering-api's revisions and traffic, and the curl stand-in in stubs/ answers
+# as the revision that takes the traffic: checkout-3 fails a basket of two products.
+
+set -u
+cd "$(dirname "$0")/../../../.." || exit 1
+
+failures=0
+fail() {
+  echo "FAIL: $1"
+  failures=$((failures + 1))
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl "$work/bin/" && chmod +x "$work/bin"/*
+export PATH="$work/bin:$PATH"
+export STUB_STATE="$work/state"
+export TRACKER_NOW=2026-12-11T09:55:00Z
+export ORDERING_API_URL=https://ordering-api.example.swedencentral.azurecontainerapps.io
+mitigation=workshop/operate/mitigation/checks
+incident() { bash workshop/operate/incident.sh "$@"; }
+labels() { incident labels 1 | paste -s -d '|' -; }
+
+# ordering-api on Azure with checkout-3 taking all traffic, and one incident on the given labels.
+reset() {
+  rm -rf "$STUB_STATE" "$work/incidents"
+  mkdir -p "$STUB_STATE"
+  export INCIDENTS_DIR="$work/incidents"
+  printf '%s\n' 'ordering-api--checkout-2 2026-12-11T08:55:40Z' 'ordering-api--checkout-3 2026-12-11T09:30:12Z' > "$STUB_STATE/revisions"
+  echo 'ordering-api--checkout-3 100' > "$STUB_STATE/traffic"
+  echo checkout-3 > "$STUB_STATE/served-revision"
+  touch "$STUB_STATE/served-faulty"
+  incident open workshop/operate/investigation/seed/checkout-5xx > /dev/null
+  incident set-field 1 service ordering-api
+  incident set-field 1 active-revision checkout-3
+  incident set-field 1 known-good-revision "$1"
+  shift
+  incident set-labels 1 "$@"
+}
+run() {
+  output=$("$@" 2>&1)
+  code=$?
+}
+
+# Without the approval the tool refuses and moves no traffic.
+reset checkout-2 rollback-proposed
+run bash "$mitigation/rollback-azure.sh" 1
+[ "$code" = 2 ] || fail "rollback without approval: exit code $code, expected 2. Output: $output"
+printf '%s\n' "$output" | grep -q '^REFUSED' || fail "rollback without approval: printed '$output'"
+grep -q 'traffic set' "$STUB_STATE/calls" 2> /dev/null && fail "rollback without approval: traffic was moved"
+[ "$(labels)" = rollback-proposed ] || fail "rollback without approval: labels are '$(labels)'"
+
+# Approved: all traffic goes back to the known-good revision, which still exists.
+reset checkout-2 rollback-approved
+run bash "$mitigation/rollback-azure.sh" 1
+[ "$code" = 0 ] || fail "approved rollback: exit code $code. Output: $output"
+grep -q -E 'ingress traffic set .*--revision-weight ordering-api--checkout-2=100 ordering-api--checkout-3=0' "$STUB_STATE/calls" ||
+  fail "approved rollback: traffic did not move back. Calls: $(cat "$STUB_STATE/calls")"
+grep -q 'containerapp update' "$STUB_STATE/calls" && fail "approved rollback: it created a revision"
+[ "$(labels)" = rolled-back ] || fail "approved rollback: labels are '$(labels)'"
+[ "$(incident field 1 active-revision)" = checkout-2 ] || fail "approved rollback: active-revision is $(incident field 1 active-revision)"
+incident show 1 | grep -q -F 'Restored checkout-2 on ordering-api in Azure Container Apps' || fail "approved rollback: no comment records the restore"
+printf '%s\n' "$output" | grep -q -x -F 'incident 1: rollback-approved -> rolled-back (checkout-2 on ordering-api)' ||
+  fail "approved rollback: printed '$output'"
+
+# The recovery check, unchanged, runs the same two-product probe against Azure and passes.
+run bash "$mitigation/recovery-check.sh" 1
+[ "$code" = 0 ] || fail "recovery after the Azure rollback: exit code $code. Output: $output"
+[ "$(labels)" = recovered ] || fail "recovery after the Azure rollback: labels are '$(labels)'"
+incident show 1 | grep -q -F '"revision":"checkout-2"' || fail "recovery after the Azure rollback: the probe result is not attached"
+
+# A known-good revision that Azure does not have: escalate and move nothing.
+reset checkout-1 rollback-approved
+run bash "$mitigation/rollback-azure.sh" 1
+[ "$code" = 1 ] || fail "rollback to a missing revision: exit code $code, expected 1. Output: $output"
+grep -q 'traffic set' "$STUB_STATE/calls" && fail "rollback to a missing revision: traffic was moved"
+[ "$(labels)" = "escalate to human" ] || fail "rollback to a missing revision: labels are '$(labels)'"
+ticket=$(incident show 1)
+for part in "What happened:" "What was tried:" "Decision needed:" "ordering-api--checkout-1"; do
+  case "$ticket" in *"$part"*) ;; *) fail "rollback to a missing revision: the incident has no '$part'" ;; esac
+done
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures failed"
+  exit 1
+fi
+echo "Azure rollback tests passed"

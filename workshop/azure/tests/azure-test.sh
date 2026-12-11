@@ -7,7 +7,8 @@
 # The tests need no Azure subscription, .NET or Docker. They put stand-ins for
 # az, aspire and curl first on the PATH. The az stand-in keeps a small model of
 # one subscription in a state folder: whether the resource group exists, its
-# tag, the role assignments in it and the key vaults in it.
+# tag, the role assignments in it and the key vaults in it, and the revisions of
+# ordering-api that the Operate walkthrough adds.
 
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
@@ -67,8 +68,38 @@ case "$1 ${2:-} ${3:-}" in
     [ ! -e "$STUB_STATE/vaults" ] || mv "$STUB_STATE/vaults" "$STUB_STATE/vaults-deleted"
     rm -f "$STUB_STATE/roles"
     ;;
-  "containerapp show "*) echo ordering-api.example.swedencentral.azurecontainerapps.io ;;
-  "containerapp revision show") echo "ordering-api--$(FLAG=--revision value_of "$@").example.swedencentral.azurecontainerapps.io" ;;
+  "containerapp show "*)
+    case "$args" in
+      *"containers[0].image"*) echo acrworkshop.azurecr.io/ordering-api:aspire-20261210 ;;
+      *environmentId*) echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/Microsoft.App/managedEnvironments/aca-env ;;
+      *) echo ordering-api.example.swedencentral.azurecontainerapps.io ;;
+    esac
+    ;;
+  "containerapp revision show")
+    revision=$(FLAG=--revision value_of "$@")
+    case "$revision" in
+      *--checkout-*) grep -q -x -F "$revision" "$STUB_STATE/revisions" 2> /dev/null || exit 3 ;;
+    esac
+    echo "ordering-api--$revision.example.swedencentral.azurecontainerapps.io"
+    ;;
+  "containerapp revision activate") ;;
+  "containerapp update "*) echo "ordering-api--$(FLAG=--revision-suffix value_of "$@")" >> "$STUB_STATE/revisions" ;;
+  "containerapp ingress traffic") echo '[{"latestRevision":true,"weight":100}]' ;;
+  "containerapp env telemetry") ;;
+  "monitor log-analytics workspace") echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/Microsoft.OperationalInsights/workspaces/law-aca ;;
+  "monitor app-insights component")
+    case "$args" in
+      *" component create "*) touch "$STUB_STATE/appi" ;;
+      *" --query connectionString "*) echo 'InstrumentationKey=00000000-0000-0000-0000-0000000000aa;IngestionEndpoint=https://swedencentral-0.in.applicationinsights.azure.com/' ;;
+      *" --query id "*) echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/components/appi-eshop ;;
+      *) [ -e "$STUB_STATE/appi" ] || exit 3 ;;
+    esac
+    ;;
+  "monitor action-group create") ;;
+  "monitor action-group show") echo /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-software-factory-workshop/providers/microsoft.insights/actionGroups/ag-checkout ;;
+  "monitor scheduled-query create") ;;
+  "acr login "*) ;;
+  "acr list "*) [ -e "$STUB_STATE/group" ] && echo acrworkshop.azurecr.io ;;
   "containerapp revision set-mode") ;;
   "containerapp ingress update") ;;
   "role assignment list")
@@ -104,6 +135,19 @@ echo "aspire $* subscription=${Azure__SubscriptionId:-} location=${Azure__Locati
 touch "$STUB_STATE/group"
 STUB
 
+# Records each publish with the revision the handler file held at that moment.
+cat > "$stubs/dotnet" <<'STUB'
+#!/usr/bin/env bash
+revision=$(sed -n -E 's/.*Revision \{ get; init; \} = "([^"]+)";.*/\1/p' "$ORDERING_HANDLER_PATH")
+echo "dotnet $* handler=$revision" >> "$STUB_STATE/calls"
+[ -z "${STUB_PUBLISH_FAILS:-}" ] || exit 1
+STUB
+
+cat > "$stubs/docker" <<'STUB'
+#!/usr/bin/env bash
+echo "docker $*" >> "$STUB_STATE/calls"
+STUB
+
 # The checkout endpoint. It answers 404 for the first STUB_NOT_READY_CALLS calls,
 # then STUB_CHECKOUT_STATUS (default 200).
 cat > "$stubs/curl" <<'STUB'
@@ -131,6 +175,9 @@ done
 exit 2
 STUB
 chmod +x "$stubs"/*
+# checkout-revision.sh builds an image from a copy of the handler, not from eShop's source.
+export ORDERING_HANDLER_PATH="$work/CreateOrderDraftCommandHandler.cs"
+echo 'original handler' > "$ORDERING_HANDLER_PATH"
 
 # Runs a script against the stand-ins. Arguments: the script, VAR=value pairs that
 # change the stand-ins, then -- and the script's own arguments. Leaves the output in
@@ -203,6 +250,14 @@ expect_code 0 "probe with --url"
 expect_line '^PASS: https://checkout\.example\.org/api/orders/draft' "probe with --url"
 [ -e "$state/calls" ] && fail "probe with --url: the probe called az: $(cat "$state/calls")"
 
+# --print-url prints the app's base address and asks nothing. The Operate lab's probe
+# and recovery check take it as ORDERING_API_URL.
+fresh_state
+run "$probe" -- --print-url
+expect_code 0 "probe --print-url"
+[ "$output" = https://ordering-api.example.swedencentral.azurecontainerapps.io ] || fail "probe --print-url: printed '$output'"
+[ -e "$state/curl-urls" ] && fail "probe --print-url: it sent a request"
+
 fresh_state
 run "$probe" -- --bogus
 expect_code 64 "probe usage error"
@@ -238,6 +293,22 @@ mode_line=$(grep -n -E 'revision set-mode' "$state/calls" | head -n 1 | cut -d: 
 [ -n "$deploy_line" ] && [ -n "$mode_line" ] && [ "$deploy_line" -lt "$mode_line" ] ||
   fail "provision: the revision mode is set before the Aspire deployment"
 
+# The Operate walkthrough's part of provisioning: telemetry, the checkout revisions and the alert.
+expect_call 'monitor app-insights component create .*--app appi-eshop .*--workspace /subscriptions/.*/workspaces/law-aca' "provision creates Application Insights on the environment's workspace"
+expect_call 'containerapp env telemetry app-insights set .*--name aca-env .*--connection-string InstrumentationKey=.* --enable-open-telemetry-traces true --enable-open-telemetry-logs true' "provision sends traces and logs to Application Insights"
+expect_call '^dotnet publish .*-p:ContainerImageTag=checkout-2 .*handler=checkout-2$' "provision builds the known-good revision"
+expect_call '^dotnet publish .*-p:ContainerImageTag=checkout-3 .*handler=checkout-3$' "provision builds the faulty revision"
+[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "provision: the checkout handler was not put back"
+expect_call 'containerapp update .*--revision-suffix checkout-2' "provision deploys the known-good revision"
+grep -q -E 'containerapp update .*--revision-suffix checkout-3' "$state/calls" && fail "provision: it deployed the faulty revision"
+expect_call 'ingress traffic set .*--revision-weight ordering-api--checkout-2=100' "provision gives the known-good revision all traffic"
+expect_call 'monitor action-group create .*--name ag-checkout' "provision creates the action group"
+expect_call "monitor scheduled-query create .*--name checkout-5xx .*--scopes /subscriptions/.*/components/appi-eshop .*--condition count 'Failures' >= 3 .*Failures=requests .*/api/orders/draft.*>= 500.* --window-size 5m --evaluation-frequency 1m .*--action-groups /subscriptions/.*/actionGroups/ag-checkout" "provision creates the checkout 5xx alert"
+expect_line '^PROVISIONED: .* checkout-2 takes all traffic; checkout-3 is ready to deploy$' "provision names the revisions"
+# Teardown deletes the resource group, so everything provisioning creates must be in it.
+outside=$(grep -E ' create | update | set |^dotnet' "$state/calls" | grep -v -E -- '--resource-group rg-software-factory-workshop|--scope /subscriptions/[^ ]*/resourceGroups/rg-software-factory-workshop|^az group create --name rg-software-factory-workshop |^aspire|^dotnet|^az acr login')
+[ -z "$outside" ] || fail "provision: commands that create or change something outside the resource group: $outside"
+
 # A second run against the same subscription succeeds and grants nothing twice.
 run "$provision"
 expect_code 0 "provision a second time"
@@ -245,6 +316,10 @@ expect_line '^PROVISIONED' "provision a second time"
 [ "$(count_calls 'role assignment create')" = 4 ] ||
   fail "provision a second time: $(count_calls 'role assignment create') role assignments created, expected 4 over both runs"
 [ "$(grep -c -E "^($roles)\$" "$state/roles")" = 4 ] || fail "provision a second time: roles in the group: $(cat "$state/roles")"
+[ "$(count_calls 'app-insights component create')" = 1 ] ||
+  fail "provision a second time: Application Insights created $(count_calls 'app-insights component create') times over both runs"
+[ "$(count_calls 'containerapp update')" = 1 ] ||
+  fail "provision a second time: the known-good revision created $(count_calls 'containerapp update') times over both runs"
 
 # Location, resource group and subscription can be chosen.
 fresh_state
@@ -271,6 +346,19 @@ fresh_state
 run "$provision" STUB_ROLE_CREATE_FAILS=1
 expect_code 0 "provision without the right to grant roles"
 expect_line '^WARNING: .*Container Apps Contributor' "provision without the right to grant roles"
+
+# The alert can also send an email.
+fresh_state
+run "$provision" -- --alert-email participant@example.com
+expect_code 0 "provision with --alert-email"
+expect_call 'monitor action-group create .*--action email participant participant@example\.com' "provision with --alert-email"
+
+# The image of a revision cannot be built.
+fresh_state
+run "$provision" STUB_PUBLISH_FAILS=1
+expect_code 3 "provision with a failed image build"
+expect_line '^NOT PROVISIONED: .*checkout-2' "provision with a failed image build"
+[ "$(cat "$ORDERING_HANDLER_PATH")" = 'original handler' ] || fail "provision with a failed image build: the handler was not put back"
 
 # The Aspire deployment fails: ordering-api is not changed.
 fresh_state
@@ -302,6 +390,7 @@ expect_code 0 "teardown"
 expect_line '^TORN DOWN: rg-software-factory-workshop' "teardown"
 expect_call 'group delete .*--name rg-software-factory-workshop .*--yes' "teardown deletes the resource group"
 expect_call 'keyvault purge .*--name kv-eshop' "teardown purges the key vault"
+expect_call '^docker logout acrworkshop\.azurecr\.io' "teardown removes the registry sign-in that the image builds left"
 [ -s "$state/vaults-deleted" ] && fail "teardown: key vaults left soft-deleted: $(cat "$state/vaults-deleted")"
 
 # A second teardown finds nothing and succeeds.

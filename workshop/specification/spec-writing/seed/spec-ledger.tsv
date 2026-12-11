@@ -90,7 +90,7 @@
 2026-11-18	224	feature	medium	overridden	replaced criterion 1: the draft filtered on the server, the ticket asked for the page
 2026-11-20	225	feature	small	approved	
 2026-11-20	226	chore	small	edited	named the config file in Boundaries; criteria kept
-2026-11-21	227	bug	small	edited	added the page size to criterion 1; criteria kept
+2026-11-21	227	bug	small	edited	fixed a typo in criterion 1; meaning kept
 2026-11-21	228	bug	medium	edited	named the test project in Boundaries; criteria kept
 2026-11-23	229	feature	medium	edited	reworded criterion 3; meaning kept
 2026-11-24	230	bug	small	overridden	replaced criterion 1 and resized to medium: the fix also changes Basket.API

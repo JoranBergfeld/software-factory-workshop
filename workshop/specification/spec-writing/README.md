@@ -1,8 +1,10 @@
 # Spec writing
 
-This activity has two labs. In the spec-critic lab you write `spec-critic`, an agent that critiques a spec and only comments, and fire it on a seeded vague ticket. A deterministic check, the build-ready check, tells you what about a spec a script can judge. The critic covers what it cannot.
+This activity has two core labs and an advanced one. In the spec-critic lab you write `spec-critic`, an agent that critiques a spec and only comments, and fire it on a seeded vague ticket. A deterministic check, the build-ready check, tells you what about a spec a script can judge. The critic covers what it cannot.
 
 In the to-spec lab you write `to-spec`, a skill that drafts the short spec into the ticket. The critic then reviews the draft, and you compare the two and decide where you would step in. You also resize a ticket and see the resize land in the predicted-versus-actual log.
+
+The graduation lab is advanced. You read a prepared ledger of past drafts, decide whether small work has earned graduation, and edit the graduation policy. Then you watch a draft in a category you graduated go to `ready-for-build` with no one approving it.
 
 ## What this activity owns
 
@@ -30,8 +32,10 @@ Spec writing starts on `ready-for-spec`.
 | Approved, but the build-ready check fails | `ready-for-spec`, unchanged | the critique |
 | Not yet build-ready | `ready-for-spec`, unchanged | the critique |
 | Resized | `ready-for-spec`, with the new `size:` label | the resize |
+| Build-ready, in a graduated category | `ready-for-build`, which replaces `ready-for-spec`, with no approval | the critique, the graduation |
+| Mapped, for large or cross-cutting work | `ready-for-spec`, unchanged. Each decision ticket is on `wayfinder:decision`. | none |
 
-`spec-critic` and `to-spec` change no label. A person approves a spec with the approval command, and it sets `ready-for-build` only when the build-ready check passes. A large or cross-cutting ticket is never approved this way: it gets a Wayfinder map. The `size:` and `type:` labels stay as they are, unless the person resizes the ticket.
+`spec-critic`, `to-spec`, `wayfinder` and `grilling` change no label. A person approves a spec with the approval command, and it sets `ready-for-build` only when the build-ready check passes. For a category a person has graduated, the [graduation command](#graduation) sets `ready-for-build` without the approval. A large or cross-cutting ticket is never approved and never graduates: it gets a Wayfinder map. The `size:` and `type:` labels stay as they are, unless the person resizes the ticket.
 
 The build-ready check changes nothing either. It prints its result and exits 0 or 1. From augmentation on, an agent that cannot get a spec past it replaces `ready-for-spec` with `escalate to human` and leaves a record of what happened, what was tried and the decision needed. A person resumes by replacing `escalate to human` with `ready-for-spec`, as the [escalation contract](../../escalation/README.md) says.
 
@@ -49,7 +53,15 @@ The build-ready check changes nothing either. It prints its result and exits 0 o
 | [checks/write-spec.sh](checks/write-spec.sh) | Writes a spec into a ticket on `ready-for-spec`. `to-spec` writes its draft with it. |
 | [checks/approve.sh](checks/approve.sh) | Approval: sets `ready-for-build` when the build-ready check passes |
 | [checks/resize.sh](checks/resize.sh) | A resize in Specification: replaces the size label and appends to the predicted-versus-actual log |
-| [tests/](tests/) | The tests of the checks and the samples, with recorded critiques and recorded drafts |
+| [seed/spec-ledger.tsv](seed/spec-ledger.tsv) | The prepared ledger: 98 past drafts of `to-spec` and what a person did to each |
+| [graduation-policy.yml](graduation-policy.yml) | The graduation policy. A person owns it. It starts with no grant. |
+| [checks/ledger.sh](checks/ledger.sh) | Reads the ledger against the policy, per category |
+| [checks/graduate.sh](checks/graduate.sh) | Graduation: sets `ready-for-build` without approval for a graduated category |
+| [samples/wayfinder/SKILL.md](samples/wayfinder/SKILL.md) | A sample `wayfinder` skill, which maps large work into decision tickets and stops |
+| [samples/grilling/SKILL.md](samples/grilling/SKILL.md) | A sample `grilling` skill, which works through one decision ticket with a person |
+| [checks/write-map.sh](checks/write-map.sh) | Writes a Wayfinder map into a large or cross-cutting ticket and opens its decision tickets. `wayfinder` maps with it. |
+| [../wayfinder-demo.md](../wayfinder-demo.md) | The instructor script of the demonstration: a resize to large hands off to a Wayfinder map |
+| [tests/](tests/) | The tests of the checks and the samples, with recorded critiques, drafts, a map and a resolution |
 
 ### The template
 
@@ -116,6 +128,72 @@ The ticket stays on `ready-for-spec`. The command prints the size change, such a
 
 It changes nothing and exits 2 when the ticket is not on `ready-for-spec`, already has that size, or the command is wrong. `SIZE_LOG` points it at another log file, as it does for the size override.
 
+### The ledger
+
+A workshop run does not produce the evidence graduation needs: a handful of drafts in one afternoon says nothing about an override rate. The ledger in [seed/spec-ledger.tsv](seed/spec-ledger.tsv) is prepared for the graduation lab. It stands for three months of a team's drafts, from September to November 2026.
+
+Each line is one spec that `to-spec` drafted, with six fields separated by tabs: the date, the ticket, its type, its size, the outcome and what the person changed. The outcome is one of three:
+
+| Outcome | What the person did |
+| --- | --- |
+| `approved` | Approved the draft as it was written |
+| `edited` | Changed its wording, and kept every criterion's meaning and the size |
+| `overridden` | Changed what a criterion checks, removed or added one, or changed the size |
+
+The override rate of a category is the share of its drafts that a person overrode. The progression criteria of [augmentation](#2-augmentation) ask for it to stay low.
+
+```bash
+bash workshop/specification/spec-writing/checks/ledger.sh
+bash workshop/specification/spec-writing/checks/ledger.sh bug/small
+```
+
+With no argument, it prints one line per category: the counts, the override rate, whether the ledger is within the policy's thresholds, and the grant. With a category, it prints the same as four lines and exits 0 when the ledger is within the thresholds and 1 when it is outside them. It changes nothing. `SPEC_LEDGER` and `GRADUATION_POLICY` point it at another ledger and another policy.
+
+### The graduation policy
+
+[graduation-policy.yml](graduation-policy.yml) has one entry per category, `<type>/<size>`, for every type and the sizes small and medium. Each entry has four fields:
+
+| Field | What it says |
+| --- | --- |
+| `grant` | `yes` when a person has granted graduation to the category. Only a person changes it. |
+| `minimum-drafts` | The fewest drafts the ledger must hold for the category |
+| `maximum-override-percent` | The highest override rate the ledger may show, in percent |
+| `edits-count-as-overrides` | `yes` to count edited drafts as overridden ones |
+
+The starting policy grants nothing and asks for 20 drafts and an override rate of 10% or less, with edits not counted. Large work has no entry. An entry for it would have no effect: Wayfinder maps never graduate.
+
+### Graduation
+
+```bash
+bash workshop/specification/spec-writing/checks/graduate.sh <number>
+```
+
+It takes the place of approval for a graduated category. It reads the policy and the ledger, and moves a ticket on `ready-for-spec` to `ready-for-build` with no person's approval when all of these hold:
+
+1. The ticket is neither `size:large` nor `cross-cutting`.
+2. The policy grants graduation to the ticket's category, its `type:` and `size:` labels.
+3. The ledger for that category is within the policy's thresholds.
+4. The build-ready check passes.
+5. The newest comment from `spec-critic` says `Verifiable criteria: <n> of <n>`, where `<n>` is the number of acceptance criteria in the spec.
+
+Then it prints `ticket <number>: ready-for-spec -> ready-for-build (graduated: <type>/<size>)`, adds a comment as `spec-graduation` that says no person approved the spec, and exits 0. Otherwise it prints `ticket <number>: approval is still required, it stays on ready-for-spec` and one line per reason, changes nothing and exits 1. A person can still approve the ticket with [approval](#approval). It exits 2 when the ticket is not on `ready-for-spec` or the command is wrong.
+
+A grant without the evidence does not graduate a category, and neither does evidence without a grant. Like approval, graduation sets no priority.
+
+### Wayfinder maps
+
+Large and cross-cutting work gets a Wayfinder map: the decisions a person has to make before the work can be split into short specs. The lane ships two skills for it. `wayfinder` reads the ticket and the code, finds the open decisions and writes the map. `grilling` works through one decision with a person, a question at a time, and records what the person decided. The [instructor script](../wayfinder-demo.md) shows both on the seeded ticket after a resize to large.
+
+```bash
+bash workshop/specification/spec-writing/checks/write-map.sh <number> < <file with the map>
+```
+
+It reads a `## Wayfinder map` section from stdin, with a `### Destination`, a `### Decisions` section that holds one `#### <title>` per decision with its question, and any other sections, such as `### Out of scope`. For each decision it opens a decision ticket with the question and a link back to the ticket. A decision ticket is on `wayfinder:decision` and no state label, so no activity starts on it. The map goes into the ticket in place of its short spec, with one `- [ ] #<number> <title>` line per decision, and the ticket's labels stay as they are. It prints `ticket <number>: Wayfinder map written, decisions #<a>, #<b>, ...`.
+
+It changes nothing and exits 2 when the ticket is not on `ready-for-spec`, is neither `size:large` nor `cross-cutting`, already has a map, or the input has no `## Wayfinder map` or no decision.
+
+A person closes each decision ticket once it is answered. When every decision is closed, a person splits the work into tickets that are small enough for a short spec.
+
 ## Maturity steps
 
 The maturity curve of spec writing is who writes the spec. The critique runs at every step.
@@ -147,13 +225,13 @@ Progression criteria: for one category of work, such as small bugs, the override
 
 ### 3. Graduation
 
-For a category a person has graduated, the agent's draft is build-ready without waiting: when the build-ready check passes and the critique finds every criterion verifiable, the ticket moves to `ready-for-build` with no person involved. The person who granted graduation can withdraw it, and can override any single spec. Wayfinder maps never graduate. Neither lab builds this step. The graduation lab (#34) works on the evidence for it.
+For a category a person has graduated, the agent's draft is build-ready without waiting: when the build-ready check passes and the critique finds every criterion verifiable, the [graduation command](#graduation) moves the ticket to `ready-for-build` with no person involved. Graduation needs a grant in the policy and a ledger within the policy's thresholds. The person who granted graduation can withdraw it, and can override any single spec. Wayfinder maps never graduate. The graduation lab builds this step on a prepared ledger.
 
 Progression criteria: graduation is the last step. The grant is reviewed against the override rate it was granted on.
 
 ## Lab
 
-Run every command from the repository root in the dev container. The activity has two labs. Do the spec-critic lab first: the to-spec lab uses the critic you write in it.
+Run every command from the repository root in the dev container. The activity has two core labs and an advanced one. Do the spec-critic lab first: the to-spec lab uses the critic you write in it. The graduation lab comes last.
 
 ### The spec-critic lab
 
@@ -326,6 +404,65 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
 
     You should see `ticket <number>: size:large -> size:small (spec resize, predicted medium)` and a second line in the log with `medium`, `small` and `spec-resize`. The predicted size stays the one Classification left. The ticket stays on `ready-for-spec` until its acceptance criteria are written into it and you approve it. Then it goes to Build.
 
+### The graduation lab
+
+This lab is advanced. It works at the step from augmentation to graduation: you judge the evidence and decide what a person delegates. Do the to-spec lab first.
+
+1. Read the ledger against the starting policy.
+
+   ```bash
+   bash workshop/specification/spec-writing/checks/ledger.sh
+   ```
+
+   You should see six categories. Only `bug/small` is within the thresholds: 26 drafts, 2 overridden, an override rate of 8%. No category has a grant.
+
+2. Decide whether small work has earned graduation. Read the numbers per category, and the lines behind them:
+
+   ```bash
+   bash workshop/specification/spec-writing/checks/ledger.sh bug/small
+   grep -P '\tbug\tsmall\t(edited|overridden)' workshop/specification/spec-writing/seed/spec-ledger.tsv
+   ```
+
+   You should see the five drafts of small bugs that a person changed. Weigh these readings of the same numbers, and write down your answer:
+
+   - Small is not one category. Small bugs are at 8%. Small features are at 8% too, but on 12 drafts, fewer than the policy asks for. Small chores are at 18%. All 60 small drafts together are at 12%.
+   - Both overrides of small bugs are among the last five, from 14 November on. The rate over the last five drafts is 40%. Did the drafter get worse, or did the tickets change?
+   - The override on 24 November resized the ticket to medium. That is a miss of Classification as much as of the drafter. Decide whether it counts.
+   - An edit changes wording and keeps the criteria. Counting edits puts small bugs at 19%.
+
+3. Edit the policy to say what you decided. Open [graduation-policy.yml](graduation-policy.yml). To graduate small bugs, set `grant: yes` under `bug/small:`. Change a threshold, or `edits-count-as-overrides`, if your reading of step 2 says so. Run the ledger again.
+
+   You should see the grant and the thresholds you set. If your thresholds put `bug/small` outside, your grant has no effect: graduation needs both.
+
+4. Import the seeded ticket as a small bug and write the recorded small draft into it, with its critique. The draft and the critique stand in for `to-spec` and `spec-critic`, so the result does not depend on the model.
+
+   ```bash
+   g=$(bash workshop/tracker/tracker.sh import workshop/specification/spec-writing/seed/out-of-stock-item.md)
+   bash workshop/tracker/tracker.sh set-labels "$g" ready-for-spec size:small type:bug
+   sed "s/^#1$/#$g/" workshop/specification/spec-writing/tests/recorded/out-of-stock-small-draft.md |
+     bash workshop/specification/spec-writing/checks/write-spec.sh "$g"
+   sed "s/#1$/#$g/" workshop/specification/spec-writing/tests/recorded/out-of-stock-small-draft-critique.md |
+     bash workshop/tracker/tracker.sh comment "$g" spec-critic
+   ```
+
+   You should see `ticket <number>: spec written`. The critique says `Verifiable criteria: 2 of 2`.
+
+5. Run graduation on it.
+
+   ```bash
+   bash workshop/specification/spec-writing/checks/graduate.sh "$g"
+   ```
+
+   With `bug/small` granted and within the thresholds, you should see `ticket <number>: ready-for-spec -> ready-for-build (graduated: bug/small)` and a comment from `spec-graduation` that says no person approved the spec. With either one missing, you should see `ticket <number>: approval is still required, it stays on ready-for-spec` and the reason.
+
+6. Try the same draft in a category you did not graduate. Import the ticket again as `size:small type:feature`, write the draft and the critique as in step 4, and run graduation.
+
+   You should see `approval is still required` and `- the graduation policy grants no graduation to feature/small`. The ticket stays on `ready-for-spec` until a person approves it.
+
+7. Try to graduate large work. Add an entry for `feature/large` to the policy with `grant: yes`. Resize a ticket to large as in step 12 of the to-spec lab and run graduation on it.
+
+   You should see `- the ticket is size:large: it gets a Wayfinder map, and Wayfinder maps never graduate`. `ledger.sh feature/large` prints `grant: no`. Remove the entry again.
+
 ## Extra work
 
 - Write a check that reads the critic's `Verifiable criteria:` line from the newest `spec-critic` comment and fails unless every criterion is verifiable. Add a case for it, with a recorded critique, to a test in `tests/`, and run `bash workshop/run-tests.sh`.
@@ -334,6 +471,8 @@ This lab works at the augmentation step: an agent drafts the spec, the critic re
 - Draft the small ticket from step 13 of the to-spec lab. The sample skill writes one line each for the ticket, the outcome and the boundaries of a small ticket and puts the work into the criteria. Approve it and see it go to `ready-for-build`.
 - Tell the drafter to ask `spec-critic` for a critique of its own draft and redraft once before it stops. Compare the first critique of the redraft with the one in step 8.
 - Record your own draft and critique for a ticket in `tests/recorded/`, and add a case to [tests/to-spec-test.sh](tests/to-spec-test.sh) that writes the draft and approves it. Run `bash workshop/run-tests.sh`.
+- Add a threshold to the policy for the most recent drafts, such as no more than one override in the last ten, and teach `ledger.sh` to read it. Add a case to [tests/graduation-test.sh](tests/graduation-test.sh). Does small bugs' answer change?
+- Demotion: write down what would make you withdraw the grant you gave in the graduation lab, as a threshold the ledger could show.
 
 ## Optional
 

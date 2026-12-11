@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Graduation: the build-ready gate for a category of work that a person has graduated.
+# Graduation: build-ready without approval, for a category of work a person has graduated.
 # See workshop/specification/spec-writing/README.md#graduation.
 #
 #   bash workshop/specification/spec-writing/checks/graduate.sh <ticket number>
@@ -106,6 +106,6 @@ for label in "${current[@]}"; do
 done
 bash "$tracker" set-labels "$ticket" "${labels[@]}"
 summary=$(printf '%s\n' "$details" | sed -n 's/^override rate: //p')
-printf 'Graduated: %s. No person approved this spec. The build-ready check passed, spec-critic finds every criterion verifiable, the graduation policy grants %s, and the ledger is within its thresholds (override rate %s). A person can still override this spec. Graduation does not set priority.\n' \
+printf 'Graduated: %s. No person approved this spec. The build-ready check passed, spec-critic finds every criterion verifiable, the graduation policy grants %s, and the ledger is within its thresholds. Override rate: %s. A person can still override this spec. Graduation does not set priority.\n' \
   "$category" "$category" "$summary" | bash "$tracker" comment "$ticket" spec-graduation
 echo "ticket $ticket: ready-for-spec -> ready-for-build (graduated: $category)"

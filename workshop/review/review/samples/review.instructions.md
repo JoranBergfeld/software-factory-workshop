@@ -4,7 +4,7 @@ applyTo: "src/**,tests/**"
 
 # Review instructions
 
-These instructions say what a review of a change to eShop looks for and what blocks a merge. Every Copilot surface reads them from `.github/instructions/`: the `candidate-review` agent, Copilot CLI's review commands, Copilot code review on a hosted pull request, and the agent that writes the change. A person owns this file. An agent reads it and does not edit it.
+These instructions say what a review of a change to the shop looks for and what blocks a merge. Every Copilot surface reads them from `.github/instructions/`: the `candidate-review` agent, Copilot CLI's review commands, Copilot code review on a hosted pull request, and the agent that writes the change. A person owns this file. An agent reads it and does not edit it.
 
 A review judges two dimensions, quality and security. The checks runner already runs the tests, measures diff coverage and runs a security scan, so a review does not repeat what they report. It judges what a check cannot.
 

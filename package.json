@@ -1,21 +1,17 @@
 {
-  "name": "eshop",
-  "version": "1.0.0",
-  "description": "A reference .NET application implementing an eCommerce web site using a services-based architecture.",
-  "directories": {
-    "test": "tests"
-  },
+  "name": "software-factory-workshop",
+  "private": true,
+  "description": "Workshop sample shop and its Playwright tests. The shop itself needs no install.",
   "scripts": {
+    "start": "node app/serve.mjs",
+    "test": "node --test app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "devDependencies": {
     "@playwright/test": "^1.62.1",
-    "@types/node": "^26.1.2",
-    "dotenv": "^17.4.2"
+    "@types/node": "^26.1.2"
   }
 }

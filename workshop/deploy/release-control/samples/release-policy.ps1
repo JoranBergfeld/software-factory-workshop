@@ -113,7 +113,10 @@ if ([decimal]$passed -lt [decimal]$runs) {
 }
 
 if ([decimal]$runs -lt [decimal]$minProbes) { Stop-Hold "$summary; $runs probes, fewer than $minProbes" }
-if (-not $total -or -not $errors) { Stop-Hold "$summary; no request count from Azure Monitor" }
+# No request count yet. The canary waits. A static preview is gated by the smoke job, not by this count.
+if ([string]::IsNullOrEmpty([string]$total) -or [string]::IsNullOrEmpty([string]$errors)) {
+  Stop-Hold "$summary; no request count from Azure Monitor"
+}
 if ([decimal]$errors -gt [decimal]$total) { Stop-Hold "$summary; Azure Monitor counted $errors 5xx in $total requests" }
 $summary = "$summary, $errors of $total requests 5xx"
 if ([decimal]$total -lt [decimal]$minRequests) { Stop-Hold "$summary; $total requests, fewer than $minRequests" }

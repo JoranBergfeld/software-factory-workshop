@@ -99,5 +99,5 @@ if ($failed -lt $count) {
   Write-Line "NOT TRIGGERED: $failed of $count checkout requests failed. Is checkout-3 taking the traffic?"
   exit 1
 }
-Write-Line "FAULT: checkout-3 serves ordering-api, and $failed of $count checkout requests answered 500. The checkout-5xx alert fires within about five minutes."
+Write-Line "FAULT: checkout-3 is the checkout file, and $failed of $count two-product smoke checks failed."
 exit 0

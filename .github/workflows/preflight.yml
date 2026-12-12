@@ -72,8 +72,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The image, eShop's container images, its NuGet packages and its build output
-      # need about 15 GB. These two folders are not used here.
+      # The image build needs disk for the CodeQL bundle and Chromium. These two
+      # folders are not used here.
       - name: Free disk space on the runner
         run: |
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL
@@ -101,7 +101,6 @@ jobs:
           refFilterForPush: refs/heads/main
           eventFilterForPush: push
           runCmd: |
-            bash .devcontainer/load-eshop-images.sh &&
             bash .devcontainer/check-tools.sh &&
             bash workshop/preflight/preflight.sh &&
             pwsh workshop/preflight/preflight.ps1 || {

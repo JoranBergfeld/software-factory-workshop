@@ -61,4 +61,4 @@ if [ "$failed" -lt "$requests" ]; then
   echo "NOT TRIGGERED: $failed of $requests checkout requests failed. Is checkout-3 taking the traffic?"
   exit 1
 fi
-echo "FAULT: checkout-3 serves ordering-api, and $failed of $requests checkout requests answered 500. The checkout-5xx alert fires within about five minutes."
+echo "FAULT: checkout-3 is the checkout file, and $failed of $requests two-product smoke checks failed."

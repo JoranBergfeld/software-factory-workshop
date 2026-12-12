@@ -43,11 +43,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install .NET from global.json
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
       - name: Install Copilot CLI
         env:
           COPILOT_CLI_VERSION: ${{ vars.COPILOT_CLI_VERSION || 'latest' }}
@@ -57,7 +52,7 @@ jobs:
 
       - name: Set the identity of the agent's commits
         run: |
-          git config --global user.name "eShop factory"
+          git config --global user.name "Shop factory"
           git config --global user.email "factory@users.noreply.github.com"
 
       - name: Mirror the issue and fetch its candidate

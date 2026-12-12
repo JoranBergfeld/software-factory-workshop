@@ -1,8 +1,0 @@
-# The container images the eShop AppHost needs, one per line.
-# The Dockerfile saves them into the image, .devcontainer/load-eshop-images.sh loads
-# them into the container's Docker daemon, and preflight checks for them.
-ankane/pgvector:latest
-rabbitmq:4.4
-redis:8.10
-mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview
-mcr.microsoft.com/azurelinux/base/core:3.0

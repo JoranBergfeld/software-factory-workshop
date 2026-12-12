@@ -1,6 +1,6 @@
 $ bash workshop/deploy/deployment/samples/deploy-revision.sh deploy --suffix note --change workshop/deploy/deployment/seed/free-delivery-note.patch
 1/4 ordering-api--first keeps 100% of the traffic while ordering-api--note starts
-2/4 building the Ordering API with free-delivery-note.patch
+2/4 packing the shop with free-delivery-note.patch
 3/4 creating ordering-api--note from workshopacr.azurecr.io/ordering-api:note
 4/4 waiting for ordering-api--note to run (at most 300 s)
 DEPLOYED: ordering-api--note, image workshopacr.azurecr.io/ordering-api:note, 0% of traffic; ordering-api--first keeps 100%

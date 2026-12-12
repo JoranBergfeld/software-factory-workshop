@@ -12,17 +12,17 @@ In each lane you build the lane's agents, skills, checks and policies, then play
 
 You leave able to explain each lane's maturity curve, having practised some of its maturity steps, and able to judge where a person or evidence is needed before you let an agent do more. There is no assessment and no number of labs you have to finish.
 
-## eShop, the sample application
+## Shop, the sample application
 
-The sample application is [eShop](https://github.com/dotnet/eShop), the .NET reference application, at one pinned commit. Its files sit at the repository root, and its own README is [README.eshop.md](../README.eshop.md). It runs under .NET Aspire, and the dev container has the .NET SDK and the Aspire version it needs.
+The sample application is the shop in [app/](../app/index.html). It is one HTML page, a stylesheet and JavaScript modules: a catalog, a basket, checkout and orders. Data stays in the browser. Open `app/index.html`, or from the repository root run `node app/serve.mjs` and open `http://localhost:5045/`. There is no build.
 
-You work in three parts of it: the Catalog API (`src/Catalog.API`), the Ordering API (`src/Ordering.API`) and the web app (`src/WebApp`). The .NET MAUI client (`src/ClientApp`), the hybrid app (`src/HybridApp`) and the AI chat in the web app are outside the labs.
+The labs work in `app/js/`. Catalog search compares case, the price filter ignores its minimum, and an out-of-stock product can be added to the basket. Those are the brownfield bugs. Checkout pricing, including free delivery from 50, is the business rule Deploy and Operate exercise.
 
 ## How to work through it
 
 ### The arc
 
-You start with one greenfield ticket: add a small new service, the Reviews API, to eShop with Copilot. It is the one ticket you work by hand. When its time is up you set the work aside, finished or not, and every later lab starts from the brownfield checkpoint, the repository as it was before you began. An unfinished greenfield service never blocks what follows. The [greenfield guide](greenfield/README.md) has the steps for both.
+You start with one greenfield ticket: add product reviews to the shop with Copilot. It is the one ticket you work by hand. When its time is up you set the work aside, finished or not, and every later lab starts from the brownfield checkpoint, the repository as it was before you began. An unfinished greenfield service never blocks what follows. The [greenfield guide](greenfield/README.md) has the steps for both.
 
 From there you go lane by lane, in the order of the [index of labs](#index-of-labs). Most of the hands-on time goes to Intake, Specification, Build and Review. Test has no lab of its own: verifying the unit you change is part of Build and Review. Deploy and Operate have shorter labs. No lab needs one ticket to pass through every lane: each lab brings its own seeded work.
 
@@ -54,7 +54,7 @@ bash workshop/tracker/tracker.sh list
 pwsh workshop/tracker/tracker.ps1 list
 ```
 
-The dev container has both shells, so pick the one you work in. Outside the container, on Windows, use the PowerShell commands. A script that needs a tool the host does not have, such as Docker or the Aspire CLI, stops with a line that names the tool.
+The dev container has both shells, so pick the one you work in. Outside the container, on Windows, use the PowerShell commands. A script that needs a tool the host does not have, such as Node or the Azure CLI, stops with a line that names the tool.
 
 ### When an activity escalates
 
@@ -62,7 +62,7 @@ When an agent's output fails a check, or the activity runs out of retries or nee
 
 ## Before the first lab
 
-1. Open the repository in the dev container, or in Codespaces. The definition is in `.devcontainer/` and pulls a prebuilt image that has every tool the labs use. Creating the container loads eShop's container images into the Docker daemon that runs inside the container. [workshop/preflight/README.md](preflight/README.md#before-the-workshop) lists what to do before the day.
+1. Open the repository in the dev container, or in Codespaces. The definition is in `.devcontainer/` and pulls a prebuilt image that has every tool the labs use. [workshop/preflight/README.md](preflight/README.md#before-the-workshop) lists what to do before the day.
 2. Run workshop setup: ask Copilot to run workshop setup. The `workshop-setup` skill asks for your tracker, your git remote and your optional lanes, writes `workshop/config.yml` and runs preflight. To accept every default without Copilot, run the setup script. [workshop/setup/README.md](setup/README.md) describes each question and each field of the configuration.
 
    ```bash
@@ -83,7 +83,7 @@ When an agent's output fails a check, or the activity runs out of retries or nee
    pwsh workshop/preflight/preflight.ps1
    ```
 
-To start eShop yourself, run `aspire start` at the repository root. It prints the address of the Aspire dashboard, and the web app is at `http://localhost:5045`. `aspire stop` stops it. The Aspire CLI says that a newer version is available. Leave it as it is: eShop pins Aspire 17.0.0.
+To start the shop yourself, run `node app/serve.mjs` at the repository root. It prints `shop http://127.0.0.1:5045/`. The process serves a snapshot taken at start, so an edit to `app/` is not visible until the deploy command publishes it. Stop it with Ctrl-C. Opening `app/index.html` in a browser skips the snapshot and needs no Node.
 
 ## Index of labs
 
@@ -121,4 +121,4 @@ The core is 150 minutes, with an optional 30 minutes after it. The table is a pl
 | Deploy and Operate | 25 |
 | Wrap-up and next steps | 15 |
 
-Maintainers of these materials: the eShop snapshot, the repository layout and the tests are in [MAINTAINERS.md](MAINTAINERS.md).
+Maintainers of these materials: the shop, the repository layout and the tests are in [MAINTAINERS.md](MAINTAINERS.md).

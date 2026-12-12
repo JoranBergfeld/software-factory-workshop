@@ -293,8 +293,8 @@ unset LIMITS_FILE
 
 # The seeded clean change applies to the eShop snapshot, and its ticket imports.
 git -C "$root" apply --check "$root/$review/seed/clean-change.patch" 2> /dev/null ||
-  fail "seed/clean-change.patch does not apply to the eShop snapshot"
-grep -q -F 'tests/Catalog.FunctionalTests/' "$review/seed/clean-change.patch" || fail "seed/clean-change.patch has no test"
+  fail "seed/clean-change.patch does not apply to the shop"
+grep -q -F 'app/js/catalog.test.js' "$review/seed/clean-change.patch" || fail "seed/clean-change.patch has no test"
 export TRACKER_DIR="$work/seed-ticket"
 [ "$(tracker import "$review/seed/clean-change.md")" = 1 ] || fail "seed/clean-change.md does not import"
 

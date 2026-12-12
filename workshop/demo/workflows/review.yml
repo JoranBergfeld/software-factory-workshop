@@ -47,11 +47,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install .NET from global.json
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
       - name: Install diff-cover and the CodeQL CLI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,7 +66,7 @@ jobs:
 
       - name: Set the identity of the merge check's local merge
         run: |
-          git config --global user.name "eShop factory"
+          git config --global user.name "Shop factory"
           git config --global user.email "factory@users.noreply.github.com"
 
       - name: Mirror the issue and fetch the candidate

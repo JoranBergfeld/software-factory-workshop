@@ -1,44 +1,49 @@
 #!/usr/bin/env bash
-# Running the AppHost serves the eShop web app.
-# If the web app already answers, the check passes and leaves the AppHost running.
-# Otherwise it starts the AppHost, asks again, and stops the AppHost.
+# The shop answers on port 5045.
+# If it already answers, the check passes and leaves it running.
+# Otherwise it starts app/serve.mjs, asks again, and stops the process it started.
 #
-# The first start in a new container restores eShop's NuGet packages and builds
-# it, which takes minutes. PREFLIGHT_START_TIMEOUT and PREFLIGHT_WAIT_TIMEOUT
-# change the two limits below. Both are in seconds.
+# A command named shop-serve on the PATH replaces the server. The tests use it.
+# PREFLIGHT_WAIT_TIMEOUT is how long to wait for the first 200, in seconds.
 url="http://localhost:5045/"
-start_timeout=${PREFLIGHT_START_TIMEOUT:-1200}
-wait_timeout=${PREFLIGHT_WAIT_TIMEOUT:-600}
+wait_timeout=${PREFLIGHT_WAIT_TIMEOUT:-30}
 
 answer() {
-  curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "$url"
+  curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "$url" || true
 }
 
 if [ "$(answer)" = 200 ]; then
-  echo "the web app answered 200 at $url (the AppHost was already running)"
+  echo "the shop answered 200 at $url (it was already running)"
   exit 0
 fi
 
-cd "$PREFLIGHT_REPO_ROOT" || exit 1
-# The AppHost serves the web app on plain HTTP at port 5045 only when this is set.
-export ESHOP_USE_HTTP_ENDPOINTS=1
-
-timeout "$start_timeout" aspire start --non-interactive >&2
-started=$?
-if [ "$started" -ne 0 ]; then
-  aspire stop --non-interactive >&2
-  echo "the AppHost did not start: aspire start exited $started (124 means it ran longer than $start_timeout s)"
-  exit 1
+if command -v shop-serve > /dev/null 2>&1; then
+  if ! shop-serve start; then
+    echo "the shop did not start: shop-serve start failed"
+    exit 1
+  fi
+  shop-serve wait >&2 || true
+  status=$(answer)
+  shop-serve stop
+else
+  if ! command -v node > /dev/null 2>&1; then
+    echo "the shop did not start: node is not on the PATH"
+    exit 1
+  fi
+  node "$PREFLIGHT_REPO_ROOT/app/serve.mjs" >&2 &
+  pid=$!
+  deadline=$((SECONDS + wait_timeout))
+  status=$(answer)
+  while [ "$status" != 200 ] && [ "$SECONDS" -lt "$deadline" ]; do
+    sleep 1
+    status=$(answer)
+  done
+  kill "$pid" 2> /dev/null || true
+  wait "$pid" 2> /dev/null || true
 fi
-
-# aspire wait returns when the web app is healthy, when it failed to start, or
-# after the limit. The answer to the request below decides the check.
-aspire wait webapp --timeout "$wait_timeout" --non-interactive >&2
-status=$(answer)
-aspire stop --non-interactive >&2
 
 if [ "$status" != 200 ]; then
-  echo "the web app did not answer 200 at $url after the AppHost started (got $status, waited at most $wait_timeout s)"
+  echo "the shop did not answer 200 at $url (got ${status:-nothing})"
   exit 1
 fi
-echo "the web app answered 200 at $url"
+echo "the shop answered 200 at $url"

@@ -62,7 +62,7 @@ A workshop run shows what that evidence looks like. It does not produce it. Each
 | Path | What it is |
 | --- | --- |
 | [incident.sh](incident.sh), [incident.ps1](incident.ps1) | The incident record commands |
-| [revisions/](revisions/) | Three revisions of `src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs` and the command that deploys one |
+| [revisions/](revisions/) | Three revisions of `app/js/checkout.js` and the command that deploys one |
 | [samples/incident-response.agent.md](samples/incident-response.agent.md) | The sample incident-response agent, written as a Copilot custom agent |
 
 ### The revisions
@@ -73,15 +73,15 @@ Each revision is a copy of the checkout handler that adds its own name to the re
 | --- | --- |
 | `checkout-1` | A healthy revision, older. The captured telemetry shows it retired before the incident. |
 | `checkout-2` | The known-good revision to recover to. It priced baskets of every size before `checkout-3` replaced it. |
-| `checkout-3` | The prepared faulty revision. It throws `NotImplementedException` for a basket with more than one product. |
+| `checkout-3` | The prepared faulty revision. A basket with more than one product throws, and the checkout panel goes blank. |
 
 `bash workshop/operate/revisions/deploy-revision.sh <revision>` (in PowerShell, `pwsh workshop/operate/revisions/deploy-revision.ps1 <revision>`) copies the revision over the handler and runs the Deployment lab's deploy command, [deploy-checkout.sh](../deploy/deployment/samples/deploy-checkout.sh) or its PowerShell version, with `--expect '"revision":"<revision>"'`. The deploy command's own request has one product, so `checkout-3` deploys cleanly and its rollout closes. The fault appears later, when a basket with two products reaches checkout. That is why the incident is separate from the deploy.
 
-The lab changes one eShop file. `git checkout -- src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs` puts it back.
+The lab changes `app/js/checkout.js`. `git checkout -- app/js/checkout.js` puts it back.
 
 ### Without Azure
 
-The lab runs with no Azure account. The investigation reads captured telemetry in [investigation/seed/](investigation/seed/), recorded from the same incident: the alert, the requests, the exceptions and the revision history. The rollback, the probe and the recovery check run against eShop on your machine. Azure SRE Agent does the same job on Azure and is named here only as a reference. The workshop does not use it.
+The lab runs with no Azure account. The investigation reads captured telemetry in [investigation/seed/](investigation/seed/), recorded from the same incident: the alert, the requests, the exceptions and the revision history. The rollback, the probe and the recovery check run against the shop on your machine. Azure SRE Agent does the same job on Azure and is named here only as a reference. The workshop does not use it.
 
 ## Lab
 
@@ -212,13 +212,13 @@ Run every command from the repository root, in bash in the dev container or in P
     pwsh workshop/operate/mitigation/checks/rollback.ps1 2
     ```
 
-13. Put eShop back.
+13. Put the shop back.
 
     ```shell
-    git checkout -- src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
+    git checkout -- app/js/checkout.js
     ```
 
-    You should see `git status` list no change under `src/`. The running service keeps `checkout-2` until the next deploy.
+    You should see `git status` list no change under `app/js/checkout.js`. The running site keeps `checkout-2` until the next deploy.
 
 The Markdown tracker is the default. If you chose a hosted tracker in workshop setup, step 10 still files into the Markdown tracker. To file into the hosted one, ask the agent to create the issue through the tracker's MCP server with the body of the Markdown ticket and the label `needs-triage`.
 
@@ -231,7 +231,7 @@ With an Azure subscription you can run the same incident against live signals. A
 | Tool | Local | Azure |
 | --- | --- | --- |
 | Telemetry reader | [investigation/checks/read-telemetry.sh](investigation/checks/read-telemetry.sh) and `.ps1` read captured telemetry | [investigation/checks/read-live-telemetry.sh](investigation/checks/read-live-telemetry.sh) and `.ps1` read the alert from Azure Monitor, the requests and exceptions from Application Insights and the revisions from Azure Container Apps, and write them into the incident's telemetry folder |
-| Rollback tool | [mitigation/checks/rollback.sh](mitigation/checks/rollback.sh) and `.ps1` rebuild eShop with the known-good handler | [mitigation/checks/rollback-azure.sh](mitigation/checks/rollback-azure.sh) and `.ps1` send all traffic back to the known-good revision, which still exists in Azure |
+| Rollback tool | [mitigation/checks/rollback.sh](mitigation/checks/rollback.sh) and `.ps1` publish the known-good checkout file | [mitigation/checks/rollback-azure.sh](mitigation/checks/rollback-azure.sh) and `.ps1` copy the known-good checkout file back |
 
 The sample agent picks the Azure variants when the incident's `alert.json` has `"source": "azure"`. Azure SRE Agent stays a reference here too: the walkthrough does not create one.
 
@@ -249,7 +249,7 @@ Run every command from the repository root, in bash in the dev container or in P
    pwsh workshop/azure/provision.ps1 --alert-email you@example.com
    ```
 
-   You should see the steps `1/9` to `9/9` and a last line `PROVISIONED: ordering-api https://<address> in rg-software-factory-workshop. checkout-2 takes all traffic; checkout-3 is ready to deploy`.
+   You should see the steps `1/9` to `9/9` and a last line `PROVISIONED: shop https://<hostname> in rg-software-factory-workshop. Production updates when main does. A pull request gets a preview, and the smoke check must pass before that merge.`
 
 2. Point the checkout probe at Azure and run it on the known-good revision.
 
@@ -263,7 +263,7 @@ Run every command from the repository root, in bash in the dev container or in P
    pwsh workshop/operate/mitigation/checks/checkout-probe.ps1
    ```
 
-   You should see `PASS: POST /api/orders/draft answered 200` with `"total":25` and `"revision":"checkout-2"`.
+   You should see `PASS: checkout rendered` for the two-product basket. Set `SHOP_URL` to the hostname when you point the probe at Azure. `ORDERING_API_URL` is the same setting.
 
 3. Deploy the faulty revision.
 
@@ -275,7 +275,7 @@ Run every command from the repository root, in bash in the dev container or in P
    pwsh workshop/azure/checkout-revision.ps1 deploy checkout-3
    ```
 
-   You should see `creating ordering-api--checkout-3`, a `PASS` from the one-product probe on the new revision, and `DEPLOYED: ordering-api--checkout-3 takes 100% of traffic`. In the portal, `ordering-api` > Revisions and replicas shows `checkout-3` at 100 and `checkout-2` at 0.
+   You should see `DEPLOYED: checkout-3 is the checkout file. The two-product smoke reads it.` The command copies `workshop/operate/revisions/checkout-3.js` over `app/js/checkout.js`. It does not build an image.
 
 4. Run the checkout probe three times. This is the request that triggers the fault.
 
@@ -287,7 +287,7 @@ Run every command from the repository root, in bash in the dev container or in P
    foreach ($attempt in 1..3) { pwsh workshop/operate/mitigation/checks/checkout-probe.ps1 }
    ```
 
-   You should see three lines `FAIL: POST /api/orders/draft answered 500`. Three is the alert's threshold.
+   You should see three lines `FAIL: checkout panel is blank`. The faulty checkout throws when the basket has two products.
 
 5. Watch the alert arrive. It takes a few minutes: Application Insights receives the requests within about two minutes, and the alert rule looks every minute.
 
@@ -331,7 +331,7 @@ Run every command from the repository root, in bash in the dev container or in P
 
 9. Ask the agent: `Mitigate incident <n>.`
 
-   You should see `incident <n>: rollback-approved -> rolled-back (checkout-2 on ordering-api)` from `rollback-azure.sh`, then `incident <n>: rolled-back -> recovered` and `PASS: POST /api/orders/draft answered 200` with `"revision":"checkout-2"` from the recovery check. The same probe that failed in step 4 passes. In the portal, `checkout-2` is back at 100.
+   You should see `incident <n>: rollback-approved -> rolled-back (checkout-2 on ordering-api)` from `rollback-azure.sh`, then `incident <n>: rolled-back -> recovered` and `PASS: checkout rendered; revision checkout-2` from the recovery check. The same probe that failed in step 4 passes. The checkout file is `checkout-2.js` again.
 
 10. Ask the agent: `Hand off prevention for incident <n>.`
 

@@ -45,16 +45,16 @@ $env:COVERAGE_DIR = New-TemporaryPath
 $null = New-Item -ItemType Directory -Path $env:COVERAGE_DIR
 try {
   $command = if ($env:REVIEW_COVERAGE_COMMAND) { $env:REVIEW_COVERAGE_COMMAND } else {
-    'dotnet test --project tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj --coverage --coverage-output-format cobertura --results-directory $env:COVERAGE_DIR'
+    'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=/dev/stdout --test-reporter-destination="$env:COVERAGE_DIR/lcov.info" app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js'
   }
-  if (-not $env:REVIEW_COVERAGE_COMMAND -and -not (Get-Command -Name dotnet -ErrorAction Ignore)) {
-    Write-Line 'The coverage check needs dotnet, and dotnet is not installed.'
+  if (-not $env:REVIEW_COVERAGE_COMMAND -and -not (Get-Command -Name node -ErrorAction Ignore)) {
+    Write-Line 'The coverage check needs node, and node is not installed.'
     exit 1
   }
   Write-Line "running: $command"
   if (-not (Invoke-CommandText $command)) { Write-Line 'The coverage run failed.'; exit 1 }
 
-  $reports = @(Get-ChildItem -LiteralPath $env:COVERAGE_DIR -Recurse -File -Filter '*.cobertura.xml' | ForEach-Object FullName | Sort-Object -Culture '')
+  $reports = @(Get-ChildItem -LiteralPath $env:COVERAGE_DIR -Recurse -File | Where-Object { $_.Name -eq 'lcov.info' -or $_.Name -like '*.cobertura.xml' } | ForEach-Object FullName | Sort-Object -Culture '')
   if ($reports.Count -eq 0) {
     Write-Line 'The coverage run wrote no Cobertura file under its results folder.'
     exit 1

@@ -41,7 +41,7 @@ for tool in $tools; do
   echo "$output" | grep -q "^PASS $tool: " || fail "every tool present: no PASS line for $tool, got: $output"
 done
 echo "$output" | grep -q "^PASS chromium: " || fail "every tool present: no PASS line for chromium, got: $output"
-for tool in dotnet aspire gh az diff-cover codeql node copilot playwright-mcp pwsh; do
+for tool in gh az diff-cover codeql node copilot playwright-mcp pwsh; do
   echo "$tools" | grep -q -x -F "$tool" || fail "tools.txt does not list $tool"
 done
 
@@ -92,13 +92,12 @@ if command -v jq > /dev/null; then
   jq -e '[.mounts[]? | select(test("type=volume") and test("target=/home/vscode/.copilot"))] | length == 1' "$definition" > /dev/null ||
     fail "$definition mounts no volume at /home/vscode/.copilot"
 
-  # The eShop images are loaded into the container's Docker daemon when the container is
-  # created, which a Codespaces prebuild also runs.
-  jq -r '.onCreateCommand // empty' "$definition" | grep -q -F "load-eshop-images.sh" ||
-    fail "$definition does not load the eShop images in onCreateCommand"
+  # The shop does not load container images when the dev container is created.
+  jq -e 'has("onCreateCommand") | not' "$definition" > /dev/null ||
+    fail "$definition still runs a command when the container is created"
 
   # Codespaces picks a machine from the host requirements.
-  [ "$(jq -r '.hostRequirements.cpus // empty' "$definition")" = 8 ] || fail "$definition does not ask for 8 CPUs"
+  [ "$(jq -r '.hostRequirements.cpus // empty' "$definition")" = 4 ] || fail "$definition does not ask for 4 CPUs"
 fi
 
 if [ "$failures" -gt 0 ]; then

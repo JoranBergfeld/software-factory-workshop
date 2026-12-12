@@ -5,11 +5,11 @@
 # WORKSHOP_SHELL=pwsh runs the PowerShell version of the command (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# The tests need no .NET, Aspire or Docker. They put stand-ins for aspire and curl
-# first on the PATH. The stand-ins model one service: the source holds the
-# response the edited code would give, and the service serves the response of the
-# last build. A rebuild copies the source to the service unless the test says
-# the rebuild changes nothing.
+# The tests need no browser. They put stand-ins for shop-publish and curl first
+# on the PATH. The stand-ins model the shop: the source holds the response the
+# edited code would give, and the site serves the response of the last publish.
+# A publish copies the source to the site unless the test says the publish
+# changes nothing.
 
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -27,19 +27,15 @@ trap 'rm -rf "$work"' EXIT
 stubs="$work/bin"
 mkdir -p "$stubs"
 
-cat > "$stubs/aspire" <<'STUB'
+cat > "$stubs/shop-publish" <<'STUB'
 #!/usr/bin/env bash
-echo "$*" >> "$STUB_STATE/aspire-calls"
-case "$1 ${2:-} ${3:-}" in
-  "resource ordering-api rebuild")
-    [ -z "${STUB_REBUILD_FAILS:-}" ] || exit 1
-    if [ -n "${STUB_REBUILD_CHANGES_NOTHING_ONCE:-}" ] && [ ! -e "$STUB_STATE/rebuilt-once" ]; then
-      touch "$STUB_STATE/rebuilt-once"
-      exit 0
-    fi
-    [ -n "${STUB_REBUILD_CHANGES_NOTHING:-}" ] || cp "$STUB_STATE/source" "$STUB_STATE/served"
-    ;;
-esac
+echo "shop-publish" >> "$STUB_STATE/publish-calls"
+[ -z "${STUB_REBUILD_FAILS:-}" ] || exit 1
+if [ -n "${STUB_REBUILD_CHANGES_NOTHING_ONCE:-}" ] && [ ! -e "$STUB_STATE/rebuilt-once" ]; then
+  touch "$STUB_STATE/rebuilt-once"
+  exit 0
+fi
+[ -n "${STUB_REBUILD_CHANGES_NOTHING:-}" ] || cp "$STUB_STATE/source" "$STUB_STATE/served"
 STUB
 
 cat > "$stubs/curl" <<'STUB'
@@ -107,8 +103,8 @@ first=$(printf '%s\n' "$output" | head -n 1)
 last=$(printf '%s\n' "$output" | tail -n 1)
 [ "$first" = "before: $old_response" ] || fail "new response: the first line is not the old response. Output: $output"
 [ "$last" = "DEPLOYED: $new_response" ] || fail "new response: the last line is not the new response. Output: $output"
-grep -q -x 'resource ordering-api rebuild --non-interactive' "$state/aspire-calls" 2> /dev/null ||
-  fail "new response: the command did not run 'aspire resource ordering-api rebuild --non-interactive'"
+grep -q '^shop-publish' "$state/publish-calls" 2> /dev/null ||
+  fail "new response: the command did not publish the shop"
 
 # The rebuild leaves the old code running, so the endpoint still returns the old response.
 run_command STUB_REBUILD_CHANGES_NOTHING=1 -- --expect "$expected"
@@ -119,7 +115,7 @@ expect_line '"total":10}' "stale response shows what the endpoint returned"
 # A stale response or a service that is not ready is retried up to Deploy's limit in
 # workshop/escalation/limits.yml, which is 1. The first rebuild leaves the old code
 # running and the retry deploys the edit.
-rebuilds() { grep -c -x 'resource ordering-api rebuild --non-interactive' "$state/aspire-calls" 2> /dev/null; }
+rebuilds() { grep -c -x 'shop-publish' "$state/publish-calls" 2> /dev/null; }
 run_command STUB_REBUILD_CHANGES_NOTHING_ONCE=1 -- --expect "$expected"
 expect_code 0 "stale, then deployed on the retry"
 expect_line '^retrying \(1 of 1\): the response does not contain' "stale, then deployed on the retry"
@@ -151,17 +147,13 @@ expect_line '^NOT DEPLOYED' "failed rebuild"
 # Without --expect there is nothing to check the response against.
 run_command
 expect_code 64 "no --expect"
-[ -e "$state/aspire-calls" ] && fail "no --expect: the command rebuilt the service before checking its arguments"
+[ -e "$state/publish-calls" ] && fail "no --expect: the command published the shop before checking its arguments"
 
-# The checkpoint settings the lab depends on.
-# Aspire's watch mode is off in the project's own configuration, which overrides a
-# participant's global setting. With watch mode on, an edit would reach the running
-# service without the deploy command.
-tr -d '\r' < aspire.config.json | tr -d ' \n' | grep -q -F '"features":{"defaultWatchEnabled":false}' ||
-  fail "aspire.config.json does not set features.defaultWatchEnabled to false"
-# The checkout endpoint answers without a sign-in, so curl can ask it.
-tr -d '\r' < src/Ordering.API/Apis/OrdersApi.cs | grep -q -F 'api.MapPost("/draft", CreateOrderDraftAsync).AllowAnonymous();' ||
-  fail "src/Ordering.API/Apis/OrdersApi.cs does not map POST /api/orders/draft with AllowAnonymous"
+# The server serves a snapshot, so an edit to app/ is not live until a publish.
+grep -q 'SHOP_SNAPSHOT' app/serve.mjs || fail "app/serve.mjs does not snapshot the shop"
+grep -q 'copySite' app/serve.mjs || fail "app/serve.mjs does not copy the shop into the snapshot"
+grep -q 'const visualFault = false' app/js/fault.js ||
+  fail "app/js/fault.js does not ship with the visual fault off"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed"

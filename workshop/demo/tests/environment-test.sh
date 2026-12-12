@@ -152,32 +152,32 @@ output=$(PATH="$work/connect/bin:$PATH" DEMO_DISPATCH_TOKEN=x ws_run "$demo/conn
 # the two-product checkout request three times. Each answers 500.
 
 mkdir -p "$work/fault/bin" "$work/fault/state"
-cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl "$work/fault/bin/"
+cp workshop/azure/tests/stubs/az workshop/operate/mitigation/tests/stubs/curl workshop/operate/mitigation/tests/stubs/shop-smoke "$work/fault/bin/"
 chmod +x "$work/fault/bin"/*
 ws_shim "$work/fault/bin"
 export STUB_STATE="$work/fault/state"
+export ORDERING_HANDLER_PATH="$work/fault/checkout.js"
+echo 'original handler' > "$ORDERING_HANDLER_PATH"
 printf 'ordering-api--checkout-2 2026-12-11T08:00:00Z\n' > "$STUB_STATE/revisions"
 echo 'ordering-api--checkout-2 100' > "$STUB_STATE/traffic"
 echo checkout-2 > "$STUB_STATE/served-revision"
 output=$(PATH="$work/fault/bin:$PATH" ws_run "$demo/trigger-fault.sh" 2>&1)
 code=$?
 [ "$code" = 0 ] || fail "fault: exit code $code: $output"
-has "fault" "$output" "DEPLOYED: ordering-api--checkout-3 takes 100% of traffic"
-[ "$(printf '%s\n' "$output" | grep -c '^FAIL: POST /api/orders/draft answered 500')" = 3 ] ||
+has "fault" "$output" "DEPLOYED: checkout-3 is the checkout file"
+[ "$(printf '%s\n' "$output" | grep -c '^FAIL: checkout panel is blank')" = 3 ] ||
   fail "fault: expected three failed checkout requests: $output"
-has "fault" "$output" "FAULT: checkout-3 serves ordering-api, and 3 of 3 checkout requests answered 500."
+has "fault" "$output" "FAULT: checkout-3 is the checkout file, and 3 of 3 two-product smoke checks failed."
 
 # When checkout-3 does not fail, the fault is not triggered.
 printf 'ordering-api--checkout-2 2026-12-11T08:00:00Z\n' > "$STUB_STATE/revisions"
 echo 'ordering-api--checkout-2 100' > "$STUB_STATE/traffic"
-cat > "$work/fault/bin/curl" <<'EOF'
+cat > "$work/fault/bin/shop-smoke" <<'EOF'
 #!/usr/bin/env bash
-format=""
-while [ $# -gt 0 ]; do case "$1" in --write-out) format=$2; shift 2 ;; --data | --output | --max-time | -X | -H) shift 2 ;; *) shift ;; esac; done
-printf '{"orderItems":[],"total":10,"revision":"checkout-3"}'
-[ -n "$format" ] && printf '%b' "${format//%\{http_code\}/200}"
+echo "PASS: checkout rendered; revision checkout-2"
 exit 0
 EOF
+chmod +x "$work/fault/bin/shop-smoke"
 output=$(PATH="$work/fault/bin:$PATH" ws_run "$demo/trigger-fault.sh" 2>&1)
 [ $? = 1 ] || fail "fault without failures: expected exit code 1: $output"
 has "fault without failures" "$output" "NOT TRIGGERED: 0 of 3"

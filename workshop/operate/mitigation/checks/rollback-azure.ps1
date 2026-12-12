@@ -84,19 +84,12 @@ if ($service -cne 'ordering-api') {
   exit 1
 }
 
-$found = $false
-if ($revision) {
-  if (-not (Get-Command az -CommandType Application, ExternalScript -ErrorAction SilentlyContinue)) {
-    Write-ErrorLine 'az: command not found'
-    exit 127
-  }
-  az containerapp revision show --name $service --revision $name @scope --query name --output none 2>&1 | Out-Null
-  $found = $LASTEXITCODE -eq 0
-}
-if (-not $found) {
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
+$revisionFile = Join-Path $root "workshop/operate/revisions/$revision.js"
+if (-not $revision -or -not (Test-Path -LiteralPath $revisionFile)) {
   Invoke-Workshop $incident escalate, $number, rollback, rollback-approved,
-  "the rollback was approved, but the known-good revision recorded on the incident, '$revision', is not a revision of $service in ${resource_group}: Azure has no $name.",
-  "the Azure rollback tool looked up ``$name`` with ``az containerapp revision show`` and moved no traffic.",
+  "the rollback was approved, but the known-good revision recorded on the incident, '$revision', is not a file in workshop/operate/revisions: there is no $revision.js.",
+  "the Azure rollback tool looked for ``$revision.js`` and copied nothing.",
   "choose the revision to restore. Set the known-good-revision field of the incident and replace ``escalate to human`` with ``rollback-approved``, or with ``ready-for-investigation`` to investigate again."
   Write-Line "incident ${number}: rollback-approved -> escalate to human (no revision $name)"
   exit 1
@@ -124,7 +117,7 @@ $kept = @((Invoke-Workshop $incident labels, $number -Capture) -split "`n" | Whe
 Invoke-Workshop $incident (@('set-labels', $number, 'rolled-back') + $kept)
 Invoke-Workshop $incident set-field, $number, active-revision, $revision
 $comment = @(
-  "Restored $revision on $service in Azure Container Apps: $name takes all traffic again."
+  "Restored $revision on $service. The checkout file is that revision."
   ''
   '```'
   $result

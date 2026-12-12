@@ -80,6 +80,7 @@ case "$1 ${2:-} ${3:-}" in
     case " $* " in *loginServer*) echo workshopacr.azurecr.io ;; *) echo workshopacr ;; esac
     ;;
   "acr login "*) ;;
+  "acr build "*) ;;
   "containerapp show "*) echo "/subscriptions/0001/resourceGroups/rg-software-factory-workshop/providers/Microsoft.App/containerApps/$app" ;;
   "containerapp revision list")
     effective | awk '$3 == "active" { print $1 "\t" $2 }'
@@ -253,9 +254,9 @@ fresh_azure healthy
 issue_json "$accepted" ready-for-deploy type:feature size:medium
 run healthy
 [ "$code" = 0 ] || fail "healthy: a step exited $code: $output"
-has "healthy build" "$azure" "dotnet publish"
-has "healthy build" "$azure" "src/Catalog.API/Catalog.API.csproj"
-has "healthy build" "$azure" "-p:ContainerRepository=catalog-api"
+has "healthy build" "$azure" "acr build"
+has "healthy build" "$azure" "app/container.Dockerfile"
+has "healthy build" "$azure" "--image catalog-api:"
 has "healthy deploy" "$azure" "containerapp update --name catalog-api"
 has "healthy deploy" "$azure" "--revision-suffix t7-$short"
 has "healthy probe" "$azure" "curl https://$new_revision.example.swedencentral.azurecontainerapps.io/api/catalog/items?api-version=2.0&sort=price-asc"
@@ -292,7 +293,7 @@ lacks "hold" "$calls" "[--add-label]"
 issue_json "$accepted" ready-for-deploy type:feature size:medium
 run hold-again
 [ "$code" = 0 ] || fail "hold again: a step exited $code: $output"
-lacks "hold again" "$azure" "dotnet publish"
+lacks "hold again" "$azure" "acr build"
 lacks "hold again" "$azure" "containerapp update"
 has "hold again" "$calls" "Rolled out. $new_revision has 100% of the traffic."
 has "hold again" "$calls" "gh [issue] [close] [7]"

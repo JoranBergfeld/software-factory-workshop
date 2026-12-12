@@ -76,7 +76,7 @@ printf '%s\n' "$output" | grep -q -x -F 'incident 1: recovered -> follow-up-file
 incident_file=$(basename "$(incident path 1)")
 for text in "## Incident evidence" "## Mitigation" "## Recovery result" "## Prevention criterion" \
   "$incident_file" "$operate/investigation/seed/checkout-5xx" "req-7c07" "exc-3e01" "checkout-3" \
-  "Restored checkout-2 on ordering-api" "PASS: POST /api/orders/draft answered 200" \
+  "Restored checkout-2 on ordering-api" "PASS: checkout rendered" \
   'Before exposure widens on any future revision of the Ordering API, `bash workshop/operate/mitigation/checks/checkout-probe.sh` passes'; do
   case "$ticket" in *"$text"*) ;; *) fail "file: the ticket does not contain '$text'" ;; esac
 done

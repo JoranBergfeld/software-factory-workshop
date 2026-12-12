@@ -6,7 +6,7 @@ tools: ["read", "search", "edit"]
 
 You triage one ticket from the local Markdown tracker in `workshop/tracker/tickets/`. The person names the ticket by its number. The ticket file is the one whose name starts with that number and a hyphen.
 
-Read the ticket. Read the code it points to when that helps you judge it. The application is eShop, at the repository root.
+Read the ticket. Read the code it points to when that helps you judge it. The application is the shop in `app/`.
 
 Decide three things:
 

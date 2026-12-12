@@ -1,30 +1,26 @@
 #!/usr/bin/env bash
-# The checkout probe. It asks the live checkout endpoint, POST /api/orders/draft on
-# the Ordering API, to price a basket with two products. The faulty revision fails
-# on that basket, and the same probe verifies recovery. See workshop/operate/README.md.
+# The checkout probe. It opens the shop and checks out a basket of two products.
+# The faulty revision blanks that checkout. The same probe verifies recovery.
+# It is the check for a local server and for an Azure Static Web Apps preview.
+# See workshop/operate/README.md and app/smoke.mjs.
 #
 #   bash workshop/operate/mitigation/checks/checkout-probe.sh
 #
 # Prints one result line:
-#   PASS: POST /api/orders/draft answered 200 <response>   exit 0
-#   FAIL: POST /api/orders/draft answered <status> <response>   exit 1
+#   PASS: checkout rendered; ...          exit 0
+#   FAIL: checkout panel is blank; ...    exit 1
 #
-# ORDERING_API_URL changes the address of the Ordering API (default http://localhost:5224).
+# SHOP_URL is the origin (default http://localhost:5045). ORDERING_API_URL is
+# the same setting. A command named shop-smoke on the PATH replaces the browser
+# check. The tests use it.
 
 set -u
-base_url=${ORDERING_API_URL:-http://localhost:5224}
-url="$base_url/api/orders/draft?api-version=1.0"
+root=$(cd "$(dirname "$0")/../../../.." && pwd)
+# The prevention monitor reads this basket. The browser check prices the same two products.
 basket='{"buyerId":"probe","items":[{"id":"1","productId":1,"productName":"Workshop mug","unitPrice":10,"oldUnitPrice":10,"quantity":1,"pictureUrl":""},{"id":"2","productId":2,"productName":"Workshop cap","unitPrice":15,"oldUnitPrice":15,"quantity":1,"pictureUrl":""}]}'
-
-answer=$(curl --silent --max-time 10 -X POST -H 'Content-Type: application/json' \
-  --data "$basket" --write-out '\n%{http_code}' "$url")
-status=$(printf '%s\n' "$answer" | tail -n 1)
-body=$(printf '%s\n' "$answer" | sed '$d')
-[ -n "$status" ] || status=000
-
-if [ "$status" = 200 ]; then
-  echo "PASS: POST /api/orders/draft answered 200 $body"
-  exit 0
+export SHOP_URL=${SHOP_URL:-${ORDERING_API_URL:-http://localhost:5045}}
+if command -v shop-smoke > /dev/null 2>&1; then
+  shop-smoke
+  exit $?
 fi
-echo "FAIL: POST /api/orders/draft answered $status $body"
-exit 1
+exec node "$root/app/smoke.mjs"

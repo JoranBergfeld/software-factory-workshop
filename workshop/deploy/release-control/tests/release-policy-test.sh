@@ -51,7 +51,7 @@ expect "5xx under a raised limit" 0 '^WIDEN: '
 
 # Missing or inconclusive evidence holds the current exposure.
 decide --revision ordering-api--note "$recorded/no-metrics.json"
-expect "no request count from Azure Monitor" 1 '^HOLD: ordering-api--note: .*no request count'
+expect "no request count" 1 '^HOLD: ordering-api--note: .*no request count'
 
 decide --revision ordering-api--note "$recorded/too-few-requests.json"
 expect "too few requests" 1 '^HOLD: ordering-api--note: .*4 requests, fewer than 10'

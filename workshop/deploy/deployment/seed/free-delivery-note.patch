@@ -1,12 +1,10 @@
-diff --git a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
-index 1549a80..dbe8e66 100644
---- a/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
-+++ b/src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs
-@@ -24,6 +24,7 @@ public record OrderDraftDTO
- {
-     public IEnumerable<OrderItemDTO> OrderItems { get; init; }
-     public decimal Total { get; init; }
-+    public string Note { get; init; } = "Free delivery on this order";
- 
-     public static OrderDraftDTO FromOrder(Order order)
-     {
+--- a/app/js/checkout.js	2026-12-11 15:38:28.730892115 +0000
++++ b/app/js/checkout.js	2026-12-11 15:47:05.361847371 +0000
+@@ -19,6 +19,7 @@
+     orderItems,
+     total,
+     deliveryFee: deliveryFee(total),
++    note: "Free delivery on this order",
+     revision,
+   };
+ }

@@ -33,10 +33,10 @@ revision=$(incident field "$number" known-good-revision)
 service=$(incident field "$number" service)
 service=${service:-ordering-api}
 
-if [ -z "$revision" ] || [ ! -f "$operate/revisions/$revision.cs" ]; then
+if [ -z "$revision" ] || [ ! -f "$operate/revisions/$revision.js" ]; then
   incident escalate "$number" rollback rollback-approved \
     "the rollback was approved, but the known-good revision recorded on the incident, '$revision', is not a revision the checkpoint has." \
-    "the rollback tool looked for \`workshop/operate/revisions/$revision.cs\` and deployed nothing." \
+    "the rollback tool looked for \`workshop/operate/revisions/$revision.js\` and deployed nothing." \
     "choose the revision to restore. Set the known-good-revision field of the incident and replace \`escalate to human\` with \`rollback-approved\`, or with \`ready-for-investigation\` to investigate again."
   echo "incident $number: rollback-approved -> escalate to human (no revision $revision)"
   exit 1

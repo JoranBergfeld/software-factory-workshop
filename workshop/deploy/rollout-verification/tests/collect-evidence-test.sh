@@ -43,6 +43,11 @@ case "$1 ${2:-} ${3:-}" in
     [ -z "${STUB_NOT_SIGNED_IN:-}" ] || { echo "Please run 'az login' to setup account." >&2; exit 1; }
     ;;
   "containerapp show "*) echo /subscriptions/0001/resourceGroups/rg-software-factory-workshop/providers/Microsoft.App/containerApps/ordering-api ;;
+  "staticwebapp environment show")
+    revision=$(FLAG=--environment-name value_of "$@")
+    echo "$revision.example.swedencentral.azurecontainerapps.io"
+    ;;
+  "staticwebapp show "*) echo ordering-api.example.swedencentral.azurecontainerapps.io ;;
   "containerapp revision show")
     revision=$(FLAG=--revision value_of "$@")
     case " $* " in

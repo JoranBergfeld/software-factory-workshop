@@ -34,7 +34,7 @@ $allow = @(
   'read'
   'write'
   'shell(git:*)'
-  'shell(dotnet:*)'
+  'shell(node:*)'
   'shell(bash:*)'
   'shell(pwsh:*)'
 )

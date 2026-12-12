@@ -1,6 +1,6 @@
 #Requires -Version 7
-# The hosted review lane: the CodeQL CLI is installed with its query pack for C#, so a
-# scan needs no download. Skips when the hosted-review lane is off in workshop/config.yml.
+# The hosted review lane: the CodeQL CLI is installed with its query pack for
+# JavaScript, so a scan needs no download. Skips when the hosted-review lane is off.
 # The PowerShell version of 80-scanner.sh.
 function New-LineWriter($stream) {
   $writer = [IO.StreamWriter]::new($stream, [Text.UTF8Encoding]::new($false))
@@ -24,8 +24,8 @@ if (-not $version) {
   $stdout.WriteLine('the CodeQL CLI is not on the PATH, or codeql version failed')
   exit 1
 }
-if (-not (@(& codeql resolve qlpacks) -cmatch '^codeql/csharp-queries ')) {
-  $stdout.WriteLine("CodeQL $version has no codeql/csharp-queries pack: rebuild the container from the published image")
+if (-not (@(& codeql resolve qlpacks) -cmatch '^codeql/javascript-queries ')) {
+  $stdout.WriteLine("CodeQL $version has no codeql/javascript-queries pack: rebuild the container from the published image")
   exit 1
 }
-$stdout.WriteLine("CodeQL $version has the codeql/csharp-queries pack")
+$stdout.WriteLine("CodeQL $version has the codeql/javascript-queries pack")

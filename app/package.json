@@ -1,0 +1,6 @@
+{
+  "name": "shop",
+  "private": true,
+  "type": "module",
+  "description": "The workshop sample shop. Open index.html, or serve this folder. No build step."
+}

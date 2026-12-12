@@ -85,7 +85,7 @@ A disclaimer about what the sources do or don't establish hedges and tells the r
 
 | Avoid | Write |
 | --- | --- |
-| Based on available documentation, compatibility may be limited. | Not run. CodeQL's documentation lists support up to .NET 10, and eShop pins .NET 11. |
+| Based on available documentation, compatibility may be limited. | Not run. The shop's logic tests need Node.js 20 or newer. |
 
 A vague authority cannot be looked up: "experts say", "industry reports". Name the source and link to it, or drop the claim.
 

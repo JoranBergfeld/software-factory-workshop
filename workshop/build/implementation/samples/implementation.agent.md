@@ -1,6 +1,6 @@
 ---
 name: implementation
-description: Implements one ready-for-build ticket of the workshop's Markdown tracker in one eShop service. Works inside the limits of its configuration, writes the tests for the unit it changes, runs the checks, and either hands over a candidate to Review or stops and escalates to a person.
+description: Implements one ready-for-build ticket of the workshop's Markdown tracker in the shop under app/. Works inside the limits of its configuration, writes the tests for the unit it changes, runs the checks, and either hands over a candidate to Review or stops and escalates to a person.
 tools: ["read", "search", "edit", "execute"]
 ---
 

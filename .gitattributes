@@ -1,9 +1,10 @@
 * text=auto
 *.sh text eol=lf
-*.patch text eol=lf
-app/** text eol=lf
-*.md text eol=lf
-*.yml text eol=lf
-*.ts text eol=lf
-*.patch whitespace=-blank-at-eol
-.github/mcp.json text eol=lf
+*.ps1 text eol=lf
+*.patch text eol=lf whitespace=-blank-at-eol
+/.devcontainer/** text=auto eol=lf
+/.github/mcp.json text eol=lf
+/.github/skills/workshop-setup/** text=auto eol=lf
+/workshop/** text=auto eol=lf
+/app/** text=auto eol=lf
+/e2e/** text=auto eol=lf

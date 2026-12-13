@@ -1,6 +1,6 @@
 # Operate
 
-Run the [fault exercise](../README.md) after Deploy. Only the disposable production copy receives [checkout-3](revisions/checkout-3.js).
+In the [browser exercise](../README.md), compare faulty and recovered. The [automation](../MAINTAINERS.md#generate-the-exercise) injects [checkout-3](revisions/checkout-3.js) into a disposable copy.
 
 | Activity | Evidence in `.factory/` | Decision |
 | --- | --- | --- |

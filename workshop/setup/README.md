@@ -1,6 +1,6 @@
 # Optional tracker setup
 
-Skip this for the [local rehearsal](../README.md). The setup scripts write `workshop/config.yml` and `.github/mcp.json`, then run [preflight](../preflight/README.md).
+Skip this for the [local rehearsal](../MAINTAINERS.md#generate-the-exercise). The setup scripts write `workshop/config.yml` and `.github/mcp.json`, then run [preflight](../preflight/README.md).
 
 | Option | Configuration |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Find a handoff
 
-The local tracker stores one Markdown file per ticket. The rehearsal keeps them under `.factory/tickets/`. Read the labels at the top and the dated comments below the request.
+Open the text files in the ZIP's tickets folder. The [local rehearsal](../MAINTAINERS.md#generate-the-exercise) stores the original Markdown in `.factory/tickets/`. Read the labels at the top and the dated comments below the request.
 
 ```bash
 TRACKER_DIR="$PWD/.factory/tickets" bash workshop/tracker/tracker.sh list

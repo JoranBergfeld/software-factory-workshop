@@ -1,61 +1,46 @@
-# Follow one change
+# Price sorting and a broken checkout
 
-The agent proposes a change. People define what it may touch and when it may proceed. Each check leaves evidence on a ticket or in a release folder.
+Open the files below from the extracted shop-workshop ZIP in Finder on macOS or File Explorer on Windows. Use the same browser throughout. You can work offline.
 
-## Set up once
+## 1. Agree on what "sort by price" means
 
-Use a fresh Git clone, Node.js 24, Python with pipx, jq and Bash 5. Run commands from the repository root.
+Open starter/index.html and set Max price to 20. The $9 map comes last.
 
-| Platform | Terminal | Tools |
+Write down how you would test this request. If you have a coding agent, ask it for a test case and compare notes.
+
+> I want the cheapest items first. Keep my price limit when I change the order, and remember my choice when I come back.
+
+Read ticket 1 in the tickets folder. The shopper didn't say how to handle ties. The spec says the lower product ID comes first in both directions.
+
+## 2. Review the change
+
+Open preview/index.html. Set Max price to 20 again.
+
+| Choose | First item |
+| --- | --- |
+| Default | Cedar Camp Mug, $14 |
+| Price low to high | Paper Trail Map, $9 |
+| Price high to low | Northwater Bottle, $18 |
+
+Reload. The sort choice should survive if the browser allows storage. When the price limit clears, the $210 tent should come first in descending order.
+
+Ticket 1 records the agent's proposed change and the checks that ran. Compare the revision in the Build handoff with the one beside the test results. If they differ, ask for a new test run before approving the change.
+
+## 3. Diagnose the checkout failure
+
+Open faulty/index.html. Add Alpine Fusion Goggles and click Checkout. Then add Wanderer Black Hiking Boots and click Checkout again.
+
+| Basket | Expected | What the shopper sees |
 | --- | --- | --- |
-| macOS | Terminal | With Homebrew, run `brew install git node@24 bash coreutils jq pipx`. Put Homebrew's Bash, coreutils and Node on PATH with `export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix)/bin:$(brew --prefix node@24)/bin:$PATH"`. |
-| Windows | Git Bash from Git for Windows | Install Node.js 24, Python, pipx and jq. Use a short checkout path such as `C:\work\shop`. Install Python packages with pipx on PATH. Open a new Git Bash after installation. |
+| Goggles | $42 plus $5 delivery | A working checkout |
+| Goggles and boots | $130 with free delivery | Checkout is unavailable. |
 
-```bash
-pipx install diff-cover==12.0.0
-pipx ensurepath
-```
+The price sort still works. A later checkout change broke baskets with two different products. Restoring the starter would also remove the sort.
 
-Reopen the terminal if PATH changed. Confirm `bash --version` reports 5 and `diff-cover --version` reports 12.0.0.
+## 4. Check the recovery
 
-```bash
-npm ci
-npx playwright install chromium
-npm test
-npm run test:e2e
-```
+Open recovered/index.html. Repeat the two-product checkout and check that the sort control still works. Compare fault.png and recovery.png with your results.
 
-The tests exercise the starting shop over HTTP and from disk. Keep port 5045 free.
+Read tickets 2 and 3. The incident records what failed. The new ticket asks for a test before the next release. Reload faulty/index.html and add the goggles twice. Checkout works because the basket has one line with a quantity of two. A regression test needs two distinct products.
 
-## 1. Submit the price-sort request
-
-Read the [request](demo/issue/body.md), then run the rehearsal. It uses [recorded agent responses](demo/tests/recorded) and runs the checks on a real candidate in an isolated Git repository.
-
-```bash
-bash workshop/demo/rehearse.sh
-```
-
-Open `.factory/production/index.html`. Choose descending prices and reload. The tent should stay first. Compare the ticket in `.factory/tickets/` with the handoffs below.
-
-| Lane | What decides the next move? | Evidence |
-| --- | --- | --- |
-| [Intake](intake/README.md) | Is the request clear and how big is it? | Feature, medium |
-| [Specification](specification/README.md) | Can someone verify every criterion? | Five checks and a critique |
-| [Build](build/README.md) | Did the agent stay in scope and add tests? | Candidate commit |
-| Test | Does that commit work? | Node and Chromium results |
-| [Review](review/README.md) | Do findings, coverage, security and risk allow a merge? | Decision for that commit |
-| [Deploy](deploy/README.md) | Does the preview match the merge and pass checkout? | Two screenshots and a verified snapshot |
-
-## 2. Inject a checkout fault
-
-```bash
-node workshop/operate/incident.mjs
-```
-
-Compare `.factory/fault.png` and `.factory/recovery.png`. Reload the shop. The sort control remains and checkout works again. [Operate](operate/README.md) links the incident to one new ticket marked `needs-triage`.
-
-Run the same command again. The ticket numbers should stay the same. To start over, rename the generated `.factory` folder before submitting another request.
-
-## Explore a decision
-
-Which check should catch the checkout failure earlier? Follow the [Review exercises](review/review/README.md) or inspect the [escalation rules](escalation/README.md). For live agents see the [instructor runbook](demo/README.md).
+The workshop uses recorded agent replies. The browser checks, screenshots and ticket history come from the run that produced this ZIP.

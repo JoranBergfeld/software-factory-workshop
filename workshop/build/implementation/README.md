@@ -1,6 +1,6 @@
 # Inspect the candidate
 
-After the rehearsal, run this from the repository root in either terminal.
+After the [local rehearsal](../../MAINTAINERS.md#generate-the-exercise), run this from the repository root in Bash.
 
 ```bash
 git -C .factory/repo diff --stat main^1 candidate/1

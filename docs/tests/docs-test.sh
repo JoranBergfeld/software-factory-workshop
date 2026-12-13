@@ -63,8 +63,15 @@ fi
 for lane in intake specification build review deploy operate demo; do
   [ -s "workshop/$lane/README.md" ] || fail "Missing $lane guide"
 done
-for phrase in macOS Windows 'bash workshop/demo/rehearse.sh' 'node workshop/operate/incident.mjs'; do
+for guide in README.md workshop/README.md; do
+  grep -Ei '(^|[^a-z])(node(js)?|npm|npx|pipx?|python|brew|bash|pwsh)([^a-z]|$)' "$guide" &&
+    fail "$guide sends participants through the maintainer toolchain"
+done
+for phrase in macOS Windows starter/index.html preview/index.html faulty/index.html recovered/index.html; do
   grep -Fq "$phrase" workshop/README.md || fail "Missing participant instruction: $phrase"
+done
+for command in 'bash workshop/demo/rehearse.sh' 'node workshop/operate/incident.mjs' 'node workshop/demo/pack.mjs'; do
+  grep -Fq "$command" workshop/MAINTAINERS.md || fail "Missing maintainer command: $command"
 done
 for file in workshop/demo/workflows/*.yml; do
   for script in $(grep -oE 'workshop/[a-zA-Z0-9._/-]+\.(sh|mjs)' "$file"); do

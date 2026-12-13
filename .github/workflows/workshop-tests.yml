@@ -94,3 +94,10 @@ jobs:
           node workshop/operate/incident.mjs
           node workshop/operate/incident.mjs
           test "$(find .factory/tickets -name '*.md' | wc -l)" -eq 3
+      - run: node workshop/demo/pack.mjs
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: shop-workshop
+          path: .factory/shop-workshop/
+          if-no-files-found: error

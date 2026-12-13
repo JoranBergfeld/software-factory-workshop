@@ -1,15 +1,12 @@
-# Instructor runbook
+# Instructor guide
 
-Use the [local rehearsal](../README.md) first. Pause on the review decision. Ask which evidence would justify letting the next medium feature merge without a person.
+Download **shop-workshop** under **Artifacts** in a [successful workshop run](https://github.com/JoranBergfeld/software-factory-workshop/actions/workflows/workshop-tests.yml). Give everyone a copy before class. They can open START.txt and the four shops offline. To make the ZIP yourself, see [Generate the exercise](../MAINTAINERS.md#generate-the-exercise).
 
-```mermaid
-flowchart TD
-  A[Agent suggests an answer] --> B{Schema and checks pass?}
-  B -->|no| C[Return findings or escalate]
-  B -->|yes| D{Human policy allows this category?}
-  D -->|no| E[Wait for a person]
-  D -->|yes| F[Record evidence and advance label]
-```
+## Where to pause
+
+- Before opening the preview, ask how to test equal prices. The starter has no price ties. The [unit test](tests/recorded/price.patch) supplies its own pair.
+- After the first checkout succeeds, ask whether one product is enough to approve a release. Add the boots.
+- After recovery, try two pairs of goggles. Both go on one basket line. The [fault](../operate/revisions/checkout-3.js) only fires when the basket has more than one line.
 
 ## Optional live agents on GitHub
 

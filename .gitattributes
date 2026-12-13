@@ -6,3 +6,4 @@ app/** text eol=lf
 *.yml text eol=lf
 *.ts text eol=lf
 *.patch whitespace=-blank-at-eol
+.github/mcp.json text eol=lf

@@ -29,7 +29,7 @@ tracker="$here/../../../tracker/tracker.sh"
 ticket=$1
 path=$(bash "$tracker" path "$ticket") || exit 2
 
-if ! bash "$tracker" labels "$ticket" | grep -q -x 'ready-for-spec'; then
+if ! bash "$tracker" labels "$ticket" | grep -x 'ready-for-spec' > /dev/null; then
   echo "ticket $ticket is not on ready-for-spec. Nothing changed." >&2
   exit 2
 fi

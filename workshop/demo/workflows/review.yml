@@ -24,12 +24,12 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       FACTORY_MODE: azure
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: |
@@ -65,7 +65,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -81,7 +81,7 @@ jobs:
           echo "CODEQL=$RUNNER_TEMP/codeql/codeql" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/codeql/codeql" version
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: |

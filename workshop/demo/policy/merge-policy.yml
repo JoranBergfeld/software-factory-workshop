@@ -16,6 +16,5 @@ review-findings: required
 # review of the pull request's head commit on GitHub.
 approvals: 1
 
-# The demonstration's category is pre-authorized: it merges without approval when the
 auto-merge: feature/medium
 auto-merge-risk: medium

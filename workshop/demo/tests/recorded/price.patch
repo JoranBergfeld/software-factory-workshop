@@ -82,7 +82,7 @@ index 0cfdd07..c52af57 100644
  function renderCatalog() {
 diff --git a/e2e/price.spec.ts b/e2e/price.spec.ts
 new file mode 100644
-index 0000000..308db8c
+index 0000000..094fc12
 --- /dev/null
 +++ b/e2e/price.spec.ts
 @@ -0,0 +1,36 @@
@@ -93,7 +93,7 @@ index 0000000..308db8c
 +  test('sort catalog at ' + url, async ({page}) => {
 +    await page.goto(url);
 +    const first = page.locator('.product h3').first();
-+    const sort = page.getByLabel('Order', {exact: true});
++    const sort = page.locator('#sort');
 +    await expect(first).toHaveText('Alpine Fusion Goggles');
 +    await sort.selectOption('asc');
 +    await expect(first).toHaveText('Paper Trail Map');

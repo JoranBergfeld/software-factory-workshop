@@ -1,23 +1,29 @@
 # Software factory workshop
 
-In this hands-on workshop you use GitHub Copilot to build a software factory: the agent-assisted path a team runs from intake of work to operating it in production. You build it one lane at a time: the agents, skills, checks and policies that carry work through each lane. Then you play the trigger on seeded work and see what your machinery does. It works with any tracker and any git host, and the core needs only a local checkout.
+A shopper wants to see the cheapest products first. Your agent adds a price sort. Later, checkout fails when the basket holds two different products. Which version can you restore without losing the sort?
 
-## Where to start
+```mermaid
+flowchart LR
+  A[Shopper request] --> B[Agree on a test]
+  B --> C[Agent adds price sort]
+  C --> D[Review and release]
+  D --> E[Checkout fails]
+  E --> F[Restore the working shop]
+  F -->|File a regression test| B
+```
 
-1. Read [workshop/README.md](workshop/README.md). It says what the workshop is for, how to work through it, what to do before the first lab, and where each lab is.
-2. Open this repository in the dev container, or in Codespaces.
-3. Check that the container is ready for the labs with preflight. Every workshop script has a Bash and a PowerShell 7 version: run the one for your shell.
+## Start here
 
-   ```bash
-   bash workshop/preflight/preflight.sh
-   ```
+You need a browser and the workshop ZIP. The same files work on macOS and Windows.
 
-   ```powershell
-   pwsh workshop/preflight/preflight.ps1
-   ```
+1. Get `shop-workshop.zip` from your instructor, or sign in to GitHub and open a [successful workshop run](https://github.com/JoranBergfeld/software-factory-workshop/actions/workflows/workshop-tests.yml). Under **Artifacts**, download **shop-workshop**.
+2. On macOS, double-click the ZIP. On Windows, right-click it and choose **Extract All**.
+3. Open `starter/index.html` in the extracted folder. Set **Max price** to `20`. The cheapest item, Paper Trail Map ($9), appears last.
 
-## What is in this repository
+[Work through the price-sort request](workshop/README.md). The same instructions are in `START.txt` in the ZIP.
 
-The sample application is the shop in [app/](app/index.html): one HTML page, a stylesheet and JavaScript modules. Open `app/index.html` in a browser, or serve the folder with `node app/serve.mjs` and open `http://localhost:5045/`. Nothing in that path is compiled. Its licence is [LICENSE](LICENSE).
+## If you already have the source
 
-The workshop's materials are in [workshop/](workshop/README.md). The words they use are defined in [GLOSSARY.md](GLOSSARY.md). If you change the materials, the repository layout, the shop and the tests are described in [workshop/MAINTAINERS.md](workshop/MAINTAINERS.md).
+Open `app/index.html` for the starter shop. The workshop ZIP also contains the tested change, the broken checkout and the recovered shop. GitHub's **Code → Download ZIP** contains only the source.
+
+[Instructor guide](workshop/demo/README.md) · [Run the automation](workshop/MAINTAINERS.md) · [Glossary](GLOSSARY.md)

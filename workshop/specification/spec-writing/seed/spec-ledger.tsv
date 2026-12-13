@@ -13,7 +13,7 @@
 2026-09-05	147	chore	small	approved	
 2026-09-06	148	feature	medium	approved	
 2026-09-08	149	bug	small	approved	
-2026-09-08	150	bug	medium	overridden	replaced criterion 3: the draft fixed the symptom in the web app, the cause is in Ordering.API
+2026-09-08	150	bug	medium	overridden	replaced criterion 3: the draft fixed the symptom in the web app, the cause is in orders.js
 2026-09-09	151	feature	small	approved	
 2026-09-09	152	chore	small	overridden	replaced every criterion: the draft upgraded the wrong package
 2026-09-11	153	feature	medium	overridden	replaced criterion 4: 'results are relevant' named no result
@@ -41,7 +41,7 @@
 2026-10-03	175	bug	small	approved	
 2026-10-03	176	feature	small	approved	
 2026-10-05	177	chore	small	approved	
-2026-10-05	178	bug	medium	overridden	resized to large: the fix changes an integration event
+2026-10-05	178	bug	medium	overridden	resized to large: the fix changes the stored order format
 2026-10-06	179	bug	small	approved	
 2026-10-06	180	chore	medium	approved	
 2026-10-07	181	feature	medium	overridden	removed the paging criteria: the ticket asked for none
@@ -55,10 +55,10 @@
 2026-10-17	189	bug	small	approved	
 2026-10-17	190	chore	small	approved	
 2026-10-18	191	bug	medium	approved	
-2026-10-18	192	feature	medium	edited	named the Razor component in Boundaries; criteria kept
+2026-10-18	192	feature	medium	edited	named the catalog control in Boundaries; criteria kept
 2026-10-19	193	feature	small	approved	
 2026-10-20	194	bug	small	approved	
-2026-10-21	195	chore	small	overridden	added a criterion for the Aspire dashboard; the draft left it out
+2026-10-21	195	chore	small	overridden	added a criterion for the order history; the draft left it out
 2026-10-23	196	feature	medium	approved	
 2026-10-24	197	bug	small	approved	
 2026-10-24	198	chore	medium	overridden	replaced criterion 2: the draft kept the old health check
@@ -66,12 +66,12 @@
 2026-10-25	200	bug	medium	edited	reworded two criteria for precision; meaning kept
 2026-10-27	201	bug	small	approved	
 2026-10-27	202	feature	small	approved	
-2026-10-28	203	feature	medium	overridden	resized to large: the feature needs a new table and an ADR
+2026-10-28	203	feature	medium	overridden	resized to large: the feature needs a new storage format and an ADR
 2026-10-30	204	chore	small	approved	
 2026-10-31	205	bug	small	approved	
 2026-11-01	206	bug	medium	approved	
 2026-11-02	207	feature	medium	approved	
-2026-11-03	208	bug	small	edited	named the endpoint in Boundaries; criteria kept
+2026-11-03	208	bug	small	edited	named the filter in Boundaries; criteria kept
 2026-11-03	209	chore	small	approved	
 2026-11-04	210	feature	small	approved	
 2026-11-07	211	bug	small	approved	
@@ -93,7 +93,7 @@
 2026-11-21	227	bug	small	edited	fixed a typo in criterion 1; meaning kept
 2026-11-21	228	bug	medium	edited	named the test project in Boundaries; criteria kept
 2026-11-23	229	feature	medium	edited	reworded criterion 3; meaning kept
-2026-11-24	230	bug	small	overridden	replaced criterion 1 and resized to medium: the fix also changes Basket.API
+2026-11-24	230	bug	small	overridden	replaced criterion 1 and resized to medium: the fix also changes basket.js
 2026-11-24	231	chore	small	approved	
 2026-11-28	232	bug	small	approved	
 2026-11-28	233	feature	small	approved	

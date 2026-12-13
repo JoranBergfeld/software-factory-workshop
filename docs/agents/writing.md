@@ -22,7 +22,7 @@ A sentence that says how important something is gives the reader no fact about i
 
 | Avoid | Write |
 | --- | --- |
-| Preflight plays a crucial role in the workshop. | Preflight exits non-zero when the container has no .NET 11 SDK. |
+| Preflight plays a crucial role in the workshop. | Preflight exits non-zero when Node is missing. |
 
 "Serves as", "stands as", "features", "offers" and "boasts" turn up where a plain verb would do. Use the plain verb.
 
@@ -88,7 +88,3 @@ A disclaimer about what the sources do or don't establish hedges and tells the r
 | Based on available documentation, compatibility may be limited. | Not run. The shop's logic tests need Node.js 20 or newer. |
 
 A vague authority cannot be looked up: "experts say", "industry reports". Name the source and link to it, or drop the claim.
-
-## Older files
-
-The glossary, the other files in this folder and the reports in [docs/research](../research/) were written before these rules, and some of their text breaks them. Do not take that text as a model. Text you add to those files follows the rules.

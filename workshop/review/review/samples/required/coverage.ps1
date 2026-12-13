@@ -4,17 +4,8 @@
 # with CANDIDATE_BASE set. See workshop/review/review/README.md.
 # The PowerShell version of coverage.sh.
 #
-# It runs the tests with the test platform's built-in coverage, written as Cobertura,
-# and gives the Cobertura files to diff-cover. diff-cover compares the candidate's
-# revision with its base, a commit in the local repository, so no git remote is needed.
-# The check passes when the share of changed and added lines that a test exercises
-# reaches the threshold in workshop/review/coverage.yml.
-#
-# The threshold is read from the base, the target branch's side, and never from the
-# candidate. A candidate that changes the threshold file fails: a person owns it.
-#
-# REVIEW_COVERAGE_COMMAND replaces the coverage run. Here it is a PowerShell command. It
-# runs with COVERAGE_DIR set and must write one or more *.cobertura.xml files under it.
+# Node writes LCOV. Fixtures can also supply Cobertura through REVIEW_COVERAGE_COMMAND.
+# Read the threshold from the base. A candidate may never change it.
 
 . (Join-Path $PSScriptRoot ../../../common.ps1)
 $config = 'workshop/review/coverage.yml'
@@ -45,7 +36,7 @@ $env:COVERAGE_DIR = New-TemporaryPath
 $null = New-Item -ItemType Directory -Path $env:COVERAGE_DIR
 try {
   $command = if ($env:REVIEW_COVERAGE_COMMAND) { $env:REVIEW_COVERAGE_COMMAND } else {
-    'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=/dev/stdout --test-reporter-destination="$env:COVERAGE_DIR/lcov.info" app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js'
+    'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination="$env:COVERAGE_DIR/lcov.info" app/js/*.test.js'
   }
   if (-not $env:REVIEW_COVERAGE_COMMAND -and -not (Get-Command -Name node -ErrorAction Ignore)) {
     Write-Line 'The coverage check needs node, and node is not installed.'
@@ -56,7 +47,7 @@ try {
 
   $reports = @(Get-ChildItem -LiteralPath $env:COVERAGE_DIR -Recurse -File | Where-Object { $_.Name -eq 'lcov.info' -or $_.Name -like '*.cobertura.xml' } | ForEach-Object FullName | Sort-Object -Culture '')
   if ($reports.Count -eq 0) {
-    Write-Line 'The coverage run wrote no Cobertura file under its results folder.'
+    Write-Line 'The coverage run wrote no Cobertura or LCOV file under its results folder.'
     exit 1
   }
 

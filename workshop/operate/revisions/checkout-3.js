@@ -1,6 +1,4 @@
 // Faulty revision. A basket with more than one product throws, and the page blanks checkout.
-// The deploy command's own request has one product, so this revision still deploys.
-// Deploy it with: bash workshop/operate/revisions/deploy-revision.sh checkout-3
 
 const revision = "checkout-3";
 

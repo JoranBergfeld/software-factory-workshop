@@ -10,7 +10,7 @@
 
 ### Boundaries
 
-<!-- What the work changes, and what it leaves as it is: the services, the endpoints, the pages. Name a decision that is hard to reverse, such as a new table or a public contract. -->
+<!-- What the work changes, and what it leaves as it is: the services, the filters, the pages. Name a decision that is hard to reverse, such as a new table or a public contract. -->
 
 ### Acceptance criteria
 

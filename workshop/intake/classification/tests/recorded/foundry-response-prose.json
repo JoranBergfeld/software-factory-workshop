@@ -9,7 +9,7 @@
       "finish_reason": "stop",
       "message": {
         "role": "assistant",
-        "content": "This looks like a small change to the Catalog API."
+        "content": "This looks like a small change to the catalog."
       }
     }
   ]

@@ -6,7 +6,7 @@
 # WORKSHOP_SHELL=pwsh runs the PowerShell versions of the scripts (workshop/test-helpers.sh).
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test calls a model, GitHub or dotnet. A stand-in `gh` answers `gh issue view`,
+# No test calls a model, GitHub or Chromium. A stand-in `gh` answers `gh issue view`,
 # `gh pr view` and `gh pr list` from recorded JSON and logs every other call. A stand-in
 # `copilot` runs a script per agent that does what the recorded agent did: it writes a
 # spec, a critique, a candidate or a findings file. Build and Review work in a throwaway
@@ -54,7 +54,7 @@ case "$1 $2" in
   "issue view") cat "$FAKE_ISSUE"; exit 0 ;;
   "pr view") cat "$FAKE_PR"; exit 0 ;;
   "pr list") log "$@"; cat "${FAKE_PR_LIST:-/dev/null}" 2> /dev/null || echo '[]'; exit 0 ;;
-  "pr create") log "$@"; echo "https://github.com/owner/eshop-factory-demo/pull/12"; exit 0 ;;
+  "pr create") log "$@"; echo "https://github.com/owner/shop-factory-demo/pull/12"; exit 0 ;;
   "pr merge") log "$@"; exit "${FAKE_MERGE_STATUS:-0}" ;;
 esac
 log "$@"
@@ -158,7 +158,7 @@ body=$(printf '%s\n' "$calls" | awk '/^gh \[issue\] \[edit\] \[7\] \[--body-file
 has "spec body" "$body" "## Spec"
 lacks "spec body" "$body" "## Comments"
 has "spec body" "$body" "## What to change"
-has "spec body" "$body" "returns 400 with a problem details body"
+has "spec body" "$body" "ascending ID"
 has "spec" "$calls" "### spec-critic, "
 has "spec" "$calls" "Verifiable criteria: 5 of 5"
 has "spec" "$calls" "Graduated: feature/medium. No person approved this spec."
@@ -257,14 +257,13 @@ fresh_repo() {
   git -C "$REVIEW_REPO" config core.autocrlf false
   git -C "$REVIEW_REPO" config user.email lanes-test@example.com
   git -C "$REVIEW_REPO" config user.name lanes-test
-  mkdir -p "$REVIEW_REPO/workshop/review/review/checks" "$REVIEW_REPO/src/Catalog.API" \
-    "$REVIEW_REPO/src/Identity.API" "$REVIEW_REPO/tests/Catalog.FunctionalTests"
+  mkdir -p "$REVIEW_REPO/workshop/review/review/checks" "$REVIEW_REPO/app/js"
   echo ok > "$REVIEW_REPO/status"
   printf '%s\n' '[ "$(cat status)" = ok ] || { echo "status says $(cat status), expected ok"; exit 1; }' > "$REVIEW_REPO/run-tests.sh"
   tr -d '\r' < workshop/review/review/checks/risk-paths.txt > "$REVIEW_REPO/workshop/review/review/checks/risk-paths.txt"
-  echo catalog > "$REVIEW_REPO/src/Catalog.API/CatalogApi.cs"
-  echo identity > "$REVIEW_REPO/src/Identity.API/Program.cs"
-  echo test > "$REVIEW_REPO/tests/Catalog.FunctionalTests/CatalogApiTests.cs"
+  echo catalog > "$REVIEW_REPO/app/js/catalog.js"
+  echo checkout > "$REVIEW_REPO/app/js/checkout.js"
+  echo test > "$REVIEW_REPO/app/js/catalog.test.js"
   git -C "$REVIEW_REPO" add -A
   git -C "$REVIEW_REPO" commit -q -m main
   git -C "$REVIEW_REPO" remote add origin "$dir/origin.git"
@@ -296,7 +295,7 @@ commit_candidate() {
 
 cat > "$work/agents/implementation.sh" <<EOF
 source "$work/lanes-agent.sh"
-commit_candidate "\$REVIEW_REPO" src/Catalog.API/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+commit_candidate "\$REVIEW_REPO" app/js/catalog.js app/js/catalog.test.js
 EOF
 # The helper the agent scripts share.
 cat > "$work/lanes-agent.sh" <<'EOF'
@@ -348,7 +347,7 @@ has "build pull request title" "$calls" "[--title] [Ticket 7: $title]"
 cat > "$work/agents/implementation.sh" <<EOF
 source "$work/lanes-agent.sh"
 git -C "\$REVIEW_REPO" show-ref --verify --quiet refs/heads/candidate/7 || exit 1
-commit_candidate "\$REVIEW_REPO" tests/Catalog.FunctionalTests/CatalogApiTests.cs
+commit_candidate "\$REVIEW_REPO" app/js/catalog.test.js
 EOF
 git -C "$REVIEW_REPO" branch -q -D candidate/7
 echo '[{"number": 12}]' > "$work/pr-list.json"
@@ -391,13 +390,13 @@ lacks "build nothing" "$calls" "[pr] [create]"
 # A candidate without tests: the handoff command refuses it, and the runner escalates.
 cat > "$work/agents/implementation.sh" <<EOF
 source "$work/lanes-agent.sh"
-commit_candidate "\$REVIEW_REPO" src/Catalog.API/CatalogApi.cs
+commit_candidate "\$REVIEW_REPO" app/js/catalog.js
 EOF
 fresh_repo build-no-tests
 issue_json "$demo/issue/body.md" ready-for-build type:feature size:medium
 run build-no-tests implementation 7
 has "build no tests" "$calls" "[--add-label] [escalate to human]"
-has "build no tests" "$calls" "changes no file under tests/"
+has "build no tests" "$calls" "needs a shop test"
 lacks "build no tests" "$calls" "[pr] [create]"
 
 # A category the demonstration does not trigger automatically is left for a developer.
@@ -440,7 +439,7 @@ review_case() {
 # Green checks, no blocking finding, risk within policy: the pull request merges with no
 # approval and the issue gets ready-for-deploy. The issue shows the accepted revision
 # and each check's result.
-review_case review-merges src/Catalog.API/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-merges app/js/catalog.js app/js/catalog.test.js
 run review-merges review 12
 [ "$code" = 0 ] || fail "review: a step exited $code: $output"
 has "review agent" "$agent_calls" "[--agent] [candidate-review]"
@@ -466,7 +465,7 @@ has "review statuses" "$calls" "[state=success]"
   fail "review: the label moved before the comment was posted"
 
 # GitHub refuses the merge: no label moves.
-review_case review-merge-refused src/Catalog.API/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-merge-refused app/js/catalog.js app/js/catalog.test.js
 export FAKE_MERGE_STATUS=1
 run review-merge-refused review 12
 unset FAKE_MERGE_STATUS
@@ -475,7 +474,7 @@ lacks "merge refused" "$calls" "[ready-for-deploy]"
 
 # A failed required check: no merge, whatever the policy says. The ticket goes back to
 # Build with the findings, and the check's status on the pull request is failure.
-review_case review-failed-check status tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-failed-check status app/js/catalog.test.js
 run review-failed-check review 12
 [ "$code" = 0 ] || fail "failed check: a step exited $code: $output"
 lacks "failed check" "$calls" "[pr] [merge]"
@@ -486,7 +485,7 @@ lacks "failed check" "$calls" "[ready-for-deploy]"
 
 # A candidate on a risk path is high risk: it waits for a person's approval, and no
 # label moves.
-review_case review-risk-path src/Identity.API/Program.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-risk-path app/js/checkout.js app/js/catalog.test.js
 run review-risk-path review 12
 [ "$code" = 0 ] || fail "risk path: a step exited $code: $output"
 lacks "risk path" "$calls" "[pr] [merge]"
@@ -496,7 +495,7 @@ has "risk path" "$output" "waiting for 1 approval"
 
 # A person approves the pull request's head commit on GitHub: the approval counts, and
 # the change merges.
-review_case review-approved src/Identity.API/Program.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-approved app/js/checkout.js app/js/catalog.test.js
 REVIEWS=$(jq -n --arg oid "$revision" '[{author: {login: "instructor"}, state: "APPROVED", submittedAt: "2026-12-11T09:30:00Z", commit: {oid: $oid}}]')
 jq --argjson reviews "$REVIEWS" '.reviews = $reviews' "$FAKE_PR" > "$FAKE_PR.new" && mv "$FAKE_PR.new" "$FAKE_PR"
 run review-approved review 12
@@ -506,13 +505,13 @@ has "approved" "$calls" "approvals: instructor"
 has "approved" "$calls" "[--add-label] [ready-for-deploy]"
 
 # An approval of an older commit does not count.
-review_case review-stale-approval src/Identity.API/Program.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-stale-approval app/js/checkout.js app/js/catalog.test.js
 jq '.reviews = [{author: {login: "instructor"}, state: "APPROVED", submittedAt: "2026-12-11T09:30:00Z", commit: {oid: "0000000000000000000000000000000000000000"}}]' "$FAKE_PR" > "$FAKE_PR.new" && mv "$FAKE_PR.new" "$FAKE_PR"
 run review-stale-approval review 12
 lacks "stale approval" "$calls" "[pr] [merge]"
 
 # Malformed findings: escalate to human, no merge.
-review_case review-malformed src/Catalog.API/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-malformed app/js/catalog.js app/js/catalog.test.js
 export FAKE_FINDINGS="$PWD/workshop/review/review/tests/recorded/malformed-prose.txt"
 run review-malformed review 12
 unset FAKE_FINDINGS
@@ -520,7 +519,7 @@ lacks "malformed findings" "$calls" "[pr] [merge]"
 has "malformed findings" "$calls" "[--add-label] [escalate to human] [--remove-label] [ready-for-review]"
 
 # A blocking finding: back to Build, no merge.
-review_case review-blocking src/Catalog.API/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-blocking app/js/catalog.js app/js/catalog.test.js
 export FAKE_FINDINGS="$PWD/workshop/review/review/tests/recorded/vulnerable-change.json"
 run review-blocking review 12
 unset FAKE_FINDINGS
@@ -529,7 +528,7 @@ has "blocking finding" "$calls" "[--add-label] [ready-for-build] [--remove-label
 
 # Review's rounds count across runs: the merge check's provenance comments come back
 # from the issue. After three rounds back to Build, the fourth escalates.
-review_case review-round-limit status tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-round-limit status app/js/catalog.test.js
 round='### merge-gate, 2026-12-10T09:00:00Z\n\nReview provenance.\n\n```provenance\nactivity: review\ndecision: ready-for-build\n```'
 COMMENTS=$(jq -n --arg round "$(printf "$round")" '[range(3) | {author: {login: "factory-bot"}, createdAt: "2026-12-10T09:00:00Z", body: $round}]')
 export COMMENTS
@@ -548,7 +547,7 @@ run review-other-pr review 13
 [ -z "$agent_calls" ] || fail "other pull request: an agent ran: $agent_calls"
 
 # The issue is escalated: the pull request event runs nothing.
-review_case review-escalated src/Catalog.API/CatalogApi.cs tests/Catalog.FunctionalTests/CatalogApiTests.cs
+review_case review-escalated app/js/catalog.js app/js/catalog.test.js
 issue_json "$demo/issue/body.md" ready-for-review "escalate to human" type:feature size:medium
 run review-escalated review 12
 [ -z "$calls" ] || fail "escalated review: GitHub was called: $calls"

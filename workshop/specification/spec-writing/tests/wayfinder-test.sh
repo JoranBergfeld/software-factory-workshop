@@ -31,7 +31,7 @@ front() { tr -d '\r' < "$1" | awk 'NR == 1 && $0 == "---" { inside = 1; next } i
 body() { tr -d '\r' < "$1" | awk 'NR == 1 && $0 == "---" { part = 1; next } part == 1 && $0 == "---" { part = 2; next } part == 2'; }
 
 # Both skills are in samples/, in a folder named after the skill, with a description,
-# and neither name collides with a skill eShop ships or any file outside workshop/.
+# and neither name collides with a skill Shop ships or any file outside workshop/.
 for name in wayfinder grilling; do
   sample=$activity/samples/$name/SKILL.md
   if [ ! -f "$sample" ]; then
@@ -95,7 +95,7 @@ printf '%s\n' "$output" | grep -q -x -F "ticket 1: Wayfinder map written, decisi
   fail "writing the map did not print its decisions: $output"
 [ "$(labels 1)" = "ready-for-spec|size:large|type:feature" ] || fail "writing the map changed the ticket's labels: $(labels 1)"
 n=2
-for title in "Where checkout learns the stock" "What happens to an item in the shopping bag that runs out" "Whether the Catalog API's contract changes"; do
+for title in "Where checkout learns the stock" "What happens to an item in the shopping bag that runs out" "How to report missing stock"; do
   [ "$(labels $n)" = "wayfinder:decision" ] || fail "decision $n is on: $(labels $n)"
   show=$(tracker show $n)
   printf '%s\n' "$show" | grep -q -x -F "title: $title" || fail "decision $n is not titled '$title'"

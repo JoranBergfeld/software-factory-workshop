@@ -10,7 +10,7 @@ if ! version=$(codeql version --format=terse) || [ -z "$version" ]; then
   exit 1
 fi
 if ! codeql resolve qlpacks | grep -q '^codeql/javascript-queries '; then
-  echo "CodeQL $version has no codeql/javascript-queries pack: rebuild the container from the published image"
+  echo "CodeQL $version has no codeql/javascript-queries pack: install the JavaScript query pack"
   exit 1
 fi
 echo "CodeQL $version has the codeql/javascript-queries pack"

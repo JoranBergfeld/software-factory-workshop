@@ -3,7 +3,7 @@
 # Run from anywhere: bash workshop/review/review/tests/review-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test calls a model or runs dotnet. Each test works in a throwaway git repository
+# No test calls a model or runs Node. Each test works in a throwaway git repository
 # with a main branch, whose "tests" are a script that fails when the file status does
 # not say ok. REVIEW_TESTS_COMMAND points the runner's tests check at that script.
 
@@ -73,7 +73,7 @@ tip=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
 printf '%s\n' "$shown" | grep -q -x -F "branch: candidate/1" || fail "candidate show: no branch line in '$shown'"
 printf '%s\n' "$shown" | grep -q -x -F "revision: $tip" || fail "candidate show: no revision line in '$shown'"
 printf '%s\n' "$shown" | grep -q -x -F "base: $main_sha" || fail "candidate show: no base line in '$shown'"
-[ "$(git -C "$REVIEW_REPO" show -s --format=%s candidate/1)" = "Ticket 1: Catalog API returns 500 for a negative page index" ] ||
+[ "$(git -C "$REVIEW_REPO" show -s --format=%s candidate/1)" = "Ticket 1: Sort a copy by price" ] ||
   fail "candidate create: the commit message does not name the ticket"
 [ "$(git -C "$REVIEW_REPO" show candidate/1:status)" = ok2 ] || fail "candidate create: the patch was not applied"
 [ "$(git -C "$REVIEW_REPO" symbolic-ref --short HEAD)" = main ] || fail "candidate create: the repository left main"
@@ -291,7 +291,7 @@ run_gate --policy "$baseline_policy"
 unset LIMITS_FILE
 
 
-# The seeded clean change applies to the eShop snapshot, and its ticket imports.
+# The seeded clean change applies to the Shop snapshot, and its ticket imports.
 git -C "$root" apply --check "$root/$review/seed/clean-change.patch" 2> /dev/null ||
   fail "seed/clean-change.patch does not apply to the shop"
 grep -q -F 'app/js/catalog.test.js' "$review/seed/clean-change.patch" || fail "seed/clean-change.patch has no test"

@@ -8,15 +8,15 @@ Enough decided to split the work into short specs: a customer never pays for an 
 
 #### Where checkout learns the stock
 
-Today Ordering asks Catalog to confirm the stock after the order is placed, through the `OrderStatusChangedToAwaitingValidation` integration event, and the customer finds out after paying. Should checkout ask the Catalog API before the order is placed, should the Basket API keep a copy of the stock, or should the order stay as it is and only the message to the customer change?
+Should checkout read current product stock or use a snapshot from the basket?
 
 #### What happens to an item in the shopping bag that runs out
 
 A customer added an item while it was in stock, and its stock is now 0. Is the item removed from the bag, kept and marked, or kept until checkout refuses the order? Who sees what, and when?
 
-#### Whether the Catalog API's contract changes
+#### How to report missing stock
 
-The web app reads `AvailableStock` from the Catalog API today. If checkout or the Basket API needs a stock check of its own, is that a new endpoint, a new field, or a new integration event? A change to a public contract needs an ADR in `docs/adr/`.
+Show one message per product or one summary?
 
 ### Out of scope
 

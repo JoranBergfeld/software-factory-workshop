@@ -59,3 +59,45 @@ jobs:
 
       - name: Run every test under workshop/ against the PowerShell versions
         run: bash workshop/run-tests.sh pwsh
+
+  rehearsal:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - if: runner.os == 'macOS'
+        run: |
+          brew install bash coreutils jq
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      - run: |
+          pipx install diff-cover==12.0.0
+          npm ci
+          npx playwright install chromium
+          npm test
+          npm run test:e2e
+      - run: node --test workshop/demo/tests/release.test.mjs
+      - run: bash workshop/demo/rehearse.sh
+      - run: |
+          node workshop/operate/incident.mjs
+          node workshop/operate/incident.mjs
+          test "$(find .factory/tickets -name '*.md' | wc -l)" -eq 3
+      - run: node workshop/demo/pack.mjs
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: shop-workshop
+          path: .factory/shop-workshop/
+          if-no-files-found: error

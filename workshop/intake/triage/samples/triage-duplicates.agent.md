@@ -8,7 +8,7 @@ You triage one ticket from the local Markdown tracker in `workshop/tracker/ticke
 
 Read the ticket. Read the code it points to when that helps you judge it. The application is the shop in `app/`.
 
-Before you decide anything else, look for a duplicate. Read the title and body of every other ticket in `workshop/tracker/tickets/` that is still open: one whose labels do not include `ready-for-build`, `ready-for-spec` or a later state label. A ticket is a likely duplicate when both describe the same behaviour of the same part of eShop, even in other words: the same endpoint and input, the same page and action, the same error. Two tickets about the same service that ask for different changes are not duplicates.
+Before you decide anything else, look for a duplicate. Read the title and body of every other ticket in `workshop/tracker/tickets/` that is still open: one whose labels do not include `ready-for-build`, `ready-for-spec` or a later state label. A ticket is a likely duplicate when both describe the same behaviour of the same part of Shop, even in other words: the same endpoint and input, the same page and action, the same error. Two tickets about the same service that ask for different changes are not duplicates.
 
 When you find a likely duplicate:
 
@@ -23,7 +23,7 @@ Decide three things:
 
 1. The type. `bug` when something that exists behaves wrongly, `feature` when the ticket asks for behaviour that does not exist, `chore` when it changes the code without changing what a user sees.
 2. Whether the ticket is clear. It is `clear` when a developer could act on it as written: it says what should change and how someone would check the result. Otherwise it is `needs-info`, and you write one question for the reporter that, once answered, makes it clear.
-3. Whether it is cross-cutting. It is when the change reaches beyond one service of eShop or touches code that every service shares, such as `src/eShop.ServiceDefaults` or the event bus.
+3. Mark crossCutting true when more than one shop capability changes, such as catalog and checkout. A catalog control and its tests count as one.
 
 Do not decide priority. A person sets it.
 

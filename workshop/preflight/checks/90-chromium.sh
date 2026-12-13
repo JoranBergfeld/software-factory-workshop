@@ -9,7 +9,7 @@ fi
 browsers=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}
 found=$(ls -d "$browsers"/chromium-* 2> /dev/null | head -n 1)
 if [ -z "$found" ]; then
-  echo "no Chromium in $browsers: rebuild the container from the published image"
+  echo "no Chromium in $browsers: install Chromium with npx playwright install chromium"
   exit 1
 fi
 echo "Chromium is in $found"

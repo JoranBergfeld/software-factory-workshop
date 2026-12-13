@@ -81,7 +81,7 @@ fi
 criteria=$(tr -d '\r' < "$path" | awk '
   /^## / { spec = ($0 == "## Spec"); next }
   spec && /^### / { inside = ($0 == "### Acceptance criteria"); next }
-  spec && inside' | sed -e ':a' -e '/<!--/ { /-->/! { N; ba; }; s/<!--.*-->//g; }' |
+  spec && inside' | sed -f "$here/strip-comments.sed" |
   sed -E 's/^([[:space:]]*([-*]|[0-9]+\.)[[:space:]]+)\[[ xX]?\]/\1/' |
   grep -c -E '^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]+[^[:space:]]')
 

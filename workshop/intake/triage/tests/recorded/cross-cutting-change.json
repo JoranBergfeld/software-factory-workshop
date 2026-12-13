@@ -2,5 +2,5 @@
   "type": "chore",
   "clarity": "clear",
   "crossCutting": true,
-  "rationale": "The change is described and testable, and it touches ServiceDefaults, six services and the event bus."
+  "rationale": "The change is described and testable, and it touches catalog, checkout and saved orders."
 }

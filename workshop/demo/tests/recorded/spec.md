@@ -6,16 +6,16 @@
 
 ### Outcome
 
-A shopper can sort the catalog by price, lowest first or highest first, in the Catalog API and on the web app's catalog page. Without a sort choice the catalog keeps its current order.
+Shoppers can compare prices in the catalog.
 
 ### Boundaries
 
-The work changes `GetAllItems` in `src/Catalog.API/Apis/CatalogApi.cs`, the catalog page in `src/WebApp/Components/Pages/Catalog/Catalog.razor` and the tests in `tests/Catalog.FunctionalTests`. Version 1 of the API, the database and the integration events stay as they are. The new query parameter `sort` is an addition to version 2 of the public API.
+Change the catalog, its markup and tests only. Keep the existing filter behavior.
 
 ### Acceptance criteria
 
-- [ ] `GET /api/catalog/items?api-version=2.0&sort=price-asc` returns items in ascending price, with items of the same price ordered by id, and `sort=price-desc` returns them in descending price.
-- [ ] `GET /api/catalog/items?api-version=2.0&sort=name` returns 400 with a problem details body.
-- [ ] Requesting every page with `sort=price-asc` and a page size of 5 returns each catalog item exactly once.
-- [ ] Without `sort`, the response of `GET /api/catalog/items?api-version=2.0` is the same as before the change.
-- [ ] On the web app's catalog page, choosing "Price: low to high" lists the items in ascending price and puts `sort=price-asc` in the page's query string, and reloading the page keeps that order.
+- [ ] Default preserves catalog order. Ascending and descending sort by price, breaking ties by ascending ID.
+- [ ] Changing order retains existing filters and leaves the source array intact.
+- [ ] Reload restores the selection. Invalid or unavailable storage defaults safely and sorting still works.
+- [ ] Opening app/index.html directly supports all three choices.
+- [ ] Node tests cover ties and Playwright covers filters, storage and reload.

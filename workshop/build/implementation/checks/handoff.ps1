@@ -8,7 +8,7 @@
 # Candidate found: ready-for-build becomes ready-for-review, the other labels stay, and
 #   a comment records the candidate, its revision and its base. Exit 0.
 # Refused, and nothing changed: the ticket has no candidate (no branch candidate/<n>),
-#   the candidate has no commit of its own, it changes no file under tests/, or it
+#   the candidate has no commit of its own, it needs a shop test, or it
 #   changes workshop/review/coverage.yml, the diff-coverage threshold. Exit 1.
 # Exit 2 is a usage error, or a ticket that is not eligible for implementation (see
 #   workshop/escalation/eligible.sh), and changes nothing.
@@ -51,15 +51,8 @@ $revision = Get-Field $shownLines revision
 $base = Get-Field $shownLines base
 
 if ($revision -ceq $base) { Exit-Refused "$branch has no commit of its own." }
-$changed = @(Get-Lines (Invoke-Git -Arguments @('-C', $repo, 'diff', '--name-only', $base, $revision)).Output)
-if (-not ($changed | Where-Object { $_.StartsWith('tests/', [StringComparison]::Ordinal) })) {
-  Exit-Refused "$branch changes no file under tests/. Build hands over a change with its tests."
-}
-# The diff-coverage threshold belongs to a person. Review's coverage check fails a
-# candidate that changes it too.
-if ($changed -ccontains 'workshop/review/coverage.yml') {
-  Exit-Refused "$branch changes workshop/review/coverage.yml, the diff-coverage threshold. A person owns that file: write the missing tests instead."
-}
+node "$PSScriptRoot/validate.mjs" $repo $base $revision
+if ($LASTEXITCODE) { Exit-Refused "$branch failed the path or test check." }
 
 $before = @(Get-Lines (Invoke-Workshop $tracker @('labels', $ticket) -Capture).Output)
 $after = @('ready-for-review') + @($before | Where-Object { $_ -ne 'ready-for-build' })

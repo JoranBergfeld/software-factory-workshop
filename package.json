@@ -4,7 +4,7 @@
   "description": "Workshop sample shop and its Playwright tests. The shop itself needs no install.",
   "scripts": {
     "start": "node app/serve.mjs",
-    "test": "node --test app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js",
+    "test": "node --test app/js/*.test.js",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report"

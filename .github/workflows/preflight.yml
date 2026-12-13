@@ -1,8 +1,4 @@
-name: Dev container image and preflight
-
-# Builds the workshop dev container image for x64 and arm64, runs the tools check and
-# preflight inside each, and publishes the image when every run passes on main.
-# See workshop/preflight/README.md.
+name: Check the optional dev container
 
 on:
   push:
@@ -26,10 +22,6 @@ permissions:
 concurrency:
   group: preflight-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  # The image that .devcontainer/devcontainer.json pulls, without its tag.
-  IMAGE: ghcr.io/joranbergfeld/software-factory-workshop/devcontainer
 
 jobs:
   tests:
@@ -57,7 +49,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -79,27 +70,9 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           df -h /
 
-      - name: Sign in to the GitHub container registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v4
+      - uses: devcontainers/ci@v0.3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Builds the image, runs the commands inside it with the default workshop
-      # configuration, and pushes it only on a push to main and only when they pass.
-      # Preflight runs twice, once with each shell.
-      - name: Build the image and run the tools check and preflight in it
-        uses: devcontainers/ci@v0.3
-        with:
-          configFile: .devcontainer/image/.devcontainer.json
-          imageName: ${{ env.IMAGE }}
-          imageTag: ${{ github.sha }}-${{ matrix.arch }}
-          cacheFrom: ${{ env.IMAGE }}:latest
-          push: filter
-          refFilterForPush: refs/heads/main
-          eventFilterForPush: push
+          push: never
           runCmd: |
             bash .devcontainer/check-tools.sh &&
             bash workshop/preflight/preflight.sh &&
@@ -107,29 +80,3 @@ jobs:
               tail -n 200 /tmp/workshop-preflight/*.txt
               exit 1
             }
-
-  publish:
-    name: Publish the image as latest
-    needs: image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Sign in to the GitHub container registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # One tag for both architectures. Docker picks the one that matches the host.
-      - name: Tag the two architectures as one image
-        run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE:latest" \
-            --tag "$IMAGE:$GITHUB_SHA" \
-            "$IMAGE:$GITHUB_SHA-amd64" \
-            "$IMAGE:$GITHUB_SHA-arm64"

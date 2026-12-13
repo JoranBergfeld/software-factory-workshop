@@ -98,7 +98,7 @@ case "$tracker" in
     ;;
   jira)
     [[ "$site" =~ ^[a-z0-9-]+\.atlassian\.net$ ]] || die "a Jira Cloud site is written <name>.atlassian.net: $site"
-    [[ "$project" =~ ^[A-Z][A-Z0-9_]+$ ]] || die "a Jira project key is capital letters and digits, such as ESHOP: $project"
+    [[ "$project" =~ ^[A-Z][A-Z0-9_]+$ ]] || die "a Jira project key is capital letters and digits, such as SHOP: $project"
     ;;
 esac
 

@@ -2,11 +2,11 @@ Spec critique of #7
 
 | Criterion | Verifiable | What is missing |
 | --- | --- | --- |
-| `sort=price-asc` returns items in ascending price, `sort=price-desc` in descending price | yes | |
-| `sort=name` returns 400 with a problem details body | yes | |
-| Every page with `sort=price-asc` and page size 5 returns each item once | yes | |
-| Without `sort`, the response is the same as before | yes | |
-| Choosing "Price: low to high" on the catalog page sorts by price and survives a reload | yes | |
+| Default preserves catalog order. Ascending and descending sort by price, breaking ties by ascending ID. | yes | |
+| Changing order retains existing filters and leaves the source array intact. | yes | |
+| Reload restores the selection. Invalid or unavailable storage defaults safely and sorting still works. | yes | |
+| Opening app/index.html directly supports all three choices. | yes | |
+| Node tests cover ties and Playwright covers filters, storage and reload. | yes | |
 
 Verifiable criteria: 5 of 5
 ADR: not needed

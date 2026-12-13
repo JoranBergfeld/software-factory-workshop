@@ -1,1 +1,0 @@
-The revision ordering-api--note looks healthy. All probes passed and I saw no errors in Azure Monitor.

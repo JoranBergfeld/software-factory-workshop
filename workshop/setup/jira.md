@@ -10,7 +10,7 @@ bash workshop/setup/setup.sh --tracker jira --site <site>.atlassian.net --projec
 pwsh workshop/setup/setup.ps1 --tracker jira --site <site>.atlassian.net --project <KEY>
 ```
 
-A ticket number is the number in the issue key. Ticket 12 in project `ESHOP` is `ESHOP-12`, and the tracker commands take `12`.
+A ticket number is the number in the issue key. Ticket 12 in project `SHOP` is `SHOP-12`, and the tracker commands take `12`.
 
 ## Before the day
 

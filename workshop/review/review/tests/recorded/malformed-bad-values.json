@@ -1,5 +1,5 @@
 {
-  "summary": "The search endpoint builds its SQL from the request.",
+  "summary": "The search heading includes raw input.",
   "severity": "high",
   "findings": [
     {
@@ -7,7 +7,7 @@
       "blocking": "yes",
       "file": "",
       "line": 0,
-      "message": "The name parameter is concatenated into the SQL text."
+      "message": "The heading includes unescaped text."
     }
   ]
 }

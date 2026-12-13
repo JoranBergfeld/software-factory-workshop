@@ -33,7 +33,9 @@ allow=(
   read
   write
   "shell(git:*)"
-  "shell(node:*)"
+  "shell(npm test:*)"
+  "shell(npm run test:e2e:*)"
+  "shell(node --test:*)"
   "shell(bash:*)"
   "shell(pwsh:*)"
 )

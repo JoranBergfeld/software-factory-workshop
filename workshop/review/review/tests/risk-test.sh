@@ -6,7 +6,7 @@
 # Run from anywhere: bash workshop/review/review/tests/risk-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test calls a model or runs dotnet. Each test works in a throwaway git repository,
+# No test calls a model or runs Chromium. Each test works in a throwaway git repository,
 # as review-test.sh does: its "tests" fail when the file status does not say ok.
 
 set -u
@@ -36,7 +36,7 @@ fresh() {
   local name=$1
   shift
   export REVIEW_REPO="$work/$name/repo" TRACKER_DIR="$work/$name/tickets"
-  mkdir -p "$REVIEW_REPO/$(dirname "$risk_paths")" "$REVIEW_REPO/src/Catalog.API" "$REVIEW_REPO/src/Identity.API"
+  mkdir -p "$REVIEW_REPO/$(dirname "$risk_paths")" "$REVIEW_REPO/app/js"
   git -C "$REVIEW_REPO" init -q -b main
   git -C "$REVIEW_REPO" config core.autocrlf false
   git -C "$REVIEW_REPO" config user.email risk-test@example.com
@@ -44,8 +44,8 @@ fresh() {
   echo ok > "$REVIEW_REPO/status"
   printf '%s\n' 'grep -q -x ok status || { echo "status says $(cat status), expected ok"; exit 1; }' > "$REVIEW_REPO/run-tests.sh"
   tr -d '\r' < "$risk_paths" > "$REVIEW_REPO/$risk_paths"
-  echo "catalog" > "$REVIEW_REPO/src/Catalog.API/CatalogApi.cs"
-  echo "identity" > "$REVIEW_REPO/src/Identity.API/Program.cs"
+  echo "catalog" > "$REVIEW_REPO/app/js/catalog.js"
+  echo "checkout" > "$REVIEW_REPO/app/js/checkout.js"
   git -C "$REVIEW_REPO" add -A
   git -C "$REVIEW_REPO" commit -q -m "main"
   tracker import "$review/seed/clean-change.md" > /dev/null
@@ -81,8 +81,8 @@ risk_block() {
 # The risk assessment.
 
 # A change to a listed risk path is high, whatever its size.
-fresh identity type:bug size:small
-candidate src/Identity.API/Program.cs
+fresh checkout type:bug size:small
+candidate app/js/checkout.js
 revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
 assess
 [ "$code" = 0 ] || fail "risk path: the assessment exited $code: $output"
@@ -92,24 +92,24 @@ for line in "candidate: candidate/1" "revision: $revision" "risk: high" "at: 202
   printf '%s\n' "$block" | grep -q -x -F "$line" || fail "risk path: the risk block has no line '$line'"
 done
 printf '%s\n' "$block" | grep -q -x -E 'risk-paths: sha256:[0-9a-f]{64}' || fail "risk path: the risk block does not name the digest of the risk-path list"
-case "$ticket" in *'`src/Identity.API/Program.cs` is on the risk path `src/Identity.API/*`'*) ;; *) fail "risk path: the ticket does not say which risk path the change touches" ;; esac
+case "$ticket" in *'`app/js/checkout.js` is on the risk path `app/js/checkout*`'*) ;; *) fail "risk path: the ticket does not say which risk path the change touches" ;; esac
 case "$output" in *"risk high"*) ;; *) fail "risk path: printed '$output'" ;; esac
 
 # A small change off the risk paths is low.
 fresh low type:bug size:small
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 assess
 [ "$code" = 0 ] || fail "low risk: the assessment exited $code: $output"
 risk_block | grep -q -x -F "risk: low" || fail "low risk: the risk block does not say risk: low"
 
 # A large change off the risk paths is medium.
 fresh large type:bug size:small
-LINES=101 candidate src/Catalog.API/CatalogApi.cs
+LINES=101 candidate app/js/catalog.js
 assess
 risk_block | grep -q -x -F "risk: medium" || fail "large change: the risk block does not say risk: medium"
 
-# A migration and a payment change are high, and so is a change to the risk-path list.
-for file in src/Catalog.API/Infrastructure/Migrations/20261211_AddIndex.cs src/PaymentProcessor/Program.cs "$risk_paths"; do
+# An order and a basket change are high, and so is a change to the risk-path list.
+for file in app/js/orders.js app/js/basket.js "$risk_paths"; do
   fresh "path-$(basename "$file")" type:bug size:small
   candidate "$file"
   assess
@@ -117,22 +117,22 @@ for file in src/Catalog.API/Infrastructure/Migrations/20261211_AddIndex.cs src/P
 done
 
 # The list is read from the candidate's base, so a candidate cannot take its own path
-# off the list: removing src/Identity.API/* and changing Identity.API is still high.
+# off the list: removing app/js/checkout* and changing checkout is still high.
 fresh own-list type:bug size:small
 tree="$work/own-list-tree"
 git -C "$REVIEW_REPO" worktree add -q -b candidate/1 "$tree" main
-grep -v -F 'src/Identity.API/*' "$tree/$risk_paths" > "$tree/list" && mv "$tree/list" "$tree/$risk_paths"
-echo "changed" >> "$tree/src/Identity.API/Program.cs"
+grep -v -F 'app/js/checkout*' "$tree/$risk_paths" > "$tree/list" && mv "$tree/list" "$tree/$risk_paths"
+echo "changed" >> "$tree/app/js/checkout.js"
 git -C "$tree" commit -q -a -m "Ticket 1: change"
 git -C "$REVIEW_REPO" worktree remove "$tree"
 assess
-case "$ticket" in *'`src/Identity.API/Program.cs` is on the risk path `src/Identity.API/*`'*) ;; *) fail "own list: the candidate's edit of the list took its path off" ;; esac
+case "$ticket" in *'`app/js/checkout.js` is on the risk path `app/js/checkout*`'*) ;; *) fail "own list: the candidate's edit of the list took its path off" ;; esac
 
 # Without a risk-path list on main, the assessment refuses and records nothing.
 fresh no-list type:bug size:small
 git -C "$REVIEW_REPO" rm -q "$risk_paths"
 git -C "$REVIEW_REPO" commit -q -m "no list"
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 before=$(tracker show 1)
 assess
 [ "$code" = 2 ] && [ "$(tracker show 1)" = "$before" ] || fail "no list: exited $code, expected 2 and no change: $output"
@@ -160,7 +160,7 @@ reviewed() {
 # A low-risk candidate in the allowed category, with green checks and no blocking
 # findings, merges without approval.
 fresh auto type:bug size:small
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 reviewed auto
 main_before=$(git -C "$REVIEW_REPO" rev-parse main)
 run_gate
@@ -175,7 +175,7 @@ done
 # A candidate that touches a listed risk path is high and does not auto-merge, even
 # when the policy allows its category and a risk up to medium.
 fresh auto-high type:bug size:small
-candidate src/Identity.API/Program.cs
+candidate app/js/checkout.js
 reviewed auto-high
 printf 'required-checks: tests\nreview-findings: required\napprovals: 1\nauto-merge: bug/small\nauto-merge-risk: medium\n' > "$work/medium.yml"
 before=$(tracker show 1)
@@ -191,7 +191,7 @@ last_provenance | grep -q -x -F "approvals: reviewer" || fail "high risk, approv
 
 # A low-risk candidate with a failed required check does not merge.
 fresh auto-failed type:bug size:small
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 tree="$work/auto-failed-tree"
 git -C "$REVIEW_REPO" worktree add -q "$tree" candidate/1
 echo broken > "$tree/status"
@@ -206,7 +206,7 @@ run_gate
 
 # A low-risk candidate in another category waits for approval.
 fresh auto-feature type:feature size:small
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 reviewed auto-feature
 run_gate
 [ "$code" = 3 ] && [ "$labels" = "ready-for-review|type:feature|size:small" ] || fail "other category: exited $code with labels '$labels', expected 3 and no change"
@@ -214,7 +214,7 @@ case "$output" in *"bug/small"*) ;; *) fail "other category: the gate does not n
 
 # A candidate with no risk assessment for its current revision waits for approval.
 fresh auto-unassessed type:bug size:small
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 ws_run "$review/checks/run-checks.sh" 1 > /dev/null
 ws_run "$review/checks/record-findings.sh" 1 "$recorded/clean-change.json" > /dev/null
 run_gate
@@ -223,7 +223,7 @@ case "$output" in *"assess-risk.sh"*) ;; *) fail "no risk assessed: the gate doe
 
 # A medium-risk candidate waits when the policy allows low only.
 fresh auto-medium type:bug size:small
-LINES=101 candidate src/Catalog.API/CatalogApi.cs
+LINES=101 candidate app/js/catalog.js
 reviewed auto-medium
 run_gate
 [ "$code" = 3 ] || fail "medium risk, policy low: the gate exited $code, expected 3: $output"
@@ -232,7 +232,7 @@ run_gate "$work/medium.yml"
 
 # The gate refuses an auto-merge policy it cannot use, and changes nothing.
 fresh auto-refused type:bug size:small
-candidate src/Catalog.API/CatalogApi.cs
+candidate app/js/catalog.js
 reviewed auto-refused
 before=$(tracker show 1)
 for rules in 'auto-merge: bug/small\nauto-merge-risk: high' 'auto-merge: bug/small, feature/small' 'auto-merge: bug' 'auto-merge: bug/small\nauto-merge-risk: any' 'auto-merge-risk: low'; do

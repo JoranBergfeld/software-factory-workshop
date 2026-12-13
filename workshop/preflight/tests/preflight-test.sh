@@ -182,9 +182,9 @@ ws_shim "$stubs"
 mkdir -p "$work/github-setup"
 write_both "$work/no-preflight" 'exit 0'
 SETUP_ROOT="$work/github-setup" SETUP_PREFLIGHT="$work/no-preflight.sh" \
-  ws_run workshop/setup/setup.sh --tracker github --repository contoso/eshop > /dev/null
+  ws_run workshop/setup/setup.sh --tracker github --repository contoso/shop > /dev/null
 github_config="$work/github-setup/workshop/config.yml"
-issue='{"number": 3, "html_url": "https://github.com/contoso/eshop/issues/3", "labels": []}'
+issue='{"number": 3, "html_url": "https://github.com/contoso/shop/issues/3", "labels": []}'
 run_tracker_check() {
   mkdir -p "$work/state/github"
   printf '%s\n' "$issue" > "$work/state/github/3.json"

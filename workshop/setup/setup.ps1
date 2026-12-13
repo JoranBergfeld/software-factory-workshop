@@ -110,7 +110,7 @@ switch ($tracker) {
   }
   'jira' {
     if ($site -cnotmatch '^[a-z0-9-]+\.atlassian\.net\z') { Stop-Setup "a Jira Cloud site is written <name>.atlassian.net: $site" }
-    if ($project -cnotmatch '^[A-Z][A-Z0-9_]+\z') { Stop-Setup "a Jira project key is capital letters and digits, such as ESHOP: $project" }
+    if ($project -cnotmatch '^[A-Z][A-Z0-9_]+\z') { Stop-Setup "a Jira project key is capital letters and digits, such as SHOP: $project" }
   }
 }
 

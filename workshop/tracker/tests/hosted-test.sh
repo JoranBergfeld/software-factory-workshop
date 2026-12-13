@@ -37,9 +37,9 @@ tracker() { ws_run workshop/tracker/tracker.sh "$@"; }
 use_tracker() {
   local name=$1 answers=()
   case "$name" in
-    github) answers=(--repository contoso/eshop) ;;
-    azure-devops) answers=(--organization contoso --project eShop) ;;
-    jira) answers=(--site contoso.atlassian.net --project ESHOP) ;;
+    github) answers=(--repository contoso/shop) ;;
+    azure-devops) answers=(--organization contoso --project Shop) ;;
+    jira) answers=(--site contoso.atlassian.net --project SHOP) ;;
   esac
   mkdir -p "$work/setup-$name"
   SETUP_ROOT="$work/setup-$name" SETUP_PREFLIGHT="$work/preflight.sh" \
@@ -60,7 +60,7 @@ seed_ticket() {
     github)
       mkdir -p "$STAND_IN_STATE/github"
       jq -n --argjson n "$number" --argjson labels "$values" \
-        '{number: $n, html_url: "https://github.com/contoso/eshop/issues/\($n)", labels: [$labels[] | {name: .}]}' \
+        '{number: $n, html_url: "https://github.com/contoso/shop/issues/\($n)", labels: [$labels[] | {name: .}]}' \
         > "$STAND_IN_STATE/github/$number.json"
       ;;
     azure-devops)
@@ -71,8 +71,8 @@ seed_ticket() {
       ;;
     jira)
       mkdir -p "$STAND_IN_STATE/jira"
-      jq -n --argjson n "$number" --argjson labels "$values" '{key: "ESHOP-\($n)", fields: {labels: $labels}}' \
-        > "$STAND_IN_STATE/jira/ESHOP-$number.json"
+      jq -n --argjson n "$number" --argjson labels "$values" '{key: "SHOP-\($n)", fields: {labels: $labels}}' \
+        > "$STAND_IN_STATE/jira/SHOP-$number.json"
       ;;
   esac
 }
@@ -82,7 +82,7 @@ stored_labels() {
   case "$1" in
     github) jq -r '.labels[].name' "$STAND_IN_STATE/github/$2.json" ;;
     azure-devops) jq -r '.fields["System.Tags"] // "" | split("; ")[]' "$STAND_IN_STATE/azure-devops/$2.json" ;;
-    jira) jq -r '.fields.labels[]' "$STAND_IN_STATE/jira/ESHOP-$2.json" ;;
+    jira) jq -r '.fields.labels[]' "$STAND_IN_STATE/jira/SHOP-$2.json" ;;
   esac | tr -d '\r' | sort
 }
 
@@ -90,7 +90,7 @@ stored_comments() {
   case "$1" in
     github) cat "$STAND_IN_STATE/github/$2.comments" ;;
     azure-devops) cat "$STAND_IN_STATE/azure-devops/$2.comments" ;;
-    jira) cat "$STAND_IN_STATE/jira/ESHOP-$2.comments" ;;
+    jira) cat "$STAND_IN_STATE/jira/SHOP-$2.comments" ;;
   esac 2> /dev/null | tr -d '\r'
 }
 

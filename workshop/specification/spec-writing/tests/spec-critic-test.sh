@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the sample spec-critic agent without a model: what its file allows it to do,
 # and what its recorded critique does to a ticket when it is posted the way the
-# sample posts it. Also tests that the lane's names do not collide with eShop's.
+# sample posts it. Also tests that the lane's names do not collide with Shop's.
 # Run from anywhere: bash workshop/specification/spec-writing/tests/spec-critic-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 
@@ -62,7 +62,7 @@ for line in "ADR: needed" "Glossary: price band"; do
   grep -q -F "$line" "$recorded" || fail "the recorded critique has no line '$line'"
 done
 
-# The lane's agent and template names do not collide with anything eShop ships: its
+# The lane's agent and template names do not collide with anything Shop ships: its
 # skills under .github/skills/, and any file outside workshop/. The participant's
 # activated copy, .github/agents/spec-critic.agent.md, is not a collision.
 for name in spec-critic spec-template; do

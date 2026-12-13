@@ -123,10 +123,10 @@ ws_run "$gate" 1 "$work/prose.txt" > /dev/null 2>&1
 
 # RISK_WORDS names another list. A list with a line that is not a plain word is refused.
 fresh list "$triage/seed/1-clear-bug.md"
-printf '# a test list\nnegative\n' > "$work/words.txt"
+printf '# a test list\nlowercase\n' > "$work/words.txt"
 cp "$recorded/clear-bug.json" "$work/list.json"
 output=$(RISK_WORDS="$work/words.txt" ws_run "$override" 1 "$work/list.json" 2>&1)
-case "$output" in *"(risk word: negative)"*) ;; *) fail "RISK_WORDS: the override printed '$output'" ;; esac
+case "$output" in *"(risk word: lowercase)"*) ;; *) fail "RISK_WORDS: the override printed '$output'" ;; esac
 printf 'pay.*\n' > "$work/bad-words.txt"
 cp "$recorded/clear-bug.json" "$work/bad.json"
 RISK_WORDS="$work/bad-words.txt" ws_run "$override" 1 "$work/bad.json" > /dev/null 2>&1
@@ -157,8 +157,8 @@ fi
 # The seeded duplicate reports the clear bug again in other words. With the three
 # triage seeds imported first, it is ticket 4. The recorded output of the sample agent
 # holds it on needs-info and asks the reporter whether it is ticket 1.
-fresh duplicate "$triage"/seed/[0-9]-*.md "$extra/duplicate-catalog-paging.md"
-[ "$(tracker show 4 | sed -n 's/^title: //p')" = "Catalog page shows an error when I go back past the first page" ] ||
+fresh duplicate "$triage"/seed/[0-9]-*.md "$extra/duplicate-search.md"
+[ "$(tracker show 4 | sed -n 's/^title: //p')" = "Goggles disappear when I type alpine" ] ||
   fail "duplicate: ticket 4 is not the seeded duplicate"
 ws_run "$gate" 1 "$recorded/clear-bug.json" > /dev/null 2>&1
 output=$(ws_run "$gate" 4 "$recorded/duplicate-of-1.json" 2>&1)

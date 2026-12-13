@@ -3,18 +3,8 @@
 # The checks runner runs it in a checkout of the candidate's revision, with
 # CANDIDATE_BASE set. See workshop/review/review/README.md.
 #
-# It runs the tests with the test platform's built-in coverage, written as Cobertura,
-# and gives the Cobertura files to diff-cover. diff-cover compares the candidate's
-# revision with its base, a commit in the local repository, so no git remote is needed.
-# The check passes when the share of changed and added lines that a test exercises
-# reaches the threshold in workshop/review/coverage.yml.
-#
-# The threshold is read from the base, the target branch's side, and never from the
-# candidate. A candidate that changes the threshold file fails: a person owns it.
-#
-# REVIEW_COVERAGE_COMMAND replaces the coverage run. Here it is a bash command. It runs
-# with COVERAGE_DIR set and must write one or more *.cobertura.xml files under that
-# folder. coverage.ps1 is the PowerShell version.
+# Node writes LCOV. Test fixtures can also supply Cobertura through REVIEW_COVERAGE_COMMAND.
+# Read the threshold from the base. A candidate may never change it.
 
 set -u
 config=workshop/review/coverage.yml
@@ -38,7 +28,7 @@ command -v diff-cover > /dev/null || {
 COVERAGE_DIR=$(mktemp -d)
 export COVERAGE_DIR
 trap 'rm -rf "$COVERAGE_DIR"' EXIT
-command=${REVIEW_COVERAGE_COMMAND:-'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=/dev/stdout --test-reporter-destination="$COVERAGE_DIR/lcov.info" app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js'}
+command=${REVIEW_COVERAGE_COMMAND:-'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination="$COVERAGE_DIR/lcov.info" app/js/*.test.js'}
 if [ -z "${REVIEW_COVERAGE_COMMAND:-}" ] && ! command -v node > /dev/null; then
   echo "The coverage check needs node, and node is not installed."
   exit 1
@@ -49,7 +39,7 @@ bash -c "$command" || { echo "The coverage run failed."; exit 1; }
 reports=()
 while IFS= read -r report; do reports+=("$report"); done < <(find "$COVERAGE_DIR" \( -name '*.cobertura.xml' -o -name 'lcov.info' \) -type f | sort)
 if [ "${#reports[@]}" -eq 0 ]; then
-  echo "The coverage run wrote no Cobertura file under its results folder."
+  echo "The coverage run wrote no Cobertura or LCOV file under its results folder."
   exit 1
 fi
 

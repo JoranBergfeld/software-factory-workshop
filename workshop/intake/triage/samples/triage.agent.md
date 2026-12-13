@@ -12,7 +12,7 @@ Decide three things:
 
 1. The type. `bug` when something that exists behaves wrongly, `feature` when the ticket asks for behaviour that does not exist, `chore` when it changes the code without changing what a user sees.
 2. Whether the ticket is clear. It is `clear` when a developer could act on it as written: it says what should change and how someone would check the result. Otherwise it is `needs-info`, and you write one question for the reporter that, once answered, makes it clear.
-3. Whether it is cross-cutting. It is when the change reaches beyond one service of eShop or touches code that every service shares, such as `src/eShop.ServiceDefaults` or the event bus.
+3. Mark crossCutting true when more than one shop capability changes, such as catalog and checkout. A catalog control and its tests count as one.
 
 Do not decide priority. A person sets it.
 

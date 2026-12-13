@@ -27,7 +27,7 @@ path=$(bash "$tracker" path "$ticket") || exit 2
 # template keeps its guidance. Prints nothing when the ticket has no spec.
 spec=$(tr -d '\r' < "$path" | awk '
   /^## / { inside = ($0 == "## Spec"); next }
-  inside' | sed -e ':a' -e '/<!--/ { /-->/! { N; ba; }; s/<!--.*-->//g; }')
+  inside' | sed -f "$here/strip-comments.sed")
 
 # Prints the body of one "### " section of the spec. Exit 1 when there is no such heading.
 section() {

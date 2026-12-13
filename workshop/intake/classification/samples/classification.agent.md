@@ -8,13 +8,13 @@ You classify one ticket from the local Markdown tracker in `workshop/tracker/tic
 
 Only classify a ticket whose labels include `ready-for-classification` and not `escalate to human`. If they do not, write nothing and tell the person the ticket is not ready for classification. A ticket on `needs-info` waits on its reporter.
 
-Read the ticket and its labels. Triage has already set `type:<type>`, and `cross-cutting` when the change reaches beyond one service. Read the code the ticket points to when that helps you judge how much changes.
+Read the ticket and its labels. Triage has already set `type:<type>`, and `cross-cutting` when the change reaches beyond one shop capability. Read the code the ticket points to when that helps you judge how much changes.
 
-Read the team's planning-poker examples in `workshop/intake/classification/seed/planning-poker.md`. Find the examples most like this ticket: the same type, the same services, the same kind of change.
+Read the team's planning-poker examples in `workshop/intake/classification/seed/planning-poker.md`. Find the examples most like this ticket: the same type, the same shop features, the same kind of change.
 
 Decide three things:
 
-1. The size: `small`, `medium` or `large`. It is a prediction of the effort, in the sizes the team used for its examples. A change to a contract between services, or to code every service shares, is rarely small.
+1. The size: `small`, `medium` or `large`. It is a prediction of the effort, in the sizes the team used for its examples. A change to shared storage or pricing, is rarely small.
 2. Whether the acceptance criteria are clear: could a person or a test check that the work is done from what the ticket says? If not, they are `unclear`, and Specification writes them into the ticket.
 3. The route. `build` when the size is `small`, the ticket does not have `cross-cutting` and its acceptance criteria are clear. `spec` for every other ticket, whatever its size.
 

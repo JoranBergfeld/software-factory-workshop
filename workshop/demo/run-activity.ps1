@@ -59,14 +59,6 @@ $mergePolicy = if ($env:DEMO_MERGE_POLICY) { $env:DEMO_MERGE_POLICY } else { "$h
 $buildPolicy = if ($env:DEMO_BUILD_POLICY) { $env:DEMO_BUILD_POLICY } else { "$here/policy/build-policy.yml" }
 $deployPolicy = if ($env:DEMO_DEPLOY_POLICY) { $env:DEMO_DEPLOY_POLICY } else { "$here/policy/deploy-policy.yml" }
 
-# What the demonstration rolls out: the Catalog API, which the prepared issue changes,
-# probed with the request its acceptance criteria name. DEPLOY_PROBE names the bash
-# version; the PowerShell versions of the Deploy samples run the .ps1 beside it.
-if (-not $env:DEPLOY_APP) { $env:DEPLOY_APP = 'catalog-api' }
-if (-not $env:DEPLOY_PROBE) { $env:DEPLOY_PROBE = 'workshop/demo/catalog-probe.sh' }
-$deployProject = 'src/Catalog.API/Catalog.API.csproj'
-
-# ---------------------------------------------------------------------------
 # Files and text.
 
 function Read-Text([string]$Path) {
@@ -364,6 +356,10 @@ function Invoke-Mirror {
     }
   }
 
+  if ($activity -eq 'review') {
+    $tip = Invoke-Git -Arguments @('-C', $repo, 'rev-parse', "candidate/$script:issue")
+    if ((Get-Trimmed $tip.Output) -cne (Get-Value $pr 'headRefOid')) { exit 1 }
+  }
   Write-Text "$work/eligible" "yes`n"
   Write-Line "issue ${script:issue}: $reason"
 }
@@ -590,101 +586,18 @@ function Invoke-DecideReview {
   return 0
 }
 
-# Deploy: the accepted revision is the one in the merge check's last provenance block
-# with decision: ready-for-deploy. It is built and deployed as a new revision of the
-# Catalog API with no traffic, and the rollout command takes it through the steps in
-# the deploy policy, under the grants there. A revision that exists is not deployed
-# again: the rollout goes on from its exposure, as the rollout command does after a hold.
 function Invoke-DecideDeploy {
-  $decision = "check the accepted revision and the environment, then replace ``escalate to human`` with ``ready-for-deploy`` to run the rollout again, or roll out by hand with the Deploy lab's commands."
-  $accepted = ''
-  $inside = $false
-  $revision = ''
-  $decided = ''
-  foreach ($line in @(Get-Comments (Get-Ticket))) {
-    if ($line -ceq '```provenance') { $inside = $true; $revision = ''; $decided = ''; continue }
-    if ($inside -and $line -ceq '```') {
-      $inside = $false
-      if ($decided -ceq 'ready-for-deploy') { $accepted = $revision }
-      continue
-    }
-    if ($inside -and $line.StartsWith('revision: ', [StringComparison]::Ordinal)) { $revision = $line.Substring(10) }
-    if ($inside -and $line.StartsWith('decision: ', [StringComparison]::Ordinal)) { $decided = $line.Substring(10) }
-  }
-  if ($accepted -cnotmatch '\A[0-9a-f]{40}\z') {
-    Invoke-Escalate deployment ready-for-deploy "the issue names no accepted revision: no comment holds a provenance block with ``decision: ready-for-deploy`` and a full commit id." `
-      "the workflow read the issue's comments and deployed nothing." $decision
+  $limit = Invoke-Script "$root/workshop/escalation/limit.ps1" @('deploy') -Capture
+  if ($limit.Code -ne 0) { return 1 }
+  $result = Invoke-Program -Program node -Arguments @("$root/workshop/deploy/release.mjs", 'ticket', (Get-Ticket), (Get-Trimmed $limit.Output)) -Capture
+  if ($result.Code -ne 0) {
+    Invoke-Escalate deployment ready-for-deploy 'Release verification failed.' 'Checked the accepted shop and preview within the deploy retry limit.' 'Inspect the run and restore ready-for-deploy after correcting the release.'
     return 0
   }
-  if ((Invoke-Program -Program git -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', $accepted, 'main') -Silent -NoErrors).Code -ne 0) {
-    Invoke-Escalate deployment ready-for-deploy "the accepted revision ``$accepted`` is not on ``main``." `
-      "the workflow looked for it in the history of ``main`` and deployed nothing." $decision
-    return 0
-  }
-
-  # The first value of a rule of the deploy policy, without spaces.
-  $policyLines = @(Get-Lines (Read-Text $deployPolicy))
-  $ruleOf = {
-    param([string]$Key)
-    foreach ($line in $policyLines) {
-      $match = [regex]::Match($line, "^${Key}:\s*([^#]*)")
-      if ($match.Success) { return $match.Groups[1].Value.Replace(' ', '') }
-    }
-    ''
-  }
-  $grants = & $ruleOf 'grants'
-  $steps = & $ruleOf 'steps'
-  $settle = if ($env:DEMO_ROLLOUT_SETTLE) { $env:DEMO_ROLLOUT_SETTLE } else { '120' }
-  $scope = @('--resource-group', $(if ($env:AZURE_RESOURCE_GROUP) { $env:AZURE_RESOURCE_GROUP } else { 'rg-software-factory-workshop' }))
-  if ($env:AZURE_SUBSCRIPTION_ID) { $scope += @('--subscription', $env:AZURE_SUBSCRIPTION_ID) }
-
-  $suffix = "t$issue-$(Get-Short $accepted)"
-  $name = "$($env:DEPLOY_APP)--$suffix"
-  $shown = Invoke-Tool az (@('containerapp', 'revision', 'show', '--name', $env:DEPLOY_APP, '--revision', $name) + $scope +
-    @('--query', 'properties.active', '--output', 'tsv')) -Capture -NoErrors
-  $active = (Get-Trimmed $shown.Output).Replace("`r", '')
-  if ($active -ne '') {
-    if ($active -cin 'true', 'True') {
-      Write-Line "issue ${issue}: $name exists; the rollout goes on from its exposure"
-    } else {
-      Write-Line "issue ${issue}: $name was rolled back by an earlier run and is not deployed again. The change needs a new accepted revision."
-      return 0
-    }
-  } else {
-    $limit = Invoke-Script "$root/workshop/escalation/limit.ps1" @('deploy') -Capture -ErrorFile "$work/limit.err"
-    $retries = 0
-    if ($limit.Code -eq 0 -and (Get-Trimmed $limit.Output) -match '\A[0-9]+\z') { $retries = [int](Get-Trimmed $limit.Output) }
-    $tries = 0
-    $saved = $env:DEPLOY_REPOSITORY
-    $env:DEPLOY_REPOSITORY = $repo
-    while ($true) {
-      $tries++
-      $deployed = Invoke-Script "$root/workshop/deploy/deployment/samples/deploy-revision.ps1" (@('deploy',
-          '--suffix', $suffix, '--source', $accepted, '--project', $deployProject) + $scope) -Merge
-      $output = Get-Trimmed $deployed.Output
-      if ($deployed.Code -eq 0) { break }
-      if ($tries -gt $retries) {
-        $env:DEPLOY_REPOSITORY = $saved
-        Write-Line $output
-        $lastLine = @(Get-Lines $output) | Select-Object -Last 1
-        Invoke-Escalate deployment ready-for-deploy "the deployment of ``$accepted`` as $name failed: $lastLine" `
-          "``deploy-revision.sh deploy --suffix $suffix --source $accepted``, $tries times, as Deploy's limit in ``workshop/escalation/limits.yml`` allows. No traffic moved." $decision
-        return 0
-      }
-    }
-    $env:DEPLOY_REPOSITORY = $saved
-    Write-Line $output
-    $lastLine = @(Get-Lines $output) | Select-Object -Last 1
-    $comment = "Deployed the accepted revision ``$accepted`` as ``$name``, with no traffic.`n`n" + '```' + "`n$lastLine`n" + '```' + "`n"
-    $null = Invoke-Script $tracker @('comment', $issue, 'deployment') -InputText $comment
-  }
-  $null = Invoke-Script $tracker @('comment', $issue, 'deployment') -InputText ("Rollout of ``$name`` in steps of $($steps.Replace(',', ', '))%, under the standing grants ``$grants`` in ``workshop/demo/policy/deploy-policy.yml``. No person approves a traffic change. Missing or inconclusive evidence holds.`n")
-
-  $rollout = Invoke-Script "$root/workshop/deploy/release-control/samples/rollout.ps1" (@('--ticket', $issue, '--revision', $name,
-      '--steps', $steps, '--auto', $grants, '--evidence-dir', $runs, '--settle', $settle) + $scope) -InputText ''
-  if ($rollout.Code -in 0, 1, 2, 3) { return 0 }
-  Write-ErrorLine 'run-activity: the rollout command did not run'
-  return 1
+  if ((Invoke-Script $tracker @('comment', $issue, 'deployment') -InputText $result.Output).Code -ne 0) { return 1 }
+  $kept = @(Get-Lines (Read-Text "$work/labels-before") | Where-Object { $_ -ne 'ready-for-deploy' })
+  if ((Invoke-Script $tracker (@('set-labels', $issue) + $kept)).Code -ne 0) { return 1 }
+  return (Invoke-Script $tracker @('close', $issue)).Code
 }
 
 # Sets a commit status on the pull request's head for each check the runner ran.

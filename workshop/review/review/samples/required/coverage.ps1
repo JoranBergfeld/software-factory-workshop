@@ -45,7 +45,7 @@ $env:COVERAGE_DIR = New-TemporaryPath
 $null = New-Item -ItemType Directory -Path $env:COVERAGE_DIR
 try {
   $command = if ($env:REVIEW_COVERAGE_COMMAND) { $env:REVIEW_COVERAGE_COMMAND } else {
-    'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=/dev/stdout --test-reporter-destination="$env:COVERAGE_DIR/lcov.info" app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js'
+    'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination="$env:COVERAGE_DIR/lcov.info" app/js/*.test.js'
   }
   if (-not $env:REVIEW_COVERAGE_COMMAND -and -not (Get-Command -Name node -ErrorAction Ignore)) {
     Write-Line 'The coverage check needs node, and node is not installed.'

@@ -4,7 +4,7 @@
 # Run from anywhere: bash workshop/build/implementation/tests/implementation-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test calls a model or runs dotnet. Each test works in a throwaway git repository
+# No test calls a model or runs Chromium. Each test works in a throwaway git repository
 # and a throwaway tickets folder.
 
 set -u
@@ -29,13 +29,13 @@ tracker() { bash workshop/tracker/tracker.sh "$@"; }
 fresh() {
   local name=$1
   export REVIEW_REPO="$work/$name/repo" TRACKER_DIR="$work/$name/tickets"
-  mkdir -p "$REVIEW_REPO/src" "$REVIEW_REPO/tests"
+  mkdir -p "$REVIEW_REPO/app/js" "$REVIEW_REPO/e2e"
   git -C "$REVIEW_REPO" init -q -b main
   git -C "$REVIEW_REPO" config core.autocrlf false
   git -C "$REVIEW_REPO" config user.email build-test@example.com
   git -C "$REVIEW_REPO" config user.name build-test
-  echo old > "$REVIEW_REPO/src/search"
-  echo old > "$REVIEW_REPO/tests/search-test"
+  echo old > "$REVIEW_REPO/app/js/catalog.js"
+  echo old > "$REVIEW_REPO/app/js/catalog.test.js"
   git -C "$REVIEW_REPO" add -A
   git -C "$REVIEW_REPO" commit -q -m "main"
   tracker import "$seed" > /dev/null
@@ -74,12 +74,12 @@ handoff
 case "$output" in *"no candidate"*) ;; *) fail "handoff, no candidate: printed '$output'" ;; esac
 
 fresh no-tests
-candidate_changing src/search
+candidate_changing app/js/catalog.js
 before=$(tracker show 1)
 handoff
 [ "$code" = 1 ] || fail "handoff, candidate without tests: exited $code, expected 1: $output"
 [ "$(tracker show 1)" = "$before" ] || fail "handoff, candidate without tests: the ticket changed"
-case "$output" in *"tests/"*) ;; *) fail "handoff, candidate without tests: printed '$output'" ;; esac
+case "$output" in *"needs a shop test"*) ;; *) fail "handoff, candidate without tests: printed '$output'" ;; esac
 
 fresh empty-candidate
 git -C "$REVIEW_REPO" branch candidate/1 main
@@ -93,14 +93,14 @@ mkdir -p "$REVIEW_REPO/workshop/review"
 echo "diff-coverage: 100" > "$REVIEW_REPO/workshop/review/coverage.yml"
 git -C "$REVIEW_REPO" add -A
 git -C "$REVIEW_REPO" commit -q -m "the threshold"
-candidate_changing src/search tests/search-test workshop/review/coverage.yml
+candidate_changing app/js/catalog.js app/js/catalog.test.js workshop/review/coverage.yml
 handoff
 [ "$code" = 1 ] || fail "handoff, candidate that changes the threshold: exited $code, expected 1: $output"
 [ "$(labels)" = "ready-for-build|size:small|type:bug" ] || fail "handoff, candidate that changes the threshold: labels are '$(labels)'"
 case "$output" in *"workshop/review/coverage.yml"*) ;; *) fail "handoff, candidate that changes the threshold: printed '$output'" ;; esac
 
 fresh candidate
-candidate_changing src/search tests/search-test
+candidate_changing app/js/catalog.js app/js/catalog.test.js
 revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
 handoff
 [ "$code" = 0 ] || fail "handoff, candidate: exited $code, expected 0: $output"
@@ -120,13 +120,13 @@ handoff
 
 # --agent names the author of the handoff comment.
 fresh agent-name
-candidate_changing src/search tests/search-test
+candidate_changing app/js/catalog.js app/js/catalog.test.js
 handoff --agent my-builder
 tracker show 1 | grep -q '^### my-builder, ' || fail "handoff: --agent does not name the author of the comment"
 
 # An escalated ticket is not handed over.
 fresh escalated
-candidate_changing src/search tests/search-test
+candidate_changing app/js/catalog.js app/js/catalog.test.js
 tracker set-labels 1 "escalate to human" size:small type:bug
 handoff
 [ "$code" = 2 ] || fail "handoff, escalated ticket: exited $code, expected 2"

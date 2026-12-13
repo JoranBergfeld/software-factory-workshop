@@ -7,7 +7,7 @@
 # at spaces and run as it is.
 
 . (Join-Path $PSScriptRoot ../../../common.ps1)
-$command = if ($env:REVIEW_TESTS_COMMAND) { $env:REVIEW_TESTS_COMMAND } else { 'node --test app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js' }
+$command = if ($env:REVIEW_TESTS_COMMAND) { $env:REVIEW_TESTS_COMMAND } else { 'node --test app/js/*.test.js' }
 Write-Line "running: $command"
 $words = @($command -split '\s+' | Where-Object { $_ -ne '' })
 if (-not (Get-Command -Name $words[0] -ErrorAction Ignore)) {

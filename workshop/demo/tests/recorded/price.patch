@@ -1,0 +1,124 @@
+diff --git a/app/index.html b/app/index.html
+index 080119c..51ee386 100644
+--- a/app/index.html
++++ b/app/index.html
+@@ -17,6 +17,7 @@
+     <form class="filters" action="#" onsubmit="return false">
+       <label>Name <input id="search" type="search" autocomplete="off"></label>
+       <label>Max price <input id="max-price" type="number" min="0" step="1"></label>
++      <label>Order <select id="sort"><option value="default">Default</option><option value="asc">Price low to high</option><option value="desc">Price high to low</option></select></label>
+     </form>
+     <section id="catalog" aria-label="Catalog"></section>
+     <section id="basket" aria-label="Basket"></section>
+diff --git a/app/js/catalog.js b/app/js/catalog.js
+index bebec45..1c920f6 100644
+--- a/app/js/catalog.js
++++ b/app/js/catalog.js
+@@ -62,3 +62,9 @@ globalThis.Shop.filterByPrice = filterByPrice;
+ globalThis.Shop.inStock = inStock;
+ globalThis.Shop.searchHeading = searchHeading;
+ })();
++
++globalThis.Shop.sortByPrice = function (items, order) {
++  if (order !== "asc" && order !== "desc") return items.slice();
++  const sign = order === "asc" ? 1 : -1;
++  return items.slice().sort((a, b) => sign * (a.price - b.price) || a.id - b.id);
++};
+diff --git a/app/js/catalog.test.js b/app/js/catalog.test.js
+index 47c5f22..6810a76 100644
+--- a/app/js/catalog.test.js
++++ b/app/js/catalog.test.js
+@@ -28,3 +28,12 @@ test("the price filter applies the maximum and ignores the minimum", () => {
+ test("searchHeading escapes HTML", () => {
+   assert.equal(searchHeading("<b>"), "Results for &lt;b&gt;");
+ });
++
++test("price ties always use ascending ID and leave the input intact", () => {
++  const items = [{ id: 2, price: 4 }, { id: 1, price: 4 }, { id: 3, price: 1 }];
++  const ids = order => globalThis.Shop.sortByPrice(items, order).map(item => item.id);
++  assert.deepEqual(ids("asc"), [3, 1, 2]);
++  assert.deepEqual(ids("desc"), [1, 2, 3]);
++  assert.deepEqual(ids("default"), [2, 1, 3]);
++  assert.deepEqual(ids("bad"), [2, 1, 3]);
++});
+diff --git a/app/js/main.js b/app/js/main.js
+index 0cfdd07..c52af57 100644
+--- a/app/js/main.js
++++ b/app/js/main.js
+@@ -2,7 +2,24 @@
+ const { createBasket, filterByName, filterByPrice, products, searchHeading, draftOrder, visualFault, createOrderBook } = globalThis.Shop;
+ 
+ const basket = createBasket();
+-const orders = createOrderBook(globalThis.localStorage);
++const sort = document.querySelector("#sort");
++let storage;
++try {
++  const saved = localStorage.getItem("shop.sort");
++  if (saved === "asc" || saved === "desc") sort.value = saved;
++  storage = localStorage;
++} catch {
++  // Private windows can disable storage.
++}
++const orders = createOrderBook(storage);
++sort.addEventListener("change", () => {
++  try {
++    storage?.setItem("shop.sort", sort.value);
++  } catch {
++    // The selection still applies to this page.
++  }
++  renderCatalog();
++});
+ 
+ const catalogEl = document.querySelector("#catalog");
+ const basketEl = document.querySelector("#basket");
+@@ -25,7 +42,7 @@ function money(amount) {
+ function visibleProducts() {
+   const named = filterByName(products, searchEl.value.trim());
+   const max = maxPriceEl.value === "" ? null : Number(maxPriceEl.value);
+-  return filterByPrice(named, null, Number.isFinite(max) ? max : null);
++  return globalThis.Shop.sortByPrice(filterByPrice(named, null, Number.isFinite(max) ? max : null), sort.value);
+ }
+ 
+ function renderCatalog() {
+diff --git a/e2e/price.spec.ts b/e2e/price.spec.ts
+new file mode 100644
+index 0000000..308db8c
+--- /dev/null
++++ b/e2e/price.spec.ts
+@@ -0,0 +1,36 @@
++import { test, expect } from '@playwright/test';
++import { pathToFileURL } from 'node:url';
++
++for (const url of ['/', pathToFileURL('app/index.html').href]) {
++  test('sort catalog at ' + url, async ({page}) => {
++    await page.goto(url);
++    const first = page.locator('.product h3').first();
++    const sort = page.getByLabel('Order', {exact: true});
++    await expect(first).toHaveText('Alpine Fusion Goggles');
++    await sort.selectOption('asc');
++    await expect(first).toHaveText('Paper Trail Map');
++    await page.getByLabel('Max price').fill('20');
++    await sort.selectOption('desc');
++    await expect(first).toHaveText('Northwater Bottle');
++    await page.locator('#search').fill('Low');
++    await expect(first).toHaveText('Lowland Wool Socks');
++    await page.reload();
++    await expect(sort).toHaveValue('desc');
++    await expect(first).toHaveText('Ridge Line Tent');
++    await sort.selectOption('default');
++    await expect(first).toHaveText('Alpine Fusion Goggles');
++  });
++}
++
++test('invalid or blocked storage keeps sorting usable', async ({page}) => {
++  await page.goto('/');
++  await page.evaluate(() => localStorage.setItem('shop.sort', 'invalid'));
++  await page.reload();
++  await expect(page.locator('#sort')).toHaveValue('default');
++  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
++    get() { throw Error('disabled'); }
++  }));
++  await page.reload();
++  await page.locator('#sort').selectOption('asc');
++  await expect(page.locator('.product h3').first()).toHaveText('Paper Trail Map');
++});

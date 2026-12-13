@@ -17,8 +17,5 @@ review-findings: required
 approvals: 1
 
 # The demonstration's category is pre-authorized: it merges without approval when the
-# risk assessment finds its risk low or medium. The prepared change touches the Catalog
-# API, the web app and their tests, and can pass the 100 changed lines that keep a
-# change low, so medium is allowed. A change on a risk path is high and waits for a person.
 auto-merge: feature/medium
 auto-merge-risk: medium

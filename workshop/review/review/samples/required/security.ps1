@@ -36,7 +36,7 @@ try {
       exit 1
     }
     $command = '$codeql = if ($env:CODEQL) { $env:CODEQL } else { ''codeql'' }; ' +
-      '& $codeql database create $env:SCAN_DATABASE --language=javascript --build-mode=none --source-root app | Out-Null; ' +
+      '& $codeql database create $env:SCAN_DATABASE --language=javascript --build-mode=none --source-root . | Out-Null; ' +
       'if ($LASTEXITCODE -eq 0) { & $codeql database analyze $env:SCAN_DATABASE codeql/javascript-queries --format=sarif-latest --output=$env:SCAN_OUTPUT }'
   }
   Write-Line "running: $command"

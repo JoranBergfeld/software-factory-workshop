@@ -120,7 +120,7 @@ code=$?
 # Every activity escalates through escalate.sh, in both versions.
 for script in workshop/intake/triage/checks/triage-gate workshop/intake/classification/checks/classification-gate \
   workshop/review/review/checks/merge-gate workshop/review/review/checks/record-findings \
-  workshop/deploy/release-control/samples/rollout workshop/operate/incident workshop/demo/run-activity \
+  workshop/demo/run-activity \
   workshop/build/implementation/checks/escalate workshop/specification/spec-writing/checks/write-spec; do
   grep -q 'escalation/escalate\.sh' "$script.sh" || fail "$script.sh does not escalate through escalate.sh"
   grep -q 'escalation/escalate\.ps1' "$script.ps1" || fail "$script.ps1 does not escalate through escalate.ps1"

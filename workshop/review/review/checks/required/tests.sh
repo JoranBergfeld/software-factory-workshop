@@ -6,7 +6,7 @@
 # REVIEW_TESTS_COMMAND replaces the command. tests.ps1 is the PowerShell version.
 
 set -u
-command=${REVIEW_TESTS_COMMAND:-node --test app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js}
+command=${REVIEW_TESTS_COMMAND:-node --test app/js/*.test.js}
 echo "running: $command"
 tool=${command%% *}
 command -v "$tool" > /dev/null || { echo "The tests check needs $tool, and $tool is not installed or not on the PATH."; exit 127; }

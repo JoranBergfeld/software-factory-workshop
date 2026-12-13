@@ -38,7 +38,7 @@ command -v diff-cover > /dev/null || {
 COVERAGE_DIR=$(mktemp -d)
 export COVERAGE_DIR
 trap 'rm -rf "$COVERAGE_DIR"' EXIT
-command=${REVIEW_COVERAGE_COMMAND:-'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=/dev/stdout --test-reporter-destination="$COVERAGE_DIR/lcov.info" app/js/catalog.test.js app/js/basket.test.js app/js/checkout.test.js app/js/orders.test.js'}
+command=${REVIEW_COVERAGE_COMMAND:-'node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination="$COVERAGE_DIR/lcov.info" app/js/*.test.js'}
 if [ -z "${REVIEW_COVERAGE_COMMAND:-}" ] && ! command -v node > /dev/null; then
   echo "The coverage check needs node, and node is not installed."
   exit 1

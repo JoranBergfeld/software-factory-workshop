@@ -123,10 +123,10 @@ ws_run "$gate" 1 "$work/prose.txt" > /dev/null 2>&1
 
 # RISK_WORDS names another list. A list with a line that is not a plain word is refused.
 fresh list "$triage/seed/1-clear-bug.md"
-printf '# a test list\nnegative\n' > "$work/words.txt"
+printf '# a test list\nlowercase\n' > "$work/words.txt"
 cp "$recorded/clear-bug.json" "$work/list.json"
 output=$(RISK_WORDS="$work/words.txt" ws_run "$override" 1 "$work/list.json" 2>&1)
-case "$output" in *"(risk word: negative)"*) ;; *) fail "RISK_WORDS: the override printed '$output'" ;; esac
+case "$output" in *"(risk word: lowercase)"*) ;; *) fail "RISK_WORDS: the override printed '$output'" ;; esac
 printf 'pay.*\n' > "$work/bad-words.txt"
 cp "$recorded/clear-bug.json" "$work/bad.json"
 RISK_WORDS="$work/bad-words.txt" ws_run "$override" 1 "$work/bad.json" > /dev/null 2>&1

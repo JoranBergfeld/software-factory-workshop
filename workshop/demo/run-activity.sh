@@ -26,9 +26,7 @@
 #         lab's own commands decide on what the agents left: the schema check, the
 #         build-ready check and graduation, the handoff command, the findings check,
 #         the risk assessment and the merge check. For deployment it runs no agent: it
-#         builds the accepted revision that the merge check named, deploys it as a new
-#         revision of the catalog and runs the Deploy lab's rollout command under the
-#         grants in policy/deploy-policy.yml. Then it brings GitHub in line, in this
+#         verifies the accepted artifact. Then it updates GitHub in this
 #         order: the commit status of each check, the merge of the pull request, the
 #         spec in the issue body, one issue
 #         comment with what the commands wrote, the labels, and for implementation the
@@ -45,9 +43,7 @@
 # DEMO_RUNS_DIR is where agents write their output (default workshop/tracker/runs).
 # DEMO_WORK_DIR holds the state between the steps (default $RUNNER_TEMP/demo-<activity>-<number>).
 # DEMO_GRADUATION_POLICY, DEMO_MERGE_POLICY, DEMO_BUILD_POLICY and DEMO_DEPLOY_POLICY
-# replace the files in policy/. For deployment, az must be signed in; AZURE_RESOURCE_GROUP
-# and AZURE_SUBSCRIPTION_ID choose the environment, and DEMO_ROLLOUT_SETTLE replaces the
-# two minutes the evidence collector waits for Azure Monitor at each step.
+# replace the files in policy/.
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -92,12 +88,6 @@ export GRADUATION_POLICY="${DEMO_GRADUATION_POLICY:-$here/policy/graduation-poli
 merge_policy="${DEMO_MERGE_POLICY:-$here/policy/merge-policy.yml}"
 build_policy="${DEMO_BUILD_POLICY:-$here/policy/build-policy.yml}"
 deploy_policy="${DEMO_DEPLOY_POLICY:-$here/policy/deploy-policy.yml}"
-
-# What the demonstration rolls out: the catalog, which the prepared issue changes,
-# probed with the request its acceptance criteria name.
-export DEPLOY_APP="${DEPLOY_APP:-catalog-api}"
-export DEPLOY_PROBE="${DEPLOY_PROBE:-workshop/demo/catalog-probe.sh}"
-deploy_project=src/Catalog.API/Catalog.API.csproj
 
 # The issue the activity works on: the number given, or for review the one mirror found.
 issue=$number
@@ -224,6 +214,9 @@ mirror() {
     fi
   fi
 
+  if [ "$activity" = review ]; then
+    [ "$(git -C "$repo" rev-parse "candidate/$issue")" = "$(jq -r .headRefOid "$work/pr.json")" ] || exit 1
+  fi
   echo yes > "$work/eligible"
   echo "issue $issue: $reason"
 }
@@ -442,80 +435,21 @@ decide_review() {
   return 0
 }
 
-# Deploy: the accepted revision is the one in the merge check's last provenance block
-# with decision: ready-for-deploy. It is built and deployed as a new revision of the
-# catalog with no traffic, and the rollout command takes it through the steps in
-# the deploy policy, under the grants there. A revision that exists is not deployed
-# again: the rollout goes on from its exposure, as the rollout command does after a hold.
 decide_deploy() {
-  local decision="check the accepted revision and the environment, then replace \`escalate to human\` with \`ready-for-deploy\` to run the rollout again, or roll out by hand with the Deploy lab's commands."
-  local accepted
-  accepted=$(comments_of "$(ticket_path)" | awk '
-    /^```provenance$/ { inside = 1; revision = ""; decision = ""; next }
-    inside && /^```$/ { inside = 0; if (decision == "ready-for-deploy") last = revision; next }
-    inside && /^revision: / { revision = substr($0, 11) }
-    inside && /^decision: / { decision = substr($0, 11) }
-    END { print last }')
-  if ! printf '%s\n' "$accepted" | grep -q -x -E '[0-9a-f]{40}'; then
-    escalate deployment ready-for-deploy "the issue names no accepted revision: no comment holds a provenance block with \`decision: ready-for-deploy\` and a full commit id." \
-      "the workflow read the issue's comments and deployed nothing." "$decision"
-    return 0
-  fi
-  if ! git -C "$repo" merge-base --is-ancestor "$accepted" main 2> /dev/null; then
-    escalate deployment ready-for-deploy "the accepted revision \`$accepted\` is not on \`main\`." \
-      "the workflow looked for it in the history of \`main\` and deployed nothing." "$decision"
-    return 0
-  fi
-
-  local grants steps settle
-  grants=$(tr -d '\r' < "$deploy_policy" | sed -n -E 's/^grants:[[:space:]]*([^#]*).*/\1/p' | tr -d ' ' | head -1)
-  steps=$(tr -d '\r' < "$deploy_policy" | sed -n -E 's/^steps:[[:space:]]*([^#]*).*/\1/p' | tr -d ' ' | head -1)
-  settle=${DEMO_ROLLOUT_SETTLE:-120}
-  local scope=(--resource-group "${AZURE_RESOURCE_GROUP:-rg-software-factory-workshop}")
-  [ -z "${AZURE_SUBSCRIPTION_ID:-}" ] || scope+=(--subscription "$AZURE_SUBSCRIPTION_ID")
-
-  local suffix="t$issue-${accepted:0:7}"
-  local name="$DEPLOY_APP--$suffix" active
-  if active=$(az containerapp revision show --name "$DEPLOY_APP" --revision "$name" "${scope[@]}" \
-    --query properties.active --output tsv 2> /dev/null | tr -d '\r') && [ -n "$active" ]; then
-    case "$active" in
-      true | True) echo "issue $issue: $name exists; the rollout goes on from its exposure" ;;
-      *)
-        echo "issue $issue: $name was rolled back by an earlier run and is not deployed again. The change needs a new accepted revision."
-        return 0
-        ;;
-    esac
+  local retries output
+  retries=$(bash "$root/workshop/escalation/limit.sh" deploy) || return 1
+  if output=$(node "$root/workshop/deploy/release.mjs" ticket "$(ticket_path)" "$retries" 2>&1); then
+    printf '%s\n' "$output" | bash "$tracker" comment "$issue" deployment || return 1
+    local kept=() label
+    while IFS= read -r label; do
+      [ "$label" = ready-for-deploy ] || kept+=("$label")
+    done < "$work/labels-before"
+    bash "$tracker" set-labels "$issue" "${kept[@]}" || return 1
+    bash "$tracker" close "$issue"
   else
-    local retries tries=0 output
-    retries=$(bash "$root/workshop/escalation/limit.sh" deploy 2> /dev/null) || retries=0
-    while :; do
-      tries=$((tries + 1))
-      output=$(DEPLOY_REPOSITORY="$repo" bash "$root/workshop/deploy/deployment/samples/deploy-revision.sh" deploy \
-        --suffix "$suffix" --source "$accepted" --project "$deploy_project" "${scope[@]}" 2>&1) && break
-      if [ "$tries" -gt "$retries" ]; then
-        printf '%s\n' "$output"
-        escalate deployment ready-for-deploy "the deployment of \`$accepted\` as $name failed: $(printf '%s\n' "$output" | tail -n 1)" \
-          "\`deploy-revision.sh deploy --suffix $suffix --source $accepted\`, $tries times, as Deploy's limit in \`workshop/escalation/limits.yml\` allows. No traffic moved." "$decision"
-        return 0
-      fi
-    done
     printf '%s\n' "$output"
-    {
-      printf 'Deployed the accepted revision `%s` as `%s`, with no traffic.\n\n' "$accepted" "$name"
-      echo '```'
-      printf '%s\n' "$output" | tail -n 1
-      echo '```'
-    } | bash "$tracker" comment "$issue" deployment
+    escalate deployment ready-for-deploy "release verification failed." "Checked the accepted shop and preview within the deploy retry limit." "Inspect the run and restore ready-for-deploy after correcting the release."
   fi
-  printf 'Rollout of `%s` in steps of %s%%, under the standing grants `%s` in `workshop/demo/policy/deploy-policy.yml`. No person approves a traffic change. Missing or inconclusive evidence holds.\n' \
-    "$name" "$(printf '%s' "$steps" | sed 's/,/, /g')" "$grants" | bash "$tracker" comment "$issue" deployment
-
-  bash "$root/workshop/deploy/release-control/samples/rollout.sh" --ticket "$issue" --revision "$name" \
-    --steps "$steps" --auto "$grants" --evidence-dir "$runs" --settle "$settle" "${scope[@]}" < /dev/null
-  case $? in
-    0 | 1 | 2 | 3) return 0 ;;
-    *) echo "run-activity: the rollout command did not run" >&2; return 1 ;;
-  esac
 }
 
 # Sets a commit status on the pull request's head for each check the runner ran.

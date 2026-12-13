@@ -1,16 +1,3 @@
-# The spec-writing activity of Specification, for the instructor demonstration.
-# Starts when an issue gets ready-for-spec, which the classification workflow sets.
-# Install it into the demo repository as .github/workflows/specification-spec-writing.yml.
-# It is not active in the workshop repository. See workshop/demo/README.md.
-#
-# to-spec drafts the spec and spec-critic critiques it. Graduation, with the
-# demonstration's policy in workshop/demo/policy/graduation-policy.yml, sets
-# ready-for-build when the category is pre-authorized and the draft passes the
-# build-ready check. Otherwise the issue escalates and a person approves.
-#
-# Issue text never reaches a command line. The runner reads the issue with gh and
-# writes it to a ticket file the agents read. Values reach the steps through env.
-
 name: "Specification: spec writing"
 
 on:
@@ -53,7 +40,7 @@ jobs:
 
       - name: Run to-spec and spec-critic with headless Copilot CLI
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_TOKEN }}
         run: bash workshop/demo/run-activity.sh agent spec-writing "$ISSUE"
 
       - name: Undo any change the agents made to files in the repository

@@ -23,10 +23,10 @@ maintainers=workshop/MAINTAINERS.md
 # The exempt scripts: the first cell of each row of the table under "These scripts have
 # no PowerShell version:", when it names one file.
 exempt=$(tr -d '\r' < "$maintainers" | awk '
-  $0 == "These scripts have no PowerShell version:" { table = 1; next }
+  $0 == "## Bash drivers" { table = 1; next }
   table && /^\|/ { print; rows = 1; next }
   rows { exit }' | sed -n -E 's/^\| `([^`*]+\.sh)` \|.*/\1/p')
-[ -n "$exempt" ] || fail "$maintainers lists no exempt script under 'These scripts have no PowerShell version:'"
+[ -n "$exempt" ] || fail "$maintainers lists no exempt script under '## Bash drivers'"
 
 # An exempt script that does not exist is a stale row.
 while IFS= read -r script; do

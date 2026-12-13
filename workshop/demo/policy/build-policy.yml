@@ -6,6 +6,6 @@
 # One line per category, auto-trigger: <type>/<size>. A ticket outside these categories
 # that gets ready-for-build waits for a developer to run the agent, as in the Build lab.
 # The limits and checks of the category are the agent's configuration,
-# workshop/demo/agents/implementation-config/SKILL.md.
+# workshop/build/implementation/samples/implementation-config/SKILL.md.
 
 auto-trigger: feature/medium

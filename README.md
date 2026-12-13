@@ -1,23 +1,21 @@
 # Software factory workshop
 
-In this hands-on workshop you use GitHub Copilot to build a software factory: the agent-assisted path a team runs from intake of work to operating it in production. You build it one lane at a time: the agents, skills, checks and policies that carry work through each lane. Then you play the trigger on seeded work and see what your machinery does. It works with any tracker and any git host, and the core needs only a local checkout.
+What happens after an agent writes code? Follow one shopper's request through the software development life cycle (SDLC). Then break checkout and watch the failure become the next ticket.
 
-## Where to start
+```mermaid
+flowchart LR
+  I[Intake] -->|medium feature| S[Specification]
+  S -->|testable criteria| B[Build]
+  B -->|candidate| T[Test]
+  T -->|evidence| R{Review}
+  R -->|findings| B
+  R -->|accepted commit| D[Deploy]
+  D -->|verified shop| O[Operate]
+  O -->|prevention ticket| I
+```
 
-1. Read [workshop/README.md](workshop/README.md). It says what the workshop is for, how to work through it, what to do before the first lab, and where each lab is.
-2. Open this repository in the dev container, or in Codespaces.
-3. Check that the container is ready for the labs with preflight. Every workshop script has a Bash and a PowerShell 7 version: run the one for your shell.
+[Start the local workshop](workshop/README.md) on macOS or Windows. No account or cloud deployment required.
 
-   ```bash
-   bash workshop/preflight/preflight.sh
-   ```
+To see the starting shop, open [app/index.html](app/index.html) from disk. Try `Alpine` and `alpine`. The search mismatch and ignored minimum price are exercises.
 
-   ```powershell
-   pwsh workshop/preflight/preflight.ps1
-   ```
-
-## What is in this repository
-
-The sample application is the shop in [app/](app/index.html): one HTML page, a stylesheet and JavaScript modules. Open `app/index.html` in a browser, or serve the folder with `node app/serve.mjs` and open `http://localhost:5045/`. Nothing in that path is compiled. Its licence is [LICENSE](LICENSE).
-
-The workshop's materials are in [workshop/](workshop/README.md). The words they use are defined in [GLOSSARY.md](GLOSSARY.md). If you change the materials, the repository layout, the shop and the tests are described in [workshop/MAINTAINERS.md](workshop/MAINTAINERS.md).
+[Instructor runbook](workshop/demo/README.md) · [Glossary](GLOSSARY.md) · [Maintainer checks](workshop/MAINTAINERS.md)

@@ -26,7 +26,7 @@ Customers can filter the catalog by price.
 
 ### Boundaries
 
-The catalog and the catalog page in the web app. Prices are grouped into price bands that marketing defines, stored in a new table in the catalog database. The catalog page shows one button per price band.
+The catalog and the catalog page in the web app. Prices are grouped into price bands that marketing defines, stored in browser storage. The catalog page shows one button per price band.
 
 ### Acceptance criteria
 

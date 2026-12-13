@@ -36,7 +36,7 @@ fresh() {
   local name=$1
   shift
   export REVIEW_REPO="$work/$name/repo" TRACKER_DIR="$work/$name/tickets"
-  mkdir -p "$REVIEW_REPO/$(dirname "$risk_paths")" "$REVIEW_REPO/app/js" "$REVIEW_REPO/app/js"
+  mkdir -p "$REVIEW_REPO/$(dirname "$risk_paths")" "$REVIEW_REPO/app/js"
   git -C "$REVIEW_REPO" init -q -b main
   git -C "$REVIEW_REPO" config core.autocrlf false
   git -C "$REVIEW_REPO" config user.email risk-test@example.com
@@ -45,7 +45,7 @@ fresh() {
   printf '%s\n' 'grep -q -x ok status || { echo "status says $(cat status), expected ok"; exit 1; }' > "$REVIEW_REPO/run-tests.sh"
   tr -d '\r' < "$risk_paths" > "$REVIEW_REPO/$risk_paths"
   echo "catalog" > "$REVIEW_REPO/app/js/catalog.js"
-  echo "identity" > "$REVIEW_REPO/app/js/checkout.js"
+  echo "checkout" > "$REVIEW_REPO/app/js/checkout.js"
   git -C "$REVIEW_REPO" add -A
   git -C "$REVIEW_REPO" commit -q -m "main"
   tracker import "$review/seed/clean-change.md" > /dev/null
@@ -81,7 +81,7 @@ risk_block() {
 # The risk assessment.
 
 # A change to a listed risk path is high, whatever its size.
-fresh identity type:bug size:small
+fresh checkout type:bug size:small
 candidate app/js/checkout.js
 revision=$(git -C "$REVIEW_REPO" rev-parse candidate/1)
 assess

@@ -257,13 +257,12 @@ fresh_repo() {
   git -C "$REVIEW_REPO" config core.autocrlf false
   git -C "$REVIEW_REPO" config user.email lanes-test@example.com
   git -C "$REVIEW_REPO" config user.name lanes-test
-  mkdir -p "$REVIEW_REPO/workshop/review/review/checks" "$REVIEW_REPO/app/js" \
-    "$REVIEW_REPO/app/js" "$REVIEW_REPO/app/js"
+  mkdir -p "$REVIEW_REPO/workshop/review/review/checks" "$REVIEW_REPO/app/js"
   echo ok > "$REVIEW_REPO/status"
   printf '%s\n' '[ "$(cat status)" = ok ] || { echo "status says $(cat status), expected ok"; exit 1; }' > "$REVIEW_REPO/run-tests.sh"
   tr -d '\r' < workshop/review/review/checks/risk-paths.txt > "$REVIEW_REPO/workshop/review/review/checks/risk-paths.txt"
   echo catalog > "$REVIEW_REPO/app/js/catalog.js"
-  echo identity > "$REVIEW_REPO/app/js/checkout.js"
+  echo checkout > "$REVIEW_REPO/app/js/checkout.js"
   echo test > "$REVIEW_REPO/app/js/catalog.test.js"
   git -C "$REVIEW_REPO" add -A
   git -C "$REVIEW_REPO" commit -q -m main

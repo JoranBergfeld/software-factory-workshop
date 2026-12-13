@@ -91,4 +91,3 @@ A vague authority cannot be looked up: "experts say", "industry reports". Name t
 
 ## Older files
 
-The glossary, the other files in this folder and the reports in [docs/research](../research/) were written before these rules, and some of their text breaks them. Do not take that text as a model. Text you add to those files follows the rules.

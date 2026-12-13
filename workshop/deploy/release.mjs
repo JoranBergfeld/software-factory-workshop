@@ -99,18 +99,38 @@ export async function promote(head, url) {
   save('verified.json', release);
 }
 
+function accepted(ticket) {
+  const comments = fs.readFileSync(ticket, 'utf8').replaceAll('\r', '').split('\n## Comments\n').at(-1);
+  const review = [...comments.matchAll(/^```provenance\nactivity: review\n([\s\S]*?)^```$/gm)].at(-1)?.[1];
+  assert(review && /^decision: ready-for-deploy$/m.test(review), 'No accepted review');
+  const head = /^revision: ([a-f0-9]{40})$/m.exec(review)?.[1];
+  assert(head, 'Missing candidate');
+  return head;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [, , action, head] = process.argv;
+  const [, , action, input, retries = '0'] = process.argv;
   const mode = process.env.FACTORY_MODE || 'local';
   assert(['local', 'azure'].includes(mode));
-  if (action === 'deploy' && mode === 'local') {
-    await preview(head);
-    await promote(head);
+  const head = ['ticket', 'accepted'].includes(action) ? accepted(input) : input;
+  if (action === 'accepted') {
+    console.log(head);
+  } else if (['ticket', 'deploy'].includes(action)) {
+    assert(/^\d+$/.test(retries));
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if (mode === 'local') await preview(head);
+        else assert(process.env.PRODUCTION_URL, 'No SWA production deployment');
+        await promote(head, mode === 'azure' ? process.env.PRODUCTION_URL : undefined);
+        console.log('Verified release', head, tree(head));
+        break;
+      } catch (error) {
+        if (attempt >= Number(retries)) throw error;
+      }
+    }
   } else if (mode === 'azure' && action === 'preview' && process.env.PREVIEW_URL) {
     await preview(head, process.env.PREVIEW_URL);
   } else if (mode === 'azure' && action === 'authorize') {
     authorize(head, true);
-  } else if (mode === 'azure' && action === 'deploy' && process.env.PRODUCTION_URL) {
-    await promote(head, process.env.PRODUCTION_URL);
   } else throw Error('Missing release inputs');
 }

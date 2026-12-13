@@ -28,7 +28,7 @@ $stdout = New-LineWriter ([Console]::OpenStandardOutput())
 
 # Runs a script with its standard output and standard error in files and returns its
 # exit code. Files and not pipes, so that a process the check leaves running, such as
-# the AppHost, cannot hold preflight up.
+# the shop, cannot hold preflight up.
 function Invoke-Logged([string]$Path, [string]$Out, [string]$Err) {
   $arguments = '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $Path + '"')
   $process = Start-Process -FilePath ([Environment]::ProcessPath) -ArgumentList $arguments -NoNewWindow -PassThru `

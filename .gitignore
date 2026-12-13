@@ -1,6 +1,4 @@
 node_modules/
-.shop-publish/
-.shop-publish.pid
 .env
 playwright-report/
 test-results/

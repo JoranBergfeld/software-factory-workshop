@@ -25,7 +25,7 @@ Read the code the ticket is about. The application is the shop in `app/`. Read t
 A decision belongs on the map when the work cannot be split into short specs until a person makes it, and two reasonable people could make it differently. Look for:
 
 - where the work crosses a service boundary, and which service owns the new behaviour;
-- a public API contract, an integration event or a table that changes, which needs an ADR;
+- a shared storage format that changes, which needs an ADR;
 - behaviour the ticket does not describe for a case it implies;
 - a choice between doing the work now and leaving part of it out.
 

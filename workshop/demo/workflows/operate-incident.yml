@@ -41,3 +41,4 @@ jobs:
         with:
           name: incident
           path: .factory/
+          include-hidden-files: true

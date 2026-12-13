@@ -8,8 +8,8 @@ Use a fresh Git clone, Node.js 24, Python with pipx, jq and Bash 5. Run commands
 
 | Platform | Terminal | Tools |
 | --- | --- | --- |
-| macOS | Terminal | With Homebrew, run `brew install git node@24 bash coreutils jq pipx`. Put Homebrew's Bash and Node on PATH with `export PATH="$(brew --prefix)/bin:$(brew --prefix node@24)/bin:$PATH"`. |
-| Windows | Git Bash from Git for Windows | Install Node.js 24, Python, pipx and jq. Use a short checkout path such as `C:\work\shop`. Open a new Git Bash after installation. |
+| macOS | Terminal | With Homebrew, run `brew install git node@24 bash coreutils jq pipx`. Put Homebrew's Bash, coreutils and Node on PATH with `export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix)/bin:$(brew --prefix node@24)/bin:$PATH"`. |
+| Windows | Git Bash from Git for Windows | Install Node.js 24, Python, pipx and jq. Use a short checkout path such as `C:\work\shop`. Install Python packages with pipx on PATH. Open a new Git Bash after installation. |
 
 ```bash
 pipx install diff-cover==12.0.0

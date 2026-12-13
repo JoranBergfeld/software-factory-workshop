@@ -72,21 +72,9 @@ done
 
 if command -v jq > /dev/null; then
   definition=.devcontainer/devcontainer.json
-  build_definition=.devcontainer/image/.devcontainer.json
-
-  # Opening the repository pulls the published image and builds nothing.
-  image=$(jq -r '.image // empty' "$definition")
-  [ -n "$image" ] || fail "$definition names no image"
-  jq -e 'has("build") | not' "$definition" > /dev/null || fail "$definition builds an image instead of pulling the published one"
-  published=$(sed -n 's/^ *IMAGE: *//p' .github/workflows/preflight.yml)
-  [ -n "$published" ] || fail "the preflight workflow sets no IMAGE"
-  [ "${image%:*}" = "$published" ] || fail "$definition uses ${image%:*}, and the workflow publishes $published"
-
-  # The workflow builds the image from the build definition, which uses the Dockerfile.
-  grep -q -F "configFile: $build_definition" .github/workflows/preflight.yml ||
-    fail "the preflight workflow does not build from $build_definition"
-  [ "$(jq -r '.build.dockerfile' "$build_definition")" = ../Dockerfile ] ||
-    fail "$build_definition does not build .devcontainer/Dockerfile"
+  jq -e '.build.dockerfile == "Dockerfile" and (.features | length > 0)' "$definition" > /dev/null ||
+    fail "the optional container must build locally with the workshop tools"
+  grep -q 'push: never' .github/workflows/preflight.yml || fail "preflight must not publish images"
 
   # Copilot CLI's sign-in lives in ~/.copilot, on a volume that outlives the container.
   jq -e '[.mounts[]? | select(test("type=volume") and test("target=/home/vscode/.copilot"))] | length == 1' "$definition" > /dev/null ||

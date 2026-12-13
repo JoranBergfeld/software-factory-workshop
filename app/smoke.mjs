@@ -2,7 +2,9 @@ import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
 
 export async function probe(url, screenshot) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({env: Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/(TOKEN|SECRET|PASSWORD)/i.test(key))
+  )});
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(8000);
@@ -18,7 +20,7 @@ export async function probe(url, screenshot) {
     const summary = (await page.locator('#order-summary').innerText()).trim();
     const blank = await page.locator('#checkout').getAttribute('data-fault') === 'blank';
     if (screenshot) await page.screenshot({path: screenshot, fullPage: true});
-    return {pass: !blank && !!summary && !errors.length, blank, summary, errors};
+    return {pass: !blank && summary.includes("Total $130,") && !errors.length, blank, summary, errors};
   } finally {
     await browser.close();
   }

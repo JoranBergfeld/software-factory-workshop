@@ -1,14 +1,26 @@
 {
   "name": "Software factory workshop",
-  "image": "ghcr.io/joranbergfeld/software-factory-workshop/devcontainer:latest",
   "mounts": [
     "source=workshop-copilot-${devcontainerId},target=/home/vscode/.copilot,type=volume"
   ],
   "hostRequirements": {
     "cpus": 4
   },
-  "forwardPorts": [5045],
+  "forwardPorts": [
+    5045
+  ],
   "portsAttributes": {
-    "5045": { "label": "Shop" }
+    "5045": {
+      "label": "Shop"
+    }
+  },
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/azure-cli:1": {},
+    "ghcr.io/devcontainers/features/copilot-cli:1": {}
   }
 }

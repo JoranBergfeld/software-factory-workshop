@@ -5,6 +5,10 @@ const diff = (...options) => execFileSync('git', ['diff', '--no-renames', '-z', 
   {cwd: repo, encoding: 'utf8'}).split('\0').filter(Boolean);
 
 for (const path of diff('--name-only')) {
+  if (process.env.DEMO_CATALOG_ONLY === '1' && path.startsWith('app/js/') &&
+      !/^app\/js\/(catalog(\.test)?|main)\.js$/.test(path)) {
+    throw Error('Outside the catalog: ' + path);
+  }
   if (!/^(app\/(index\.html|styles\.css|js\/[\w.-]+\.js)|e2e\/[\w.-]+\.spec\.ts)$/.test(path)) {
     console.error('Outside the shop and tests:', path);
     process.exit(1);

@@ -30,7 +30,7 @@ GRADUATION_POLICY=$demo/policy/graduation-policy.yml bash "$spec/graduate.sh" "$
 category=$(tracker labels "$id" | sed -n 's/^type://p')/$(tracker labels "$id" | sed -n 's/^size://p')
 grep -Fxq "auto-trigger: $category" "$demo/policy/build-policy.yml"
 bash workshop/review/candidate.sh create "$id" "$recorded/price.patch"
-bash workshop/build/implementation/checks/handoff.sh "$id"
+DEMO_CATALOG_ONLY=1 bash workshop/build/implementation/checks/handoff.sh "$id"
 head=$(git rev-parse "candidate/$id")
 
 cp "$review/samples/required/coverage.sh" "$review/checks/required/"
@@ -43,7 +43,11 @@ bash "$review/checks/merge-gate.sh" "$id" --policy "$demo/policy/merge-policy.ym
 grep -Fxq "auto-deploy: $category" "$demo/policy/deploy-policy.yml"
 bash workshop/escalation/eligible.sh "$id" deployment
 cd "$root"
-node workshop/deploy/release.mjs deploy "$head"
+if ! node workshop/deploy/release.mjs ticket "$(tracker path "$id")" "$(bash workshop/escalation/limit.sh deploy)"; then
+  printf '%s\n' 'What happened: Release verification failed.' 'What was tried: Preview and production checks.' 'Decision needed: Inspect the browser evidence.' |
+    bash workshop/escalation/escalate.sh "$id" ready-for-deploy deployment
+  exit 1
+fi
 tracker comment "$id" deployment <<< "Verified $head. See production-smoke.png."
 tracker set-labels "$id" "type:feature" "size:medium"
 tracker close "$id"

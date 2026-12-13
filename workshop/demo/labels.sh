@@ -19,11 +19,11 @@ ready-for-build|0e8a16|Starts Build
 ready-for-review|0e8a16|Starts Review
 ready-for-deploy|0e8a16|Starts Deploy
 escalate to human|b60205|Paused until a person replaces it with the trigger label
-cross-cutting|e99695|Reaches beyond one service
+cross-cutting|e99695|Reaches beyond one shop capability
 type:bug|d73a4a|Type set by triage
 type:feature|a2eeef|Type set by triage
 type:chore|cfd3d7|Type set by triage
-incident|b60205|An incident Operate opened from an alert
+incident|b60205|An incident Operate opened from a failed checkout probe
 ready-for-investigation|fef2c0|Incident: starts investigation
 rollback-proposed|fef2c0|Incident: the diagnosis check proposes a rollback
 rollback-approved|fef2c0|Incident: starts mitigation

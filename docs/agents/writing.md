@@ -90,4 +90,3 @@ A disclaimer about what the sources do or don't establish hedges and tells the r
 A vague authority cannot be looked up: "experts say", "industry reports". Name the source and link to it, or drop the claim.
 
 ## Older files
-

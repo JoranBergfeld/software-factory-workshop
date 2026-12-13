@@ -18,11 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
+      DEMO_CATALOG_ONLY: '1'
       ISSUE: ${{ github.event.issue.number }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Check out main
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0

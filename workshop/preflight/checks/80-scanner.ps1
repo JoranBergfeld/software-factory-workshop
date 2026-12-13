@@ -25,7 +25,7 @@ if (-not $version) {
   exit 1
 }
 if (-not (@(& codeql resolve qlpacks) -cmatch '^codeql/javascript-queries ')) {
-  $stdout.WriteLine("CodeQL $version has no codeql/javascript-queries pack: rebuild the container from the published image")
+  $stdout.WriteLine("CodeQL $version has no codeql/javascript-queries pack: install the JavaScript query pack")
   exit 1
 }
 $stdout.WriteLine("CodeQL $version has the codeql/javascript-queries pack")

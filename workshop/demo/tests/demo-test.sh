@@ -111,6 +111,13 @@ export ISSUE=7
 export FAKE_ISSUE="$work/issue.json"
 title=$(tr -d '\r\n' < "$demo/issue/title.txt")
 
+# Deployment cannot proceed without a review decision. It must not invoke a model.
+issue_json 7 "$title" "$demo/issue/body.md" ready-for-deploy type:feature size:medium > "$FAKE_ISSUE"
+run missing-acceptance deployment ""
+has "missing acceptance" "$calls" "[--add-label] [escalate to human]"
+lacks "missing acceptance" "$calls" "[close]"
+[ -z "$agent_calls" ] || fail "deployment ran an agent"
+
 # The prepared issue, created with needs-triage: triage moves it to
 # ready-for-classification with its type, after posting the provenance comment.
 issue_json 7 "$title" "$demo/issue/body.md" needs-triage > "$FAKE_ISSUE"

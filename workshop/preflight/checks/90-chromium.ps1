@@ -21,7 +21,7 @@ if (-not $browsers) { $browsers = Join-Path $HOME '.cache/ms-playwright' }
 $found = Get-ChildItem -LiteralPath $browsers -Filter 'chromium-*' -ErrorAction SilentlyContinue |
   Sort-Object Name | Select-Object -First 1
 if (-not $found) {
-  $stdout.WriteLine("no Chromium in ${browsers}: rebuild the container from the published image")
+  $stdout.WriteLine("no Chromium in ${browsers}: install Chromium with npx playwright install chromium")
   exit 1
 }
 $stdout.WriteLine("Chromium is in $(Join-Path $browsers $found.Name)")

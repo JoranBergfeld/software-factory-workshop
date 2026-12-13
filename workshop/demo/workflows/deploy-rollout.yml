@@ -65,10 +65,13 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           PRODUCTION_URL: ${{ steps.publish.outputs.static_web_app_url }}
           SWA_TOKEN: ${{ secrets.SWA_TOKEN }}
-        run: bash workshop/demo/run-activity.sh apply deployment "$ISSUE"
+        run: |
+          bash workshop/demo/run-activity.sh apply deployment "$ISSUE"
+          test -s .factory/verified.json
       - uses: actions/upload-artifact@v4
         if: success() && steps.mirror.outputs.eligible
         with:
           name: verified-shop
           path: .factory/
+          include-hidden-files: true
           if-no-files-found: error

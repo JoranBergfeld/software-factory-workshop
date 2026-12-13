@@ -29,7 +29,7 @@ The shared review instructions in `.github/instructions/review.instructions.md` 
 
    You should see both jobs on the pull request's Checks tab after the next push.
 
-2. Turn on code scanning with CodeQL. Choose the advanced setup in Settings, Code security, Code scanning, and commit the workflow it proposes with `build-mode: manual` for C# and a build step `dotnet build src/Catalog.API/Catalog.API.csproj`. The default setup scans C# without a build, and the [lane README](../README.md#the-security-scanner) records that a scan without a build of the whole repository finds nothing in the Catalog API.
+2. Turn on code scanning with CodeQL. Choose the advanced setup in Settings, Code security, Code scanning, and commit the workflow it proposes with `build-mode: manual` for C# and a build step `Node build src/Catalog.API/Catalog.API.csproj`. The default setup scans C# without a build, and the [lane README](../README.md#the-security-scanner) records that a scan without a build of the whole repository finds nothing in the catalog.
 
    You should see a `CodeQL` check on the next pull request, and its alerts under Security, Code scanning.
 
@@ -57,7 +57,7 @@ The shared review instructions in `.github/instructions/review.instructions.md` 
 
 6. Play the three seeded changes. Push each patch in `seed/` to a branch `candidate/<n>` and open a pull request into `main`. Label the clean change `type:bug` and `size:small`.
 
-   You should see the outcomes of the local lab: the clean change merges, the change with uncovered lines fails `coverage`, and the vulnerable change fails the CodeQL requirement with `cs/sql-injection`, gets a Copilot comment on the `FromSqlRaw` line, or both.
+   You should see the outcomes of the local lab: the clean change merges, the change with uncovered lines fails `coverage`, and the vulnerable change fails the CodeQL requirement with `js/xss`, gets a Copilot comment on the `FromSqlRaw` line, or both.
 
 7. Change a file on a risk path in a pull request labelled `type:bug` and `size:small`, for example a line in `src/Identity.API/Program.cs`.
 

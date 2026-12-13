@@ -96,7 +96,7 @@ Run every command from the repository root. Each step shows the bash command fir
    Get-Content -Raw workshop/specification/spec-writing/tests/recorded/out-of-stock-map.md | pwsh workshop/specification/spec-writing/checks/write-map.ps1 $r
    ```
 
-   The room sees `ticket <number>: Wayfinder map written, decisions #<a>, #<b>, #<c>`. The recorded map has three decisions: where checkout learns the stock, what happens to an item in the shopping bag that runs out, and whether the Catalog API's contract changes.
+   The room sees `ticket <number>: Wayfinder map written, decisions #<a>, #<b>, #<c>`. The recorded map has three decisions: where checkout learns the stock, what happens to an item in the shopping bag that runs out, and whether the catalog's contract changes.
 
 7. Show what the map did.
 

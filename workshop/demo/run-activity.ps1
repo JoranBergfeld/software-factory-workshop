@@ -59,7 +59,7 @@ $mergePolicy = if ($env:DEMO_MERGE_POLICY) { $env:DEMO_MERGE_POLICY } else { "$h
 $buildPolicy = if ($env:DEMO_BUILD_POLICY) { $env:DEMO_BUILD_POLICY } else { "$here/policy/build-policy.yml" }
 $deployPolicy = if ($env:DEMO_DEPLOY_POLICY) { $env:DEMO_DEPLOY_POLICY } else { "$here/policy/deploy-policy.yml" }
 
-# What the demonstration rolls out: the Catalog API, which the prepared issue changes,
+# What the demonstration rolls out: the catalog, which the prepared issue changes,
 # probed with the request its acceptance criteria name. DEPLOY_PROBE names the bash
 # version; the PowerShell versions of the Deploy samples run the .ps1 beside it.
 if (-not $env:DEPLOY_APP) { $env:DEPLOY_APP = 'catalog-api' }
@@ -592,7 +592,7 @@ function Invoke-DecideReview {
 
 # Deploy: the accepted revision is the one in the merge check's last provenance block
 # with decision: ready-for-deploy. It is built and deployed as a new revision of the
-# Catalog API with no traffic, and the rollout command takes it through the steps in
+# catalog with no traffic, and the rollout command takes it through the steps in
 # the deploy policy, under the grants there. A revision that exists is not deployed
 # again: the rollout goes on from its exposure, as the rollout command does after a hold.
 function Invoke-DecideDeploy {

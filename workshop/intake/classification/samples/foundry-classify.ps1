@@ -129,7 +129,7 @@ $ticketLabels = (Invoke-Workshop $tracker @('labels', $ticket)).Lines
 $labels = $ticketLabels -join ', '
 $crossCutting = $ticketLabels -ccontains 'cross-cutting'
 
-$instructions = 'You size one software ticket for a team that works on eShop, a .NET sample shop of several services. Compare the ticket with the team''s planning-poker examples: the same type, the same services, the same kind of change. Predict its size as small, medium or large, in the sizes the team used. A change to a contract between services, or to code every service shares, is rarely small. List the ids of the examples you compared with, and give one or two sentences on why, naming what changes. Do not decide priority or route.'
+$instructions = 'You size one software ticket for a team that works on a static JavaScript shop. Compare the ticket with the team''s planning-poker examples: the same type, the same services, the same kind of change. Predict its size as small, medium or large, in the sizes the team used. A change to a contract between services, or to code every service shares, is rarely small. List the ids of the examples you compared with, and give one or two sentences on why, naming what changes. Do not decide priority or route.'
 
 function Get-Request {
   $schema = [Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText($definition))['outputSchema'].DeepClone()

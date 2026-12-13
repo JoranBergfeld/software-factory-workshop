@@ -24,7 +24,7 @@ trap 'rm -rf "$work"' EXIT
 # A preflight stand-in that passes. It records whether the configuration existed when it ran.
 cat > "$work/preflight-pass.sh" <<'STUB'
 [ -f "$SETUP_ROOT/workshop/config.yml" ] && echo "config present" > "$SETUP_ROOT/preflight-saw"
-echo "PASS dotnet: .NET SDK 11.0.101"
+echo "PASS node: v24.0.0"
 exit 0
 STUB
 cat > "$work/preflight-fail.sh" <<'STUB'
@@ -33,7 +33,7 @@ exit 1
 STUB
 cat > "$work/preflight-pass.ps1" <<'STUB'
 if (Test-Path "$env:SETUP_ROOT/workshop/config.yml") { Set-Content -Path "$env:SETUP_ROOT/preflight-saw" -Value "config present" }
-echo "PASS dotnet: .NET SDK 11.0.101"
+echo "PASS node: v24.0.0"
 exit 0
 STUB
 cat > "$work/preflight-fail.ps1" <<'STUB'
@@ -80,7 +80,7 @@ diff -q "$root/.github/mcp.json" .github/mcp.json > /dev/null ||
 # Preflight runs last, after the configuration is written, and setup reports its result.
 [ -f "$root/preflight-saw" ] || fail "preflight ran before workshop/config.yml was written"
 case "$out" in
-  *"PASS dotnet: .NET SDK 11.0.101"*) ;;
+  *"PASS node: v24.0.0"*) ;;
   *) fail "setup did not show preflight's lines: $out" ;;
 esac
 [ "$(printf '%s\n' "$out" | tail -n 1)" = "Preflight passed. Setup is done." ] ||
@@ -98,9 +98,9 @@ esac
 # The answers that say where a hosted tracker's tickets are.
 hosted_answers() {
   case "$1" in
-    github) echo "--repository contoso/eshop" ;;
-    azure-devops) echo "--organization contoso --project eShop" ;;
-    jira) echo "--site contoso.atlassian.net --project ESHOP" ;;
+    github) echo "--repository contoso/shop" ;;
+    azure-devops) echo "--organization contoso --project Shop" ;;
+    jira) echo "--site contoso.atlassian.net --project SHOP" ;;
   esac
 }
 
@@ -137,7 +137,7 @@ done
 # Each hosted tracker records where its tickets are, the field that holds labels and how state labels are stored.
 # shellcheck disable=SC2046
 run_setup map-github --tracker github $(hosted_answers github)
-[ "$(config_value repository)" = contoso/eshop ] || fail "the GitHub repository was not recorded"
+[ "$(config_value repository)" = contoso/shop ] || fail "the GitHub repository was not recorded"
 [ "$(config_value tracker-token-variable)" = GITHUB_MCP_TOKEN ] || fail "the github token variable is '$(config_value tracker-token-variable)'"
 grep -q -x -F "  field: labels" "$root/workshop/config.yml" || fail "GitHub Issues does not store state labels in labels"
 grep -q -x -F '    "escalate to human": "escalate to human"' "$root/workshop/config.yml" || fail "GitHub Issues does not store escalate to human as itself"
@@ -145,7 +145,7 @@ grep -q -x -F '    "escalate to human": "escalate to human"' "$root/workshop/con
 # shellcheck disable=SC2046
 run_setup map-azure-devops --tracker azure-devops $(hosted_answers azure-devops)
 [ "$(config_value organization)" = contoso ] || fail "the Azure DevOps organization was not recorded"
-[ "$(config_value project)" = eShop ] || fail "the Azure DevOps project was not recorded"
+[ "$(config_value project)" = Shop ] || fail "the Azure DevOps project was not recorded"
 [ "$(config_value tracker-token-variable)" = ADO_MCP_PAT ] || fail "the azure-devops token variable is '$(config_value tracker-token-variable)'"
 grep -q -x -F "  field: System.Tags" "$root/workshop/config.yml" || fail "Azure DevOps does not store state labels as tags in System.Tags"
 grep -q -x -F '    "ready-for-classification": "ready-for-classification"' "$root/workshop/config.yml" || fail "Azure DevOps does not store ready-for-classification as itself"
@@ -155,15 +155,15 @@ grep -q -F '"pat"' "$root/.github/mcp.json" || fail "the azure-devops server doe
 # shellcheck disable=SC2046
 run_setup map-jira --tracker jira $(hosted_answers jira)
 [ "$(config_value site)" = contoso.atlassian.net ] || fail "the Jira site was not recorded"
-[ "$(config_value project)" = ESHOP ] || fail "the Jira project was not recorded"
+[ "$(config_value project)" = SHOP ] || fail "the Jira project was not recorded"
 grep -q -x -F "  field: labels" "$root/workshop/config.yml" || fail "Jira does not store state labels in labels"
 # A Jira label cannot contain a space.
 grep -q -x -F '    "escalate to human": "escalate-to-human"' "$root/workshop/config.yml" || fail "Jira does not store escalate to human as escalate-to-human"
 
 # A hosted tracker needs to know where its tickets are.
-for answers in "--tracker github" "--tracker jira --site contoso.atlassian.net" "--tracker jira --project ESHOP" \
+for answers in "--tracker github" "--tracker jira --site contoso.atlassian.net" "--tracker jira --project SHOP" \
   "--tracker azure-devops --organization contoso" "--tracker github --repository not-a-repository" \
-  "--repository contoso/eshop" "--tracker github --repository contoso/eshop --site x.atlassian.net"; do
+  "--repository contoso/shop" "--tracker github --repository contoso/shop --site x.atlassian.net"; do
   # shellcheck disable=SC2086
   run_setup refused-hosted $answers
   [ "$status" = 2 ] || fail "setup $answers exited $status, expected 2"
@@ -217,7 +217,7 @@ fi
 skill_name() { tr -d '\r' < "$1" | awk 'NR == 1 && $0 == "---" { inside = 1; next } inside && $0 == "---" { exit } inside && /^name:/ { sub(/^name:[[:space:]]*/, ""); print }'; }
 [ "$(skill_name "$installed" 2> /dev/null)" = workshop-setup ] || fail "$installed is not named workshop-setup"
 
-# The name collides with no other skill, such as those eShop ships in .github/skills/.
+# The name collides with no other skill, such as those Shop ships in .github/skills/.
 names=$(for skill in .github/skills/*/SKILL.md; do skill_name "$skill"; done | sort)
 duplicates=$(printf '%s\n' "$names" | uniq -d)
 [ -z "$duplicates" ] || fail "two skills in .github/skills/ share a name: $duplicates"

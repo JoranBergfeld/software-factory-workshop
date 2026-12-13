@@ -54,7 +54,7 @@ case "$1 $2" in
   "issue view") cat "$FAKE_ISSUE"; exit 0 ;;
   "pr view") cat "$FAKE_PR"; exit 0 ;;
   "pr list") log "$@"; cat "${FAKE_PR_LIST:-/dev/null}" 2> /dev/null || echo '[]'; exit 0 ;;
-  "pr create") log "$@"; echo "https://github.com/owner/eshop-factory-demo/pull/12"; exit 0 ;;
+  "pr create") log "$@"; echo "https://github.com/owner/shop-factory-demo/pull/12"; exit 0 ;;
   "pr merge") log "$@"; exit "${FAKE_MERGE_STATUS:-0}" ;;
 esac
 log "$@"

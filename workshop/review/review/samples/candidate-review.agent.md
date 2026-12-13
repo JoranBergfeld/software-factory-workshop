@@ -35,7 +35,7 @@ Write your findings to `workshop/tracker/runs/<n>-review.json` and nothing else 
     {
       "dimension": "quality | security",
       "blocking": true,
-      "file": "src/Catalog.API/Apis/CatalogApi.cs",
+      "file": "app/js/catalog.js",
       "line": 102,
       "message": "what is wrong and what would fix it"
     }

@@ -26,11 +26,11 @@ Customers can filter the catalog by price.
 
 ### Boundaries
 
-The Catalog API and the catalog page in the web app. Prices are grouped into price bands that marketing defines, stored in a new table in the catalog database. The catalog page shows one button per price band.
+The catalog and the catalog page in the web app. Prices are grouped into price bands that marketing defines, stored in a new table in the catalog database. The catalog page shows one button per price band.
 
 ### Acceptance criteria
 
 - [ ] The price filter is easy to use.
 - [ ] Filtering is fast.
 - [ ] The catalog page shows the right products for the chosen price band.
-- [ ] The Catalog API supports filtering by price band.
+- [ ] The catalog supports filtering by price band.

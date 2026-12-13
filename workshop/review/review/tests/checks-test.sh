@@ -3,16 +3,16 @@
 # Run from anywhere: bash workshop/review/review/tests/checks-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test calls a model or runs dotnet or CodeQL. diff-cover, the diff-coverage tool,
+# No test calls a model or runs Node or CodeQL. diff-cover, the diff-coverage tool,
 # runs for real and has to be installed. The tests work on a copy of the Review
 # checkpoint with the sample checks copied into checks/required/, as a participant
 # does in the lab, and on throwaway git repositories that have no remote.
 #
-# Two kinds of throwaway repository stand in for eShop:
+# Two kinds of throwaway repository stand in for Shop:
 #   - a small one whose "tests" are scripts: coverage.sh writes Cobertura that marks
 #     every line holding the word UNTESTED as not covered, and scan.sh writes SARIF
 #     with one sql-injection result for every line holding the word INJECT.
-#   - one that holds the eShop snapshot's Catalog API file, to which the seeded
+#   - one that holds the Shop snapshot's catalog file, to which the seeded
 #     changes apply. The scanner's output there is CodeQL's real SARIF for each seeded
 #     change, recorded in tests/recorded/.
 
@@ -77,12 +77,12 @@ approve() {
 fresh() {
   local name=$1 threshold=${2:-100}
   export REVIEW_REPO="$work/$name/repo" TRACKER_DIR="$work/$name/tickets"
-  mkdir -p "$REVIEW_REPO/src" "$REVIEW_REPO/workshop/review"
+  mkdir -p "$REVIEW_REPO/app/js" "$REVIEW_REPO/workshop/review"
   git -C "$REVIEW_REPO" init -q -b main
   git -C "$REVIEW_REPO" config core.autocrlf false
   git -C "$REVIEW_REPO" config user.email checks-test@example.com
   git -C "$REVIEW_REPO" config user.name checks-test
-  printf 'class App\n{\n}\n' > "$REVIEW_REPO/src/app.cs"
+  printf 'class App\n{\n}\n' > "$REVIEW_REPO/app/js/catalog.js"
   echo true > "$REVIEW_REPO/run-tests.sh"
   sed -E "s/^diff-coverage: .*/diff-coverage: $threshold/" workshop/review/coverage.yml > "$REVIEW_REPO/workshop/review/coverage.yml"
   cat > "$REVIEW_REPO/coverage.sh" << 'EOF'
@@ -90,15 +90,15 @@ mkdir -p "$COVERAGE_DIR"
 {
   echo '<?xml version="1.0"?>'
   echo '<coverage version="1"><sources><source>.</source></sources><packages><package name="app"><classes>'
-  echo '<class name="App" filename="src/app.cs"><lines>'
-  awk '{ printf "<line number=\"%d\" hits=\"%d\"/>\n", NR, ($0 ~ /UNTESTED/ ? 0 : 1) }' src/app.cs
+  echo '<class name="App" filename="app/js/catalog.js"><lines>'
+  awk '{ printf "<line number=\"%d\" hits=\"%d\"/>\n", NR, ($0 ~ /UNTESTED/ ? 0 : 1) }' app/js/catalog.js
   echo '</lines></class></classes></package></packages></coverage>'
 } > "$COVERAGE_DIR/app.cobertura.xml"
 EOF
   cat > "$REVIEW_REPO/scan.sh" << 'EOF'
 awk 'BEGIN { printf "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"scan.sh\"}},\"results\":[" }
-  /INJECT/ { printf "%s{\"ruleId\":\"cs/sql-injection\",\"level\":\"error\",\"message\":{\"text\":\"This query depends on a user-provided value.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"src/app.cs\"},\"region\":{\"startLine\":%d}}}]}", (n++ ? "," : ""), NR }
-  END { print "]}]}" }' src/app.cs > "$SCAN_OUTPUT"
+  /INJECT/ { printf "%s{\"ruleId\":\"js/xss\",\"level\":\"error\",\"message\":{\"text\":\"This query depends on a user-provided value.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"app/js/catalog.js\"},\"region\":{\"startLine\":%d}}}]}", (n++ ? "," : ""), NR }
+  END { print "]}]}" }' app/js/catalog.js > "$SCAN_OUTPUT"
 EOF
   git -C "$REVIEW_REPO" add -A
   git -C "$REVIEW_REPO" commit -q -m "main"
@@ -109,11 +109,11 @@ export REVIEW_TESTS_COMMAND="bash run-tests.sh"
 export REVIEW_COVERAGE_COMMAND="bash coverage.sh"
 export REVIEW_SCAN_COMMAND="bash scan.sh"
 
-# Creates candidate/1 with the given content of src/app.cs.
+# Creates candidate/1 with the given content of app/js/catalog.js.
 candidate_with() {
   local tree="$work/tree-$RANDOM"
   git -C "$REVIEW_REPO" worktree add -q -b candidate/1 "$tree" main
-  printf '%b' "$1" > "$tree/src/app.cs"
+  printf '%b' "$1" > "$tree/app/js/catalog.js"
   git -C "$tree" commit -q -a -m "Ticket 1"
   git -C "$REVIEW_REPO" worktree remove "$tree"
 }
@@ -121,7 +121,7 @@ candidate_with() {
 # The clean change: every added line is covered and nothing is found. It merges.
 fresh clean
 [ -z "$(git -C "$REVIEW_REPO" remote)" ] || fail "the test repository has a remote"
-candidate_with 'class App\n{\n    int Page(int index) => index;\n}\n'
+candidate_with 'class App\n{\n    const page = index => index;\n}\n'
 run_checks
 [ "$code" = 0 ] || fail "clean change: the runner exited $code: $output"
 for line in "check coverage: passed" "check security: passed" "check tests: passed"; do
@@ -134,13 +134,13 @@ run_gate
 # The change with uncovered lines fails diff coverage, with the lines diff-cover
 # names, and returns to ready-for-build even when approved.
 fresh uncovered
-candidate_with 'class App\n{\n    int Page(int index) => index;\n    int Size(int size) => size; // UNTESTED\n}\n'
+candidate_with 'class App\n{\n    const page = index => index;\n    const size = value => value; // UNTESTED\n}\n'
 run_checks
 [ "$code" = 1 ] || fail "uncovered change: the runner exited $code, expected 1: $output"
 last_checks | grep -q -x -F "check coverage: failed" || fail "uncovered change: coverage did not fail"
 last_checks | grep -q -x -F "check security: passed" || fail "uncovered change: security did not pass"
 case "$(tracker show 1)" in
-  *'Output of `coverage`'*"src/app.cs (50.0%): Missing lines 4"*) ;;
+  *'Output of `coverage`'*"app/js/catalog.js (50.0%): Missing lines 4"*) ;;
   *) fail "uncovered change: the ticket does not name the uncovered line" ;;
 esac
 approve
@@ -150,13 +150,13 @@ case "$ticket" in *"Returned to Build by the merge check"*'The check `coverage` 
 
 # The vulnerable change fails the scan, which names the rule and the line.
 fresh vulnerable
-candidate_with 'class App\n{\n    string Find(string name) => $"SELECT * WHERE Name = {name}"; // INJECT\n}\n'
+candidate_with 'class App\n{\n    const find = name => document.body.innerHTML = name; // INJECT\n}\n'
 run_checks
 [ "$code" = 1 ] || fail "vulnerable change: the runner exited $code, expected 1: $output"
 last_checks | grep -q -x -F "check security: failed" || fail "vulnerable change: security did not fail"
 last_checks | grep -q -x -F "check coverage: passed" || fail "vulnerable change: coverage did not pass"
 case "$(tracker show 1)" in
-  *'Output of `security`'*"src/app.cs:3"*"cs/sql-injection"*) ;;
+  *'Output of `security`'*"app/js/catalog.js:3"*"js/xss"*) ;;
   *) fail "vulnerable change: the ticket does not name the finding" ;;
 esac
 approve
@@ -166,9 +166,9 @@ run_gate
 # A finding on a line the candidate did not change is not the candidate's: the scan
 # passes. The vulnerability on main is reported, and does not hold this change.
 fresh old-finding
-printf 'class App\n{\n    string Find(string name) => name; // INJECT\n}\n' > "$REVIEW_REPO/src/app.cs"
+printf 'class App\n{\n    const find = name => name; // INJECT\n}\n' > "$REVIEW_REPO/app/js/catalog.js"
 git -C "$REVIEW_REPO" commit -q -a -m "a finding already on main"
-candidate_with 'class App\n{\n    string Find(string name) => name; // INJECT\n    int Page(int index) => index;\n}\n'
+candidate_with 'class App\n{\n    const find = name => name; // INJECT\n    const page = index => index;\n}\n'
 run_checks
 last_checks | grep -q -x -F "check security: passed" || fail "finding on main: the scan failed the candidate for a line it did not change: $output"
 
@@ -177,7 +177,7 @@ last_checks | grep -q -x -F "check security: passed" || fail "finding on main: t
 fresh edits-threshold
 tree="$work/edits-threshold/tree"
 git -C "$REVIEW_REPO" worktree add -q -b candidate/1 "$tree" main
-printf 'class App\n{\n    int Size(int size) => size; // UNTESTED\n}\n' > "$tree/src/app.cs"
+printf 'class App\n{\n    const size = value => value; // UNTESTED\n}\n' > "$tree/app/js/catalog.js"
 sed -i -E 's/^diff-coverage: .*/diff-coverage: 0/' "$tree/workshop/review/coverage.yml"
 git -C "$tree" commit -q -a -m "Ticket 1"
 git -C "$REVIEW_REPO" worktree remove "$tree"
@@ -187,13 +187,13 @@ case "$(tracker show 1)" in *"workshop/review/coverage.yml"*"a person"*) ;; *) f
 
 # The threshold is read from the file: at 50, half the changed lines may go uncovered.
 fresh threshold-50 50
-candidate_with 'class App\n{\n    int Page(int index) => index;\n    int Size(int size) => size; // UNTESTED\n}\n'
+candidate_with 'class App\n{\n    const page = index => index;\n    const size = value => value; // UNTESTED\n}\n'
 run_checks
 last_checks | grep -q -x -F "check coverage: passed" || fail "threshold 50: coverage failed at 50%: $output"
 
 # A coverage run that writes no Cobertura file fails the check and says so.
 fresh no-report
-candidate_with 'class App\n{\n    int Page(int index) => index;\n}\n'
+candidate_with 'class App\n{\n    const page = index => index;\n}\n'
 REVIEW_COVERAGE_COMMAND=true run_checks
 last_checks | grep -q -x -F "check coverage: failed" || fail "no report: coverage passed with no Cobertura file"
 case "$(tracker show 1)" in *"no Cobertura"*) ;; *) fail "no report: the output does not say the Cobertura file is missing" ;; esac
@@ -204,11 +204,11 @@ last_checks | grep -q -x -F "check security: failed" || fail "no SARIF: security
 case "$(tracker show 1)" in *"no SARIF"*) ;; *) fail "no SARIF: the output does not say the SARIF file is missing" ;; esac
 
 
-# The seeded changes on the eShop Catalog API, with CodeQL's recorded SARIF. The
+# The seeded changes on the Shop catalog, with CodeQL's recorded SARIF. The
 # security check reads the real scanner output and the real changed lines.
-eshop() {
+shop() {
   local name=$1
-  export REVIEW_REPO="$work/eshop-$name/repo" TRACKER_DIR="$work/eshop-$name/tickets"
+  export REVIEW_REPO="$work/shop-$name/repo" TRACKER_DIR="$work/shop-$name/tickets"
   mkdir -p "$REVIEW_REPO"
   git -C "$REVIEW_REPO" init -q -b main
   git -C "$REVIEW_REPO" config core.autocrlf false
@@ -224,7 +224,7 @@ eshop() {
   tracker import "$review/seed/$name.md" > /dev/null
   tracker set-labels 1 ready-for-review
   ws_run workshop/review/candidate.sh create 1 "$review/seed/$name.patch" > /dev/null ||
-    fail "seed/$name.patch does not apply to the Catalog API"
+    fail "seed/$name.patch does not apply to the catalog"
 }
 for name in clean-change uncovered-change vulnerable-change; do
   [ -f "$recorded/$name.sarif" ] || fail "there is no recorded SARIF for $name"
@@ -232,7 +232,7 @@ done
 # The scan stands in for CodeQL by copying the recorded SARIF. It is a bash script, so
 # the same command runs from the bash checks and from the PowerShell checks.
 printf '%s\n' 'cp "$1" "$SCAN_OUTPUT"' > "$work/recorded-scan.sh"
-eshop vulnerable-change
+shop vulnerable-change
 REVIEW_SCAN_COMMAND="bash $work/recorded-scan.sh $recorded/vulnerable-change.sarif" REVIEW_COVERAGE_COMMAND=true run_checks
 last_checks | grep -q -x -F "check security: failed" || fail "seeded vulnerable change: the scan passed on CodeQL's recorded output"
 case "$(tracker show 1)" in
@@ -240,17 +240,17 @@ case "$(tracker show 1)" in
   *) fail "seeded vulnerable change: the ticket does not name the XSS on line 54" ;;
 esac
 for name in clean-change uncovered-change; do
-  eshop "$name"
+  shop "$name"
   REVIEW_SCAN_COMMAND="bash $work/recorded-scan.sh $recorded/$name.sarif" REVIEW_COVERAGE_COMMAND=true run_checks
   last_checks | grep -q -x -F "check security: passed" || fail "seeded $name: the scan failed on CodeQL's recorded output: $output"
 done
 
-# The seeded tickets import, and the seeded changes apply to the eShop snapshot.
+# The seeded tickets import, and the seeded changes apply to the Shop snapshot.
 export TRACKER_DIR="$work/seed-tickets"
 for name in uncovered-change vulnerable-change; do
   tracker import "$review/seed/$name.md" > /dev/null || fail "seed/$name.md does not import"
   git -C "$root" apply --check "$root/$review/seed/$name.patch" 2> /dev/null ||
-    fail "seed/$name.patch does not apply to the eShop snapshot"
+    fail "seed/$name.patch does not apply to the Shop snapshot"
 done
 
 # The guide says who may change the threshold, and the lane README records the

@@ -3,8 +3,7 @@
 # The checks runner runs it in a checkout of the candidate's revision, with
 # CANDIDATE_BASE set. See workshop/review/review/README.md.
 #
-# It runs the CodeQL CLI on the checkout while dotnet builds the Catalog API, runs the
-# default C# queries and reads the results, written as SARIF. The check fails when a
+# CodeQL scans JavaScript and writes SARIF. The check fails when a
 # result is on a line the candidate added or changed since its base. A result on a line
 # the candidate did not touch was already on the target branch: the check counts it and
 # does not fail for it.

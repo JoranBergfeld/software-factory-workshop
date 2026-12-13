@@ -17,7 +17,7 @@ Ask them one at a time. Show the default and accept it when the participant just
    - `markdown`, the local Markdown tracker in `workshop/tracker/`. This is the default, and every lab runs on it.
    - `github` for GitHub Issues. Also ask for the repository, written `owner/name`.
    - `azure-devops` for Azure DevOps Boards. Also ask for the organization name, the part after `https://dev.azure.com/`, and the project name.
-   - `jira` for Jira Cloud. Also ask for the site, such as `contoso.atlassian.net`, and the project key, such as `ESHOP`.
+   - `jira` for Jira Cloud. Also ask for the site, such as `contoso.atlassian.net`, and the project key, such as `SHOP`.
 2. Where is your git remote?
    - `none`, local git only. This is the default.
    - `github` for a repository on GitHub.

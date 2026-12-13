@@ -102,7 +102,7 @@ ws_run "$gate" 1 "$work/prose.json" > /dev/null 2>&1
 triaged request 1-clear-bug.md clear-bug.json
 body=$(FOUNDRY_DEPLOYMENT=my-deployment FOUNDRY_API_KEY=secret-key ws_run "$tool" 1 --request 2>&1)
 printf '%s' "$body" | jq -e '.model == "my-deployment"' > /dev/null 2>&1 || fail "request: the model is not the deployment"
-printf '%s' "$body" | jq -e '[.messages[].content] | join(" ") | contains("Catalog API returns 500 for a negative page index") and contains("PP-03")' > /dev/null 2>&1 ||
+printf '%s' "$body" | jq -e '[.messages[].content] | join(" ") | contains("Catalog search misses lowercase names") and contains("PP-03")' > /dev/null 2>&1 ||
   fail "request: the messages do not hold the ticket and the planning-poker examples"
 [ "$(printf '%s' "$body" | jq -c .response_format.json_schema.schema 2> /dev/null)" = "$(jq -c .outputSchema "$definition")" ] ||
   fail "request: the response format is not the tool's output schema"

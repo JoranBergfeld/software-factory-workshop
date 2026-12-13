@@ -18,4 +18,4 @@ A customer can narrow the catalog page to items within a price range they choose
 
 ### Acceptance criteria
 
-- [ ] `GET /api/catalog/items?minPrice=10&maxPrice=20` returns only items priced from 10 to 20, both included.
+- [ ] A range of 10 to 20 shows only products priced from 10 through 20.

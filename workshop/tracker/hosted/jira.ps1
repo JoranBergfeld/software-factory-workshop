@@ -2,7 +2,7 @@
 # The Jira Cloud tracker, through the Jira REST API with curl. The PowerShell version of jira.sh.
 # Dot-sourced by tracker.ps1, which sets $site, $project and $token. The token is the base64 of
 # email:api-token, which Jira takes as Basic authentication.
-# A ticket number is the number in the issue key: ticket 12 in project ESHOP is ESHOP-12.
+# A ticket number is the number in the issue key: ticket 12 in project SHOP is SHOP-12.
 # State labels are issue labels. A Jira label cannot contain a space.
 # Each function returns $null, or $false, when curl fails or the answer is not JSON.
 

@@ -5,7 +5,7 @@
 # Run from anywhere: bash workshop/review/review/tests/findings-test.sh
 # Prints one line per failure. Exits 0 when every test passes and 1 otherwise.
 #
-# No test calls a model or runs dotnet. The agent's judgement enters as the recorded
+# No test calls a model or runs Node. The agent's judgement enters as the recorded
 # outputs in tests/recorded/. Each test works in a throwaway git repository, as
 # review-test.sh does: its "tests" fail when the file status does not say ok.
 

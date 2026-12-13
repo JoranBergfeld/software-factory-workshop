@@ -12,7 +12,7 @@ A review judges two dimensions, quality and security. The checks runner already 
 
 - The change does what the ticket's acceptance criteria say, and nothing the ticket does not ask for.
 - A new or changed behaviour has a test that would fail without the change. A test that only calls the code and asserts nothing does not count.
-- An API that returns an error uses `TypedResults` with `ProblemDetails`, as the rest of `src/Catalog.API/Apis/CatalogApi.cs` does, and declares the response with `ProducesResponseType`.
+- An API that returns an error uses `TypedResults` with `ProblemDetails`, as the rest of `app/js/catalog.js` does, and declares the response with `ProducesResponseType`.
 - A limit or a magic number has a name, such as `MaxItemsPerBatch`.
 - Names follow the code around them. Comments say why, not what.
 

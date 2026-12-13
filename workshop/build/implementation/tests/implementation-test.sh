@@ -222,7 +222,7 @@ for heading in '## Service context' '## Limits' '## Checks' '## Handoff'; do
   grep -q -x -F "$heading" "$config" 2> /dev/null || fail "samples: the configuration has no section $heading"
 done
 for name in $(ls .github/skills); do
-  [ "$name" != implementation-config ] || fail "samples: eShop or the checkpoint already has a skill named implementation-config"
+  [ "$name" != implementation-config ] || fail "samples: Shop or the checkpoint already has a skill named implementation-config"
 done
 
 if [ "$failures" -gt 0 ]; then

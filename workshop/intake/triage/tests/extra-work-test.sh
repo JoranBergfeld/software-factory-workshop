@@ -157,8 +157,8 @@ fi
 # The seeded duplicate reports the clear bug again in other words. With the three
 # triage seeds imported first, it is ticket 4. The recorded output of the sample agent
 # holds it on needs-info and asks the reporter whether it is ticket 1.
-fresh duplicate "$triage"/seed/[0-9]-*.md "$extra/duplicate-catalog-paging.md"
-[ "$(tracker show 4 | sed -n 's/^title: //p')" = "Catalog page shows an error when I go back past the first page" ] ||
+fresh duplicate "$triage"/seed/[0-9]-*.md "$extra/duplicate-search.md"
+[ "$(tracker show 4 | sed -n 's/^title: //p')" = "Goggles disappear when I type alpine" ] ||
   fail "duplicate: ticket 4 is not the seeded duplicate"
 ws_run "$gate" 1 "$recorded/clear-bug.json" > /dev/null 2>&1
 output=$(ws_run "$gate" 4 "$recorded/duplicate-of-1.json" 2>&1)

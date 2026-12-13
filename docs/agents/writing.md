@@ -22,7 +22,7 @@ A sentence that says how important something is gives the reader no fact about i
 
 | Avoid | Write |
 | --- | --- |
-| Preflight plays a crucial role in the workshop. | Preflight exits non-zero when the container has no .NET 11 SDK. |
+| Preflight plays a crucial role in the workshop. | Preflight exits non-zero when Node is missing. |
 
 "Serves as", "stands as", "features", "offers" and "boasts" turn up where a plain verb would do. Use the plain verb.
 

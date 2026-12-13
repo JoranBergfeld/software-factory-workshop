@@ -27,7 +27,7 @@
 #         build-ready check and graduation, the handoff command, the findings check,
 #         the risk assessment and the merge check. For deployment it runs no agent: it
 #         builds the accepted revision that the merge check named, deploys it as a new
-#         revision of the Catalog API and runs the Deploy lab's rollout command under the
+#         revision of the catalog and runs the Deploy lab's rollout command under the
 #         grants in policy/deploy-policy.yml. Then it brings GitHub in line, in this
 #         order: the commit status of each check, the merge of the pull request, the
 #         spec in the issue body, one issue
@@ -93,7 +93,7 @@ merge_policy="${DEMO_MERGE_POLICY:-$here/policy/merge-policy.yml}"
 build_policy="${DEMO_BUILD_POLICY:-$here/policy/build-policy.yml}"
 deploy_policy="${DEMO_DEPLOY_POLICY:-$here/policy/deploy-policy.yml}"
 
-# What the demonstration rolls out: the Catalog API, which the prepared issue changes,
+# What the demonstration rolls out: the catalog, which the prepared issue changes,
 # probed with the request its acceptance criteria name.
 export DEPLOY_APP="${DEPLOY_APP:-catalog-api}"
 export DEPLOY_PROBE="${DEPLOY_PROBE:-workshop/demo/catalog-probe.sh}"
@@ -444,7 +444,7 @@ decide_review() {
 
 # Deploy: the accepted revision is the one in the merge check's last provenance block
 # with decision: ready-for-deploy. It is built and deployed as a new revision of the
-# Catalog API with no traffic, and the rollout command takes it through the steps in
+# catalog with no traffic, and the rollout command takes it through the steps in
 # the deploy policy, under the grants there. A revision that exists is not deployed
 # again: the rollout goes on from its exposure, as the rollout command does after a hold.
 decide_deploy() {

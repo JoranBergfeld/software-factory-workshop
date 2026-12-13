@@ -41,7 +41,7 @@ Copilot code review reads the same instruction files as the local agent: `.githu
 
 4. Play the three seeded changes. Push each patch in `seed/` to a branch `candidate/<n>` and open a pull request into `main`.
 
-   You should see Copilot add a Comment review to each pull request. The clean change is ready to complete once a person approves it. The change with uncovered lines fails the `coverage` job. The vulnerable change fails the CodeQL job with `cs/sql-injection`, gets a Copilot comment on the `FromSqlRaw` line, or both.
+   You should see Copilot add a Comment review to each pull request. The clean change is ready to complete once a person approves it. The change with uncovered lines fails the `coverage` job. The vulnerable change fails the CodeQL job with `js/xss`, gets a Copilot comment on the `FromSqlRaw` line, or both.
 
 5. Push a second commit to a pull request that Copilot has reviewed.
 

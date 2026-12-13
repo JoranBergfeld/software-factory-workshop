@@ -18,7 +18,7 @@ A customer can narrow the catalog page to items within a price range they choose
 
 ### Boundaries
 
-Changes the Catalog API's `GET /api/catalog/items` and the catalog page in the web app. Sorting, paging and the basket stay as they are.
+Change the catalog filters only. Keep the existing order.
 
 ### Acceptance criteria
 

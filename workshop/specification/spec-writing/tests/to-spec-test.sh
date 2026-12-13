@@ -63,7 +63,7 @@ printf '%s\n' "$skill_body" | grep -q -x -F "bash workshop/specification/spec-wr
   fail "the sample skill does not write its draft with write-spec.sh"
 printf '%s\n' "$skill_body" | grep -q -F 'spec-template.md' || fail "the sample skill does not read the spec template"
 
-# The name does not collide with anything eShop ships: its skills under .github/skills/,
+# The name does not collide with anything Shop ships: its skills under .github/skills/,
 # and any file outside workshop/. The participant's activated copy is not a collision.
 clash=$(git ls-files | grep -v -e '^workshop/' -e '^\.github/skills/to-spec/' | grep -i -E '(^|/)to-spec([./]|$)')
 [ -z "$clash" ] || fail "to-spec collides with $clash"
